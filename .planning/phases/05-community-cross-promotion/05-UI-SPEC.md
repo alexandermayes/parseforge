@@ -1,7 +1,7 @@
 ---
 phase: "05"
 slug: "community-cross-promotion"
-status: draft
+status: approved
 shadcn_initialized: true
 preset: "pre-existing (components.json already present from Phase 1; not re-initialized this phase)"
 created: "2026-09-23"
@@ -184,12 +184,12 @@ therefore not triggered.
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
-- [ ] Dimension 7 Inventory Provenance: PASS
+- [x] Dimension 1 Copywriting: PASS
+- [x] Dimension 2 Visuals: PASS
+- [x] Dimension 3 Color: PASS
+- [x] Dimension 4 Typography: PASS
+- [x] Dimension 5 Spacing: PASS
+- [x] Dimension 6 Registry Safety: PASS
+- [x] Dimension 7 Inventory Provenance: PASS
 
-**Approval:** pending
+**Approval:** approved 2026-09-23 — gsd-ui-checker, 7/7 dimensions PASS, no blockers/recommendations. Post-verification UI-considerations probe (ui-consideration-probe.cjs) confirms the `## UI Considerations` section above: 16 applicable checks run across both footer elements, resolved as 1 explicit (populated/only-state) + 2 backstop (overflow, long-text) + 13 dismissed as inapplicable to two static, non-data-driven outbound links (empty/loading/error/partial/zero-one-many/most long-text instances) — 0 left unresolved.
