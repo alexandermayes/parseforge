@@ -275,10 +275,27 @@ Plans:
   4. New public reports auto-post to Discord, and the post unfurls with the Phase 3 roast card.
   5. Cross-promo links and Discord entry points are instrumented in PostHog and GSC-verified as crawlable real `<a>` links that do not leak PageRank badly or break the sitemap (OPS-01 gate).
 
-**Plans**: TBD
+**Plans**: 4 plans
+
+Plans:
+**Wave 1**
+
+- [ ] 05-01-PLAN.md — **Tracer**: the dedicated Discord (human-action gate) + a newly public report auto-posting its awards card to `#announcements`, dedup-guarded, proven on a preview deploy
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 05-02-PLAN.md — site-wide `Footer` with the Discord + LootList+ links, the `lib/cross-promo.ts` UTM contract, and the deliberate resolution of the homepage's pre-existing second Discord link
+- [ ] 05-03-PLAN.md — the LootList+ half of the cross-promo (sister repo, its own branch and history) + the Discord seed kit the developer posts
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 05-04-PLAN.md — approval-gated production deploys (Vercel + Railway) and OPS-01 Part 7 evidence + sign-off
+
 **UI hint**: yes
 
 **Notes**: **Multi-repo phase.** The LootList+ side of COMM-02 is implemented in a separate repo at `/Users/alexander.mayes/Code/loot-list-plus` (Next.js + Supabase, deployed on **Railway**, separate GitHub repo `alexandermayes/loot-list-plus`) — its deploy path differs from ParseForge's Vercel CLI flow and needs its own confirmation. In-phase sequencing is COMM-01 → seed activity 1–2 weeks → site-wide promotion → SHARE-04 bot. LootList+'s existing `discord-bot/` is reusable prior art. Open question for planning: dedicated server vs. channel in the existing LootList+ server (empty-room risk).
+
+**Resolved at planning (2026-09-23):** the open question above is answered by 05-CONTEXT.md **D-01** — a dedicated ParseForge server, with the empty-room risk deliberately accepted and mitigated by D-10's seeding before site-wide promotion. Two path corrections for downstream agents: the sister repo is at `/Users/alexander.mayes/Code/personal/loot-list-plus` (not `Code/loot-list-plus`), and LootList+'s `discord-bot/` is **not** reused — 05-RESEARCH.md records the bot-token pattern as an anti-pattern here, since a plain incoming webhook needs no bot user (see `05-.../COVERAGE.md`).
 
 ### Phase 6: Discoverability & Content
 
@@ -349,7 +366,7 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 4 → 5 → 6 → 7 �
 | 2.1. PostHog Consent Gate Hotfix (INSERTED) | 8/8 | Complete    | 2026-09-15 |
 | 3. Share Loop | 10/10 | Complete    | 2026-09-19 |
 | 4. Ads Live | 6/7 | In Progress|  |
-| 5. Community & Cross-Promotion | 0/TBD | Not started | - |
+| 5. Community & Cross-Promotion | 0/4 | Planned | - |
 | 6. Discoverability & Content | 0/TBD | Not started | - |
 | 7. Redesign, De-bloat & Hardening | 0/TBD | Not started | - |
 | 8. WoW Forever Readiness (F0) | 0/TBD | Not started | - |
