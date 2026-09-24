@@ -43,3 +43,36 @@ the webhook URL is itself the credential, and printing it anywhere would leak wr
 `#announcements` to anyone who can read that copy.
 
 Developer confirmation date: 2026-09-24.
+
+## Tracer evidence
+
+Dated 2026-09-24. Plan 05-01 Task 3's proof against the real Discord and a real Vercel deployment.
+
+- **Preview URL:** `https://parseforge-79e0xqlfu-loot-list-plus.vercel.app`
+- **Report code exercised:** `ZjKgNYxVcAqR8pGJ` — the homepage/sitemap demo report, deliberately chosen
+  per 05-RESEARCH.md Pitfall 3 as the highest-amplification case for a missing dedup guard.
+- **Method note:** this Vercel project has SSO deployment protection ("Vercel Authentication") on
+  for all preview deployments, so bare `curl` receives a 302 to `vercel.com/sso-api` instead of the
+  app. The render was driven from an authenticated browser session (same effect server-side — the
+  `after()` hook fires identically regardless of which client made the GET) rather than `curl`.
+  `vercel logs <preview-url>` is the source of truth below.
+- **First render:** `GET /analyze/ZjKgNYxVcAqR8pGJ` served successfully — the full report page
+  rendered (raid overview, awards, player table; far more than 1000 bytes of content) — and the
+  runtime log recorded exactly one announce attempt:
+  `{"metric":"discord_report_announced","report_code":"ZjKgNYxVcAqR8pGJ","fight_id":23,"kill":true,"ok":true,"status":204}`
+  (204 is Discord's success response for an incoming webhook post).
+- **Featured fight id:** `23` (a kill — `pickFeaturedFight` selected the report's last recorded kill
+  by `startTime`, not a wipe fallback).
+- **Second and third renders:** two further `GET /analyze/ZjKgNYxVcAqR8pGJ` requests followed
+  immediately after (a deliberate repeat, plus one incidental reload while inspecting the page) — both
+  served successfully, and **neither produced a second `discord_report_announced` log line**. The
+  `markAnnouncedOnce` dedup claim held across all three renders.
+- **Did a second message appear in `#announcements`:** No — only one `discord_report_announced`
+  event was logged across three renders of the same report code.
+- **Human verification:** open the ParseForge Discord's `#announcements` channel and confirm exactly
+  one embed is present, titled with the boss name, showing the demo report's title as the header line,
+  a footer reading the zone and "· Kill", and the Phase 3 awards card as the embed image — not a
+  broken-image placeholder. This step could not be completed from this session (the Chrome profile
+  available here is signed into a Discord account that isn't a member of the new ParseForge server);
+  it needs a direct look from Alexander.
+- No webhook URL appears anywhere in this evidence or in the runtime log excerpt above.
