@@ -1,7 +1,9 @@
 import { cache } from "react";
+import { after } from "next/server";
 import { wclQuery, WCLError } from "@/lib/wcl-client";
 import { REPORT_META_QUERY } from "@/lib/wcl-queries";
 import { recordRecentReport } from "@/lib/kv-cache";
+import { maybeAnnounceReport } from "@/lib/discord-announce";
 import type { WCLReportData, ReportMeta } from "@/lib/wcl-types";
 
 /**
@@ -64,6 +66,13 @@ export const getReportMeta = cache(
       if (!report) return { status: "not_found" };
       // Record this public report so the sitemap can surface it for crawling.
       await recordRecentReport(code, Date.now());
+      // Never awaited: a slow or failing Discord must never add latency to
+      // this render. after() (not a dangling promise) is what keeps the
+      // serverless invocation alive until the POST settles, since the
+      // platform may otherwise kill an un-awaited promise once the response
+      // has streamed. Passes the RAW report — mapReportMeta hasn't run yet,
+      // so each fight still carries startTime for fight selection.
+      after(() => maybeAnnounceReport(code, report));
       return { status: "ok", meta: mapReportMeta(report) };
     } catch (err) {
       if (err instanceof WCLError) {

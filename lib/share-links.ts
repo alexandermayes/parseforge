@@ -7,10 +7,15 @@
  * runtime imports.
  */
 
-/** The three allowed inbound-attribution values (D-16). */
-export type ShareRefKind = "share" | "parse" | "awards";
+/** The four allowed inbound-attribution values (D-16). */
+export type ShareRefKind = "share" | "parse" | "awards" | "discord";
 
-export const SHARE_REF_KINDS: readonly ShareRefKind[] = ["share", "parse", "awards"] as const;
+export const SHARE_REF_KINDS: readonly ShareRefKind[] = [
+  "share",
+  "parse",
+  "awards",
+  "discord",
+] as const;
 
 /**
  * Validates an untrusted `ref` query-string value against the fixed
@@ -65,6 +70,25 @@ export function buildAwardsShareUrl(
   params.set("fight", String(fightId));
   params.set("view", "awards");
   params.set("ref", "awards");
+  return `${origin}/analyze/${reportCode}?${params.toString()}`;
+}
+
+/**
+ * Discord auto-post permalink: `/analyze/{code}?fight={id}&view=awards&ref=discord`.
+ * This is the permalink the Discord embed's `url` field points at (plan
+ * 05-01) — the `discord` ref is what makes Discord-sourced traffic show up
+ * as a `share_landing` event with `ref: "discord"` in PostHog. No change to
+ * `AnalyzeClient.tsx` is needed or permitted: it already captures whatever
+ * `parseShareRef` admits. Never appends `source`.
+ */
+export function buildDiscordAnnounceUrl(
+  origin: string,
+  { reportCode, fightId }: { reportCode: string; fightId: number },
+): string {
+  const params = new URLSearchParams();
+  params.set("fight", String(fightId));
+  params.set("view", "awards");
+  params.set("ref", "discord");
   return `${origin}/analyze/${reportCode}?${params.toString()}`;
 }
 
