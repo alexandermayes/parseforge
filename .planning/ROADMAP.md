@@ -275,12 +275,12 @@ Plans:
   4. New public reports auto-post to Discord, and the post unfurls with the Phase 3 roast card.
   5. Cross-promo links and Discord entry points are instrumented in PostHog and GSC-verified as crawlable real `<a>` links that do not leak PageRank badly or break the sitemap (OPS-01 gate).
 
-**Plans**: 4 plans
+**Plans**: 1/4 plans executed
 
 Plans:
 **Wave 1**
 
-- [ ] 05-01-PLAN.md — **Tracer**: the dedicated Discord (human-action gate) + a newly public report auto-posting its awards card to `#announcements`, dedup-guarded, proven on a preview deploy
+- [x] 05-01-PLAN.md — **Tracer**: the dedicated Discord (human-action gate) + a newly public report auto-posting its awards card to `#announcements`, dedup-guarded, proven on a preview deploy
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -366,7 +366,7 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 4 → 5 → 6 → 7 �
 | 2.1. PostHog Consent Gate Hotfix (INSERTED) | 8/8 | Complete    | 2026-09-15 |
 | 3. Share Loop | 10/10 | Complete    | 2026-09-19 |
 | 4. Ads Live | 6/7 | In Progress|  |
-| 5. Community & Cross-Promotion | 0/4 | Planned | - |
+| 5. Community & Cross-Promotion | 1/4 | In Progress|  |
 | 6. Discoverability & Content | 0/TBD | Not started | - |
 | 7. Redesign, De-bloat & Hardening | 0/TBD | Not started | - |
 | 8. WoW Forever Readiness (F0) | 0/TBD | Not started | - |
