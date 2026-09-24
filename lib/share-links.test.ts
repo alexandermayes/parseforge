@@ -5,6 +5,7 @@ import {
   buildPlayerShareUrl,
   buildAwardsShareUrl,
   buildAwardsOgPath,
+  buildDiscordAnnounceUrl,
 } from "./share-links";
 
 const ORIGIN = "https://parseforge.gg";
@@ -66,8 +67,22 @@ describe("buildAwardsOgPath", () => {
   });
 });
 
+describe("buildDiscordAnnounceUrl", () => {
+  it("appends fight, view=awards and ref=discord", () => {
+    expect(buildDiscordAnnounceUrl(ORIGIN, { reportCode: "ABC", fightId: 23 })).toBe(
+      "https://parseforge.gg/analyze/ABC?fight=23&view=awards&ref=discord",
+    );
+  });
+
+  it("never emits a source or tab param", () => {
+    const url = buildDiscordAnnounceUrl(ORIGIN, { reportCode: "ABC", fightId: 23 });
+    expect(url).not.toContain("source=");
+    expect(url).not.toContain("tab=");
+  });
+});
+
 describe("parseShareRef", () => {
-  it.each(["share", "parse", "awards"] as const)("returns %s for an exact match", (ref) => {
+  it.each(["share", "parse", "awards", "discord"] as const)("returns %s for an exact match", (ref) => {
     expect(parseShareRef(ref)).toBe(ref);
   });
 
