@@ -5152,12 +5152,23 @@ manually instead.
   site-wide footer's ParseForge Discord invite) are present and distinguishable — confirms 05-02's
   homepage collision fix shipped correctly.
 
-**LootList+ — pending.** Not yet merged/deployed as of this entry. The developer is pushing and
-merging `growth/05-03-parseforge-footer` (not `growth/parseforge-cross-promo` — see the WINDOWS
-#22 remediation note above) and will report the merge commit and Railway deploy time, or an
-explicit deferral, separately. This subsection will be updated once that happens; until then
-COMM-02 remains only half-live (ParseForge's inbound link is live; LootList+'s outbound link is
-not yet in production).
+**LootList+ — pending, branch name changed again (WINDOWS #25).** The developer's first push
+attempt of `growth/05-03-parseforge-footer` was rejected by GitHub push protection (GH013): that
+branch was built on LootList+ local `main`, which is 300+ commits ahead of `origin/main` and
+carries a live Stripe API key in two pre-existing, unrelated commits from 2026-09-21 (not
+introduced by any phase-05 plan, not viewed or printed here). Confirmed those two commits are
+absent from `origin/main`, confirmed `LandingFooter.tsx` is byte-identical between `origin/main`
+and local `main`, and cherry-picked the same cross-promo commit onto a fresh branch —
+**`growth/05-03-parseforge-footer-clean`** — off `origin/main` instead. That branch is exactly one
+commit ahead of `origin/main`, carries no secret in its ancestry, and is ready to push.
+
+**The developer must push `growth/05-03-parseforge-footer-clean`, not either of the two earlier
+branch names.** The live Stripe key and the 300+ commit local/origin divergence in the LootList+
+repo are unresolved and explicitly out of this plan's scope — the developer should rotate that key
+regardless of how/whether the rest of that backlog ever gets pushed. Once the clean branch is
+merged and Railway confirms the deploy, this subsection will carry the merge commit and deploy
+time. Until then COMM-02 remains only half-live (ParseForge's inbound link is live; LootList+'s
+outbound link is not yet in production).
 
 ### Post-deploy evidence
 

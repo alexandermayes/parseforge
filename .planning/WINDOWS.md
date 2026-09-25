@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 20
+open_count: 21
 waived_count: 0
 fixed_count: 4
-total_count: 24
-last_updated: 2026-09-25T07:50:52.273Z
+total_count: 25
+last_updated: 2026-09-25T22:52:10.986Z
 ---
 
 # Broken Windows Ledger
@@ -39,6 +39,7 @@ last_updated: 2026-09-25T07:50:52.273Z
 | 22 | 05 | deviation | docs/DISCORD.md |  | 05-03 Task 1 discovery: the sister repo (/Users/alexander.mayes/Code/personal/loot-list-plus) is a working tree shared with at least one other live, concurrent GSD agent session doing unrelated Phase 6 (week-4-review-next-bet) work on LootList+'s own roadmap. After this plan's Task 1 commit (5d34b1f6, single file, verified clean) landed on the new growth/parseforge-cross-promo branch, an unrelated commit (b5ae3a5c, docs(06): capture phase context and week-4 data inputs, different author/co-author) appeared on top of it -- that concurrent session evidently commits onto whatever branch happens to be checked out rather than its own. This plan's commit content is verified intact and untouched; only the branch's current tip no longer satisfies 'touches exactly one path'. No destructive git operation was used to fix this (would risk colliding with the other session's in-progress work); the shared tree was returned to main via a plain checkout. Plan 05-04 (or whoever pushes/merges this branch) must cherry-pick 5d34b1f6 onto a clean branch, or coordinate with the concurrent Phase 6 session, before pushing. | fixed |  | 2026-09-25T07:42:07.451Z | 2026-09-25T07:44:51.816Z |
 | 23 | 05 | deviation | docs/OPS-01-SHIP-GATE.md |  | 05-04 Task 1's local-gate-ok verify chain (npx tsc && npm run lint && npm test && npm run theme-parity && npm run token-audit && npm run protected-elements && echo local-gate-ok) never prints local-gate-ok because npm run token-audit exits 1 on lib/discord-announce.ts:26's pre-existing, already-logged non-allowlisted raw-hex finding (deferred-items.md, 05-02) — a plan-01 finding from commit 7655a8c, untouched by 05-02/05-03/05-04's files_modified. tsc, lint, test (323/323), theme-parity all pass; protected-elements (25/25) also passes when run standalone but never executes in the literal && chain because token-audit's non-zero exit short-circuits it first. Part 1 item 1's explicit hard-stop language names only npm test ('non-zero npm test exit blocks... no override'); it does not extend that hard-stop to token-audit, lint, or theme-parity. Recorded per-command exit codes individually in Part 7 rather than relying on the chained one-liner. | open |  | 2026-09-25T07:50:44.787Z |  |
 | 24 | 05 | deviation | docs/OPS-01-SHIP-GATE.md |  | 05-04 Task 1's part7-opened-ok verify block's zero-elsewhere assertion (grep -rl 'cross_promo_click' app lib \| grep -v Footer.tsx expects empty) is a literal-string grep, not a posthog.capture-call-site grep, so it also matches lib/cross-promo.ts:12's doc comment ('the cross_promo_click PostHog event') and would GATE-FAIL even though that line is prose, not a second call site. Semantic check used instead: grep -c "posthog.capture..'cross_promo_click'" across app/ and lib/ = 1 (app/components/Footer.tsx only). Same over-broad-string-grep defect class as WINDOWS #21. | open |  | 2026-09-25T07:50:52.273Z |  |
+| 25 | 05 | deviation |  |  | 05-04 Task 2 discovery: pushing growth/05-03-parseforge-footer (based on LootList+ local main, 319+ commits ahead of origin/main) was rejected by GitHub push protection (GH013) for a live Stripe API key found in two pre-existing, unrelated local commits (68192bc1, 12de1845, dated 2026-09-21, path .planning/quick/260921-ud3-add-scripts-create-gift-code-ts-for-crea/, in the sister loot-list-plus repo). Not introduced by any ParseForge phase-05 plan; not viewed or printed by the assistant. Unblocked THIS plan's need only: verified the flagged commits are absent from origin/main and that app/components/landing/LandingFooter.tsx is byte-identical between origin/main and local main, then cherry-picked the single cross-promo commit (677899a7, was a6f917ec on the contaminated branch) onto a fresh branch growth/05-03-parseforge-footer-clean off origin/main -- zero conflicts, no secret in its ancestry, ready to push. The 319+ commit local/origin divergence and the live key itself are UNRESOLVED and out of this plan's scope -- developer should rotate the Stripe key regardless of push outcome, and separately decide how/whether to ever push or clean the rest of that local main backlog. | open |  | 2026-09-25T22:52:10.986Z |  |
 
 ````json
 [
@@ -328,6 +329,18 @@ last_updated: 2026-09-25T07:50:52.273Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-09-25T07:50:52.273Z",
+    "resolved_at": null
+  },
+  {
+    "id": 25,
+    "kind": "deviation",
+    "phase": "05",
+    "file": "",
+    "line": null,
+    "description": "05-04 Task 2 discovery: pushing growth/05-03-parseforge-footer (based on LootList+ local main, 319+ commits ahead of origin/main) was rejected by GitHub push protection (GH013) for a live Stripe API key found in two pre-existing, unrelated local commits (68192bc1, 12de1845, dated 2026-09-21, path .planning/quick/260921-ud3-add-scripts-create-gift-code-ts-for-crea/, in the sister loot-list-plus repo). Not introduced by any ParseForge phase-05 plan; not viewed or printed by the assistant. Unblocked THIS plan's need only: verified the flagged commits are absent from origin/main and that app/components/landing/LandingFooter.tsx is byte-identical between origin/main and local main, then cherry-picked the single cross-promo commit (677899a7, was a6f917ec on the contaminated branch) onto a fresh branch growth/05-03-parseforge-footer-clean off origin/main -- zero conflicts, no secret in its ancestry, ready to push. The 319+ commit local/origin divergence and the live key itself are UNRESOLVED and out of this plan's scope -- developer should rotate the Stripe key regardless of push outcome, and separately decide how/whether to ever push or clean the rest of that local main backlog.",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-09-25T22:52:10.986Z",
     "resolved_at": null
   }
 ]
