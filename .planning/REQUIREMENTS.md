@@ -20,7 +20,7 @@ Requirements for this milestone. Each maps to roadmap phases.
 - [x] **SHARE-01**: User can generate a roast/award-style shareable card per fight (auto-generated awards, Discord-shareable image built on existing OG infra)
 - [x] **SHARE-02**: User can share a per-player permalink with a player-specific OG image ("look at MY parse")
 - [x] **SHARE-03**: Share actions are prominent in the analyze UI and protected from ad/redesign crowding (share CTA + OG unfurl on the protected-elements checklist)
-- [ ] **SHARE-04**: New public reports can auto-post to Discord via bot/webhook (sequenced after COMM-01 exists)
+- [x] **SHARE-04**: New public reports can auto-post to Discord via bot/webhook (sequenced after COMM-01 exists)
 
 ### Design & UX
 
@@ -44,8 +44,8 @@ Requirements for this milestone. Each maps to roadmap phases.
 
 ### Community & Cross-Promotion
 
-- [ ] **COMM-01**: Dedicated ParseForge Discord exists — minimal channels, seeded activity for 1–2 weeks, then promoted site-wide (widget/link); feedback no longer lands in owner's personal Discord
-- [ ] **COMM-02**: Two-way cross-promotion live between ParseForge and LootList+ (nav/footer links with UTM attribution on both sites) — LootList+ repo is locally available at `/Users/alexander.mayes/Code/loot-list-plus` (live sister product: Next.js + Supabase, deployed on Railway, has its own `discord-bot/`), so both sides can be implemented directly
+- [x] **COMM-01**: Dedicated ParseForge Discord exists — minimal channels, seeded activity for 1–2 weeks, then promoted site-wide (widget/link); feedback no longer lands in owner's personal Discord
+- [x] **COMM-02**: Two-way cross-promotion live between ParseForge and LootList+ (nav/footer links with UTM attribution on both sites) — LootList+ repo is locally available at `/Users/alexander.mayes/Code/loot-list-plus` (live sister product: Next.js + Supabase, deployed on Railway, has its own `discord-bot/`), so both sides can be implemented directly
 
 ### Operations (standing invariants)
 
@@ -95,7 +95,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SHARE-01 | Phase 3 | Complete |
 | SHARE-02 | Phase 3 | Complete |
 | SHARE-03 | Phase 3 | Complete |
-| SHARE-04 | Phase 5 | Pending |
+| SHARE-04 | Phase 5 | Complete |
 | DSGN-01 | Phase 1 | Complete |
 | DSGN-02 | Phase 7 | Pending |
 | DSGN-03 | Phase 1 | Complete |
@@ -107,8 +107,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ACC-02 | Phase 2 | Complete |
 | ACC-03 | Phase 2 | Complete |
 | ACC-04 | Phase 2 | Complete |
-| COMM-01 | Phase 5 | Pending |
-| COMM-02 | Phase 5 | Pending |
+| COMM-01 | Phase 5 | Complete |
+| COMM-02 | Phase 5 | Complete |
 | OPS-01 | Phase 1 | Phase 1 gate closed 2026-09-06 — docs/OPS-01-SHIP-GATE.md (standing gate, re-run every phase); PostHog half not actually met until Phase 2.1 (addenda dated 2026-09-14 in 01-VERIFICATION.md / 02-VERIFICATION.md) |
 | OPS-02 | Phase 7 | Pending |
 
