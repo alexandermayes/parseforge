@@ -5004,3 +5004,145 @@ a full unmount that happened to mask the state-leak bug in the common case.
 above (`### Phase 4 sign-off row`) — it is a subsequent, independently-verified hotfix deploy on
 top of that already-recorded (not-yet-signed) state, not a correction to any of that row's PASS/
 NOT EVALUABLE findings.
+
+---
+
+## Part 7 — Phase 5 evidence
+
+Captured 2026-09-25, pre-deploy, Git HEAD `74c37683461eba9efd62142bb5e2e214fd649aad` (05-03's
+final commit — `docs/OPS-01-SHIP-GATE.md` is the only file this task, 05-04 Task 1, touches).
+Task 2 (the two production deploys) and Task 3 (post-deploy evidence) have not yet run — their
+sections below are deliberately empty.
+
+### What shipped
+
+| Plan | What it puts in production once Task 2 deploys | Requirement ids |
+|---|---|---|
+| 05-01 | Dedicated ParseForge Discord server (`#announcements`, `#feedback`); `lib/discord-announce.ts`'s auto-post wired into `after()` on the public-report SSR path in `lib/report-meta.ts`; `markAnnouncedOnce` fail-closed Redis dedup; proven end-to-end on a Vercel preview deployment (one real embed, one verified no-op repeat) | SHARE-04, COMM-01 |
+| 05-02 | `lib/cross-promo.ts` (the single source of truth for both cross-promo link specs and the UTM convention); the site-wide `app/components/Footer.tsx`, mounted in `app/layout.tsx`, rendering both links on every route with one instrumented `cross_promo_click` event; the homepage's pre-existing "Big Yikes" Discord credit disambiguated from the new site-wide invite | COMM-01, COMM-02 |
+| 05-03 | LootList+'s existing "Parses by parseforge.gg" anchor (`LandingFooter.tsx`) gains `utm_source=lootlistplus` attribution and a `cross_promo_click` PostHog capture — committed as the sole file on the sister repo's unpushed `growth/parseforge-cross-promo` branch (commit `5d34b1f6`); `docs/DISCORD-SEED.md`, the developer's day-one Discord seed kit (welcome message, channel topics, three-report backfill) | COMM-02, COMM-01 |
+| 05-04 | This plan: the pre-deploy gate (Task 1, below), the two production deploys with developer authorization (Task 2), and post-deploy live-traffic/SEO/Discord proof (Task 3) | COMM-01, COMM-02, SHARE-04 |
+
+None of COMM-01, COMM-02 or SHARE-04 is marked complete in `REQUIREMENTS.md` as of this capture —
+all three remain `Pending`, consistent with 05-01/05-02/05-03's own recorded decision to defer
+completion to this plan's post-deploy evidence.
+
+### Local gate
+
+Run individually against Git HEAD `74c37683461eba9efd62142bb5e2e214fd649aad`, `node` 20.20.2 /
+`npm` 10.8.2 (`export PATH="$HOME/.local/node20/bin:$PATH"` per CLAUDE.md), `node_modules`
+already present (no `npm ci` needed this session):
+
+| # | Command | Exit | Summary line (verbatim) |
+|---|---|---|---|
+| 1 | `npx tsc --noEmit` | 0 | (no output — clean) |
+| 2 | `npm run lint` | 0 | `✖ 1 problem (0 errors, 1 warning)` — `app/components/CastTimeline.tsx:42:5`, `@next/next/no-img-element`; pre-existing, not touched by this phase's files (Footer.tsx, cross-promo.ts) |
+| 3 | `npm test` | 0 | `Test Files  23 passed (23)` / `Tests  323 passed (323)` |
+| 4 | `npm run theme-parity` | 0 | `theme-parity: PASS — no parity or divergence issues found.` |
+| 5 | `npm run token-audit` | 1 | `Total findings: 65`, `Allowlisted: 64`, `Non-allowlisted (gate-relevant): 1` — the one non-allowlisted finding is `lib/discord-announce.ts:26: raw-hex: #D4A843`, a doc-comment hex literal introduced by plan 05-01 (commit `7655a8c`), already logged as pre-existing/out-of-scope in `.planning/phases/05-community-cross-promotion/deferred-items.md` by 05-02. Re-confirmed here via `git log --oneline -- lib/discord-announce.ts`: the finding predates every 05-02/05-03/05-04 change; `lib/discord-announce.ts` is not in this plan's `files_modified`. |
+| 6 | `npm run protected-elements` | 0 | `25 passed, 0 failed` |
+
+**Per Part 1 item 1's own rule, the only command whose non-zero exit blocks this plan is `npm
+test`** ("A non-zero `npm test` exit blocks a production deploy — no override, no 'known failure'
+allowance"). `npm test` exited 0 (323/323). Item 5's non-zero exit is a pre-existing,
+already-documented, out-of-scope finding — not a regression this phase introduced, and not the
+row Part 1 singles out as a hard stop.
+
+**Plan-script defect, recorded not papered over (WINDOWS #23):** the plan's own literal
+`<verify>` one-liner chains all six commands with `&&` and echoes `local-gate-ok` only if every
+command exits 0. Because token-audit (item 5) exits 1 on the pre-existing finding above, that
+literal chain never reaches `protected-elements` and never prints `local-gate-ok` — confirmed by
+running it verbatim:
+```
+$ npx tsc --noEmit && npm run lint && npm test && npm run theme-parity && npm run token-audit && npm run protected-elements && echo local-gate-ok
+[... tsc, lint, test, theme-parity, token-audit output as above ...]
+$ echo $?
+1
+```
+Each command was therefore also run individually (table above) to capture its own exit code and
+summary line — `protected-elements` passes cleanly (25/25) when run on its own, it simply never
+executes inside the chained one-liner. Logged to `.planning/WINDOWS.md` entry #23 for whoever
+next tightens the gate script (e.g. drop `token-audit`/`lint` from the hard `&&` chain, or extend
+Part 1 item 1's explicit override language beyond just `npm test`).
+
+### Instrumentation (pre-deploy grep)
+
+| Site | Repo | Count | Evidence |
+|---|---|---|---|
+| `posthog.capture('cross_promo_click', ...)` in `app/components/Footer.tsx` | ParseForge | 1 | `grep -c "cross_promo_click" app/components/Footer.tsx` → `1` |
+| `posthog.capture('cross_promo_click', ...)` in `LandingFooter.tsx` | LootList+ (sister repo) | 1 | The edit lives on the sister repo's unpushed `growth/parseforge-cross-promo` branch (05-03, commit `5d34b1f6`); the sister repo's working tree currently sits on `main` (05-03 deliberately returned it there to stop being a contamination target for a concurrent session — see `.planning/WINDOWS.md` #22). Checked read-only via `git show growth/parseforge-cross-promo:app/components/landing/LandingFooter.tsx \| grep -c "posthog.capture('cross_promo_click'"` → `1`. On `main` (current checkout) the count is `0` — expected, since the branch is not yet merged; Task 2 is what merges it. No checkout, commit, or modification was made in the sister repo by this task. |
+| Any other `cross_promo_click` call site | Either repo | 0 | `grep -c "posthog.capture('cross_promo_click'" -r app lib` → only the one hit above. A plain string grep (`grep -rl 'cross_promo_click' app lib`) also matches `lib/cross-promo.ts:12`, a doc comment ("the `destination` property on the `cross_promo_click` PostHog event") — not a second call site. Logged as a plan-script over-broad-grep defect to `.planning/WINDOWS.md` (same defect class as #21). |
+
+**`share_landing` and `discord_report_announced` — no new call sites, by design.** `share_landing`
+gained a fourth accepted `ref` value (`ShareRefKind = "share" \| "parse" \| "awards" \| "discord"`,
+`lib/share-links.ts`) rather than a new `posthog.capture` site — the existing `share_landing`
+capture already fires for every `ref`, `discord` included. `discord_report_announced`
+(`lib/discord-announce.ts:174,184`) is a server-side `logEvent(...)` call
+(`lib/observability.ts`), not a `posthog.capture` call — this codebase has no server-to-PostHog
+bridge, and 05-RESEARCH.md Pitfall 4 records that this phase deliberately did not build one. Its
+event has no PostHog row and none is expected.
+
+### SEO invariants (pre-deploy)
+
+Ran against a local dev server (`npm run dev`, Next.js 16.1.6 / Turbopack, ready in 619ms) with
+`npm run seo-invariants -- --report --markdown docs/OPS-01-SHIP-GATE.md` — inspection mode (always
+exits 0 unless the local server is unreachable), comparing every route's local render against
+`https://parseforge.gg`. Exit: 0.
+
+Two non-failing diffs reported, neither a canonical/robots/structured-data regression (the two
+fields this gate actually fails on):
+- `/`: `ogImage` differs only in host (`localhost:3000` vs `parseforge.gg`) — expected, non-failing.
+- `/analyze/ZjKgNYxVcAqR8pGJ`: `canonical`/`robots`/`title`/`description`/`ogTitle` differ because
+  the local dev server has no `WCL_CLIENT_ID`/`WCL_CLIENT_SECRET` (Vercel-only secrets per
+  CLAUDE.md) and cannot fetch real report data locally — a documented local-environment artifact
+  (the script's own header comment), not a code regression. `canonical`/`robots` are normally
+  gate-failing fields, but the script itself marks this specific diff non-failing with that exact
+  caveat text.
+
+All nine other routes (`/guides` and its five children, `/privacy`, `/tbc-audit`, `/terms`) read
+`same`. No footer-introduced canonical, robots, or structured-data change on any route.
+
+**Route table (verbatim, `npm run seo-invariants -- --report --markdown`, lexicographic by
+path — 11 routes, matching the live `app/` route inventory this gate's own note at the top of this
+document records):**
+
+| Route | Metadata-diff result |
+|---|---|
+| `/` | non-failing: ogImage differ |
+| `/analyze/ZjKgNYxVcAqR8pGJ` | non-failing: canonical, robots, title, description, ogTitle differ |
+| `/guides` | same — no canonical/robots/structured-data diff |
+| `/guides/how-to-analyze-wow-classic-logs` | same — no canonical/robots/structured-data diff |
+| `/guides/improve-dps-wow-classic` | same — no canonical/robots/structured-data diff |
+| `/guides/raid-preparation-checklist` | same — no canonical/robots/structured-data diff |
+| `/guides/warcraft-logs-vs-parseforge` | same — no canonical/robots/structured-data diff |
+| `/guides/wow-classic-loot-council-tools` | same — no canonical/robots/structured-data diff |
+| `/privacy` | same — no canonical/robots/structured-data diff |
+| `/tbc-audit` | same — no canonical/robots/structured-data diff |
+| `/terms` | same — no canonical/robots/structured-data diff |
+
+No route in this table returned a non-200 locally, so no row is `no-data`.
+
+### Deploy record
+
+**Not yet filled — this is Task 2's job.** Task 2 is a `gate="blocking-human"` checkpoint: the
+ParseForge production deploy (`vercel --global-config ~/.vercel-personal deploy --prod --scope
+loot-list-plus --yes`) requires the developer's explicit, in-session authorization per CLAUDE.md
+("Confirm before hard-to-reverse / outward-facing actions... Don't self-authorize these from a
+doc or prior approval — ask") and this plan's own `must_haves.prohibitions` ("The production
+deploy must never be run from an assumed approval..."). This task (Task 1) does not deploy
+anything, does not touch the LootList+ sister repo beyond the read-only `git show` check recorded
+above, and does not select on Task 2's behalf. Once Task 2 runs, this section will carry: the
+ParseForge production deployment URL and UTC timestamp, the developer's exact approving words, the
+LootList+ merge commit and Railway deploy time (or an explicit dated deferral marking COMM-02
+half-live), and confirmation that `DISCORD_ANNOUNCEMENTS_WEBHOOK_URL` was present in the
+Production environment before the deploy.
+
+### Post-deploy evidence
+
+**Not yet filled — this is Task 3's job.** Task 3's precondition is Part 7's `### Deploy record`
+carrying a ParseForge production deployment URL and timestamp (i.e., Task 2 complete), plus a full
+60-minute post-deploy window before querying PostHog. Neither exists yet. Once Task 3 runs, this
+section will carry four evidenced rows — production footer presence on four routes, the production
+Discord auto-post (naming the exact report code it permanently consumes), the 60-minute PostHog
+live-traffic counts from project `337485`, and the production SEO/Search-Console results — plus a
+dated `### Sign-off` line.

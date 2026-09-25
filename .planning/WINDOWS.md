@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 18
+open_count: 20
 waived_count: 0
 fixed_count: 4
-total_count: 22
-last_updated: 2026-09-25T07:44:51.816Z
+total_count: 24
+last_updated: 2026-09-25T07:50:52.273Z
 ---
 
 # Broken Windows Ledger
@@ -37,6 +37,8 @@ last_updated: 2026-09-25T07:44:51.816Z
 | 20 | 05 | unrun-verify | docs/DISCORD-SEED.md |  | 05-03 Task 2's seed-kit-ok gate's live-homepage liveness check (curl https://parseforge.gg) is flaky against production: two independent curls seconds apart return different subsets of recent report codes, most likely because FeaturedReports.tsx's per-candidate WCL enrichment call fails transiently and non-deterministically per request. All three backfill codes (CyhwP713Dqf8RWvZ, yGR3dVTwr71Hc68D, n6zb8WYBcf1LGKNa) were independently confirmed as real, live, public reports via direct GET https://parseforge.gg/api/report/<code> (HTTP 200, real WCL data) at doc-finalization time — the doc content is correct — but a literal re-run of the plan's automated verify script may intermittently report GATE-FAIL on the homepage-liveness assertion due to this pre-existing enrichment flakiness, not a defect in this plan's work. | open |  | 2026-09-25T07:37:37.643Z |  |
 | 21 | 05 | deviation | docs/DISCORD.md |  | 05-03 Task 1's first automated verify block (sister-repo-scope-ok) asserts grep -c 'parseforge\\.gg' on the LootList+ repo's LandingFooter.tsx equals exactly 1, but that anchor's own visible link text is literally 'parseforge.gg' on a separate source line from its href — proven via git show HEAD~1 on the sister repo that this line-count was already 2 in the baseline file before this task's edit, unrelated to the change made here. The task's own action instructions explicitly require keeping the visible anchor text byte-identical, making the literal grep-count assertion unsatisfiable while complying with the rest of the same task. Semantic intent (exactly one anchor whose href host is parseforge.gg) is independently confirmed true via grep -c 'href="https://parseforge\\.gg' = 1 in that file. Every other assertion in both automated verify blocks passed (sister-repo-gates-ok reached cleanly; the scope-ok block is blocked only by this one line). | open |  | 2026-09-25T07:37:53.459Z |  |
 | 22 | 05 | deviation | docs/DISCORD.md |  | 05-03 Task 1 discovery: the sister repo (/Users/alexander.mayes/Code/personal/loot-list-plus) is a working tree shared with at least one other live, concurrent GSD agent session doing unrelated Phase 6 (week-4-review-next-bet) work on LootList+'s own roadmap. After this plan's Task 1 commit (5d34b1f6, single file, verified clean) landed on the new growth/parseforge-cross-promo branch, an unrelated commit (b5ae3a5c, docs(06): capture phase context and week-4 data inputs, different author/co-author) appeared on top of it -- that concurrent session evidently commits onto whatever branch happens to be checked out rather than its own. This plan's commit content is verified intact and untouched; only the branch's current tip no longer satisfies 'touches exactly one path'. No destructive git operation was used to fix this (would risk colliding with the other session's in-progress work); the shared tree was returned to main via a plain checkout. Plan 05-04 (or whoever pushes/merges this branch) must cherry-pick 5d34b1f6 onto a clean branch, or coordinate with the concurrent Phase 6 session, before pushing. | fixed |  | 2026-09-25T07:42:07.451Z | 2026-09-25T07:44:51.816Z |
+| 23 | 05 | deviation | docs/OPS-01-SHIP-GATE.md |  | 05-04 Task 1's local-gate-ok verify chain (npx tsc && npm run lint && npm test && npm run theme-parity && npm run token-audit && npm run protected-elements && echo local-gate-ok) never prints local-gate-ok because npm run token-audit exits 1 on lib/discord-announce.ts:26's pre-existing, already-logged non-allowlisted raw-hex finding (deferred-items.md, 05-02) — a plan-01 finding from commit 7655a8c, untouched by 05-02/05-03/05-04's files_modified. tsc, lint, test (323/323), theme-parity all pass; protected-elements (25/25) also passes when run standalone but never executes in the literal && chain because token-audit's non-zero exit short-circuits it first. Part 1 item 1's explicit hard-stop language names only npm test ('non-zero npm test exit blocks... no override'); it does not extend that hard-stop to token-audit, lint, or theme-parity. Recorded per-command exit codes individually in Part 7 rather than relying on the chained one-liner. | open |  | 2026-09-25T07:50:44.787Z |  |
+| 24 | 05 | deviation | docs/OPS-01-SHIP-GATE.md |  | 05-04 Task 1's part7-opened-ok verify block's zero-elsewhere assertion (grep -rl 'cross_promo_click' app lib \| grep -v Footer.tsx expects empty) is a literal-string grep, not a posthog.capture-call-site grep, so it also matches lib/cross-promo.ts:12's doc comment ('the cross_promo_click PostHog event') and would GATE-FAIL even though that line is prose, not a second call site. Semantic check used instead: grep -c "posthog.capture..'cross_promo_click'" across app/ and lib/ = 1 (app/components/Footer.tsx only). Same over-broad-string-grep defect class as WINDOWS #21. | open |  | 2026-09-25T07:50:52.273Z |  |
 
 ````json
 [
@@ -303,6 +305,30 @@ last_updated: 2026-09-25T07:44:51.816Z
     "reason": "",
     "recorded_at": "2026-09-25T07:42:07.451Z",
     "resolved_at": "2026-09-25T07:44:51.816Z"
+  },
+  {
+    "id": 23,
+    "kind": "deviation",
+    "phase": "05",
+    "file": "docs/OPS-01-SHIP-GATE.md",
+    "line": null,
+    "description": "05-04 Task 1's local-gate-ok verify chain (npx tsc && npm run lint && npm test && npm run theme-parity && npm run token-audit && npm run protected-elements && echo local-gate-ok) never prints local-gate-ok because npm run token-audit exits 1 on lib/discord-announce.ts:26's pre-existing, already-logged non-allowlisted raw-hex finding (deferred-items.md, 05-02) — a plan-01 finding from commit 7655a8c, untouched by 05-02/05-03/05-04's files_modified. tsc, lint, test (323/323), theme-parity all pass; protected-elements (25/25) also passes when run standalone but never executes in the literal && chain because token-audit's non-zero exit short-circuits it first. Part 1 item 1's explicit hard-stop language names only npm test ('non-zero npm test exit blocks... no override'); it does not extend that hard-stop to token-audit, lint, or theme-parity. Recorded per-command exit codes individually in Part 7 rather than relying on the chained one-liner.",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-09-25T07:50:44.787Z",
+    "resolved_at": null
+  },
+  {
+    "id": 24,
+    "kind": "deviation",
+    "phase": "05",
+    "file": "docs/OPS-01-SHIP-GATE.md",
+    "line": null,
+    "description": "05-04 Task 1's part7-opened-ok verify block's zero-elsewhere assertion (grep -rl 'cross_promo_click' app lib | grep -v Footer.tsx expects empty) is a literal-string grep, not a posthog.capture-call-site grep, so it also matches lib/cross-promo.ts:12's doc comment ('the cross_promo_click PostHog event') and would GATE-FAIL even though that line is prose, not a second call site. Semantic check used instead: grep -c \"posthog.capture..'cross_promo_click'\" across app/ and lib/ = 1 (app/components/Footer.tsx only). Same over-broad-string-grep defect class as WINDOWS #21.",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-09-25T07:50:52.273Z",
+    "resolved_at": null
   }
 ]
 ````
