@@ -5152,7 +5152,7 @@ manually instead.
   site-wide footer's ParseForge Discord invite) are present and distinguishable — confirms 05-02's
   homepage collision fix shipped correctly.
 
-**LootList+ — pending, branch name changed again (WINDOWS #25).** The developer's first push
+**LootList+ — history.** The developer's first push
 attempt of `growth/05-03-parseforge-footer` was rejected by GitHub push protection (GH013): that
 branch was built on LootList+ local `main`, which is 300+ commits ahead of `origin/main` and
 carries a live Stripe API key in two pre-existing, unrelated commits from 2026-09-21 (not
@@ -5162,13 +5162,33 @@ and local `main`, and cherry-picked the same cross-promo commit onto a fresh bra
 **`growth/05-03-parseforge-footer-clean`** — off `origin/main` instead. That branch is exactly one
 commit ahead of `origin/main`, carries no secret in its ancestry, and is ready to push.
 
-**The developer must push `growth/05-03-parseforge-footer-clean`, not either of the two earlier
-branch names.** The live Stripe key and the 300+ commit local/origin divergence in the LootList+
-repo are unresolved and explicitly out of this plan's scope — the developer should rotate that key
-regardless of how/whether the rest of that backlog ever gets pushed. Once the clean branch is
-merged and Railway confirms the deploy, this subsection will carry the merge commit and deploy
-time. Until then COMM-02 remains only half-live (ParseForge's inbound link is live; LootList+'s
-outbound link is not yet in production).
+The live Stripe key and the 300+ commit local/origin divergence in the LootList+ repo remain
+unresolved and explicitly out of this plan's scope — the developer should rotate that key
+regardless of how/whether the rest of that backlog ever gets pushed.
+
+**LootList+ — merged and deployed.** `growth/05-03-parseforge-footer-clean` was pushed to GitHub,
+opened as PR #272 against `origin/main`, and merged by the developer (`alexandermayes`) via the
+GitHub UI after this repo's branch-protection review requirement blocked a same-author API/CLI
+merge (`REVIEW_REQUIRED`, no self-approval path). All CI checks (Test, CodeQL ×2, Companion)
+passed before merge.
+
+- **Merge commit:** `0599a1041778d6604182338363c972578b93739b`, merged 2026-09-25T23:22:02Z.
+- **Correction to this plan's assumption:** LootList+'s frontend is served by **Vercel**
+  (`server: Vercel` response header, deployment id `dpl_9srR6AivaKrzjDyBnC74RWutz3Gm`), not
+  Railway as this plan's `user_setup`/`read_first` sections assumed — the deploy that mattered
+  here fired automatically on the `main` merge via Vercel's own git integration, not a separate
+  Railway step.
+- **Live verification (2026-09-25T23:27Z):** `LandingFooter` is not rendered on the bare `/`
+  route — it lives on `/pricing`, `/about`, `/premium`, `/compare` and the other routes
+  `05-03-PLAN.md`'s Task 1 `read_first` named. Confirmed live on `/pricing`:
+  `curl -s https://www.lootlistplus.com/pricing | grep -o 'parseforge\.gg[^"]*'` returns
+  `parseforge.gg/?utm_source=lootlistplus&utm_medium=footer&utm_campaign=cross_promo` — the exact
+  string `lib/cross-promo.ts`'s `PARSEFORGE_INBOUND_URL_FOR_LOOTLISTPLUS` pins. (The initial
+  post-merge check against `/` alone was a false negative — wrong route, not a failed deploy.)
+
+**COMM-02 is now fully live in both directions**, closing the requirement this phase opened:
+ParseForge's footer links to LootList+ (verified in this Part's ParseForge subsection above) and
+LootList+'s existing anchor now links back to ParseForge with distinct UTM attribution.
 
 ### Post-deploy evidence
 
