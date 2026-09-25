@@ -4,15 +4,15 @@ current_phase: 05
 current_phase_name: Community & Cross-Promotion
 status: executing
 stopped_at: Completed 05-03-PLAN.md
-last_updated: "2026-09-25T07:38:55.297Z"
+last_updated: "2026-09-25T07:45:16.185Z"
 last_activity: 2026-09-23
 last_activity_desc: Phase 05 execution started
-state_head: bc3503854278c5e614ef08955d1ee8d5e858838c
+state_head: 2e592452a1b29408e8fddefacd1fc74c5a921dc6
 progress:
   total_phases: 9
   completed_phases: 4
   total_plans: 47
-  completed_plans: 45
+  completed_plans: 46
   percent: 44
 ---
 
@@ -171,6 +171,7 @@ Recent decisions affecting current work:
 - [Phase 05]: [Phase 05 / 05-02]: PARSEFORGE_INBOUND_URL_FOR_LOOTLISTPLUS pinned as 'https://parseforge.gg/?utm_source=lootlistplus&utm_medium=footer&utm_campaign=cross_promo' in lib/cross-promo.ts for plan 05-03 to paste into the sister repo's footer verbatim.
 - [Phase 05]: LootList+'s footer anchor now carries utm_source=lootlistplus/utm_medium=footer/utm_campaign=cross_promo and a two-property cross_promo_click PostHog event, committed on unpushed local branch growth/parseforge-cross-promo in the sister repo (COMM-02's other half; plan 05-02 shipped ParseForge's own side).
 - [Phase 05]: docs/DISCORD-SEED.md ships the Discord day-one seed kit (welcome message, channel topics, invite-sharing copy, and a 3-report backfill list verified live via curl+/api/report); a retail Mythic+ report was excluded from the backfill on brand-fit grounds.
+- [Phase 05]: WINDOWS #22 remediated: the LootList+ branch growth/parseforge-cross-promo got an unrelated commit from a concurrent Phase 6 session on top of plan 05-03's Task 1 commit. Cherry-picked 5d34b1f6 cleanly onto a NEW branch growth/05-03-parseforge-footer off current main (single commit a6f917ec, typecheck clean, unpushed). Plan 05-04 must push/merge growth/05-03-parseforge-footer, NOT growth/parseforge-cross-promo — the latter is left alone/untouched since a concurrent session may still be using it. — Cherry-pick onto a brand-new branch name is non-destructive to the concurrent session's work (nothing on growth/parseforge-cross-promo was deleted or rewritten); safer than rebasing/force-pushing a branch another live process might still be writing to.
 
 ### Pending Todos
 
