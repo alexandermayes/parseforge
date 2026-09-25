@@ -3,11 +3,11 @@ gsd_state_version: 1.0
 current_phase: 05
 current_phase_name: Community & Cross-Promotion
 status: executing
-stopped_at: Completed 05-02-PLAN.md
-last_updated: "2026-09-25T07:22:23.460Z"
+stopped_at: Completed 05-03-PLAN.md
+last_updated: "2026-09-25T07:38:55.297Z"
 last_activity: 2026-09-23
 last_activity_desc: Phase 05 execution started
-state_head: 39b4bac75f124081071bbac4467b9d4cf023ad29
+state_head: bc3503854278c5e614ef08955d1ee8d5e858838c
 progress:
   total_phases: 9
   completed_phases: 4
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-09-19 after Phase 3)
 ## Current Position
 
 Phase: 05 (Community & Cross-Promotion) — EXECUTING
-Plan: 3 of 4
+Plan: 4 of 4
 Status: Ready to execute
 Last activity: 2026-09-23 — Phase 05 execution started
 
@@ -106,6 +106,7 @@ Progress: [████░░░░░░] 44% (4/8 phases incl. 2.1; 36/36 plan
 | Phase 04-ads-live P07 | 55min | 1 tasks | 3 files |
 | Phase 05 P01 | 2h55m | 3 tasks | 8 files |
 | Phase 05 P02 | 20min | 3 tasks | 5 files |
+| Phase 05 P03 | ~45min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -168,6 +169,8 @@ Recent decisions affecting current work:
 - [Phase 05]: [Phase 05 / 05-02]: Homepage's pre-existing 'Big Yikes' Discord credit kept its exact destination and gained an appositive naming it as the developer's own community, with a comment pointing to the new site-wide Footer.tsx Discord link — documented, not removed, since the two are already distinguished by label/icon/position and LootList+'s footer credits the same server identically.
 - [Phase 05]: [Phase 05 / 05-02]: No new docs/PROTECTED-ELEMENTS.md row added for the two footer links — 05-UI-SPEC.md found no crowding risk and Phase 7's seo-invariants gate already covers the property that matters (internal links stay real anchors).
 - [Phase 05]: [Phase 05 / 05-02]: PARSEFORGE_INBOUND_URL_FOR_LOOTLISTPLUS pinned as 'https://parseforge.gg/?utm_source=lootlistplus&utm_medium=footer&utm_campaign=cross_promo' in lib/cross-promo.ts for plan 05-03 to paste into the sister repo's footer verbatim.
+- [Phase 05]: LootList+'s footer anchor now carries utm_source=lootlistplus/utm_medium=footer/utm_campaign=cross_promo and a two-property cross_promo_click PostHog event, committed on unpushed local branch growth/parseforge-cross-promo in the sister repo (COMM-02's other half; plan 05-02 shipped ParseForge's own side).
+- [Phase 05]: docs/DISCORD-SEED.md ships the Discord day-one seed kit (welcome message, channel topics, invite-sharing copy, and a 3-report backfill list verified live via curl+/api/report); a retail Mythic+ report was excluded from the backfill on brand-fit grounds.
 
 ### Pending Todos
 
@@ -228,6 +231,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-09-25T07:22:23.301Z
-Stopped at: Completed 05-02-PLAN.md
+Last session: 2026-09-25T07:38:55.116Z
+Stopped at: Completed 05-03-PLAN.md
 Resume file: None

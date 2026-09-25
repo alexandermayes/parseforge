@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 16
+open_count: 19
 waived_count: 0
 fixed_count: 3
-total_count: 19
-last_updated: 2026-09-22T19:55:26.755Z
+total_count: 22
+last_updated: 2026-09-25T07:42:07.451Z
 ---
 
 # Broken Windows Ledger
@@ -34,6 +34,9 @@ last_updated: 2026-09-22T19:55:26.755Z
 | 17 | 04 | unrun-verify | docs/OPS-01-SHIP-GATE.md |  | 04-07 Task 3: OPS-01 item 7 PostHog live-traffic thresholds and ad_slot breakdown NOT EVALUABLE - no PostHog MCP/API query channel available to this executor dispatch. Closing test: re-run Part 1 item 7's HogQL verbatim against PostHog project 337485 in a session with PostHog access. | open |  | 2026-09-22T19:55:25.355Z |  |
 | 18 | 04 | unrun-verify | docs/OPS-01-SHIP-GATE.md |  | 04-07 Task 3: Search Console rows for /tbc-audit, the demo analyze page, and /privacy recorded no-data - no gscServer MCP tool available to this executor dispatch. Closing test: URL-inspect all three routes via sc-domain:parseforge.gg in a session with GSC access. | open |  | 2026-09-22T19:55:26.466Z |  |
 | 19 | 04 | unrun-verify | docs/OPS-01-SHIP-GATE.md |  | 04-07 Task 3: day-2 (due 2026-09-24T09:23:24Z) and day-7 (due 2026-09-29T09:23:24Z) CWV re-reads against the D-09 pre-ad baseline are scheduled, not yet due; today's reading is an informal same-day readability check only, not the scored comparison. Closing test: re-run the three vercel metrics commands recorded in Part 6 and append a dated PASS/breach row against every D-10 trigger. | open |  | 2026-09-22T19:55:26.755Z |  |
+| 20 | 05 | unrun-verify | docs/DISCORD-SEED.md |  | 05-03 Task 2's seed-kit-ok gate's live-homepage liveness check (curl https://parseforge.gg) is flaky against production: two independent curls seconds apart return different subsets of recent report codes, most likely because FeaturedReports.tsx's per-candidate WCL enrichment call fails transiently and non-deterministically per request. All three backfill codes (CyhwP713Dqf8RWvZ, yGR3dVTwr71Hc68D, n6zb8WYBcf1LGKNa) were independently confirmed as real, live, public reports via direct GET https://parseforge.gg/api/report/<code> (HTTP 200, real WCL data) at doc-finalization time — the doc content is correct — but a literal re-run of the plan's automated verify script may intermittently report GATE-FAIL on the homepage-liveness assertion due to this pre-existing enrichment flakiness, not a defect in this plan's work. | open |  | 2026-09-25T07:37:37.643Z |  |
+| 21 | 05 | deviation | docs/DISCORD.md |  | 05-03 Task 1's first automated verify block (sister-repo-scope-ok) asserts grep -c 'parseforge\\.gg' on the LootList+ repo's LandingFooter.tsx equals exactly 1, but that anchor's own visible link text is literally 'parseforge.gg' on a separate source line from its href — proven via git show HEAD~1 on the sister repo that this line-count was already 2 in the baseline file before this task's edit, unrelated to the change made here. The task's own action instructions explicitly require keeping the visible anchor text byte-identical, making the literal grep-count assertion unsatisfiable while complying with the rest of the same task. Semantic intent (exactly one anchor whose href host is parseforge.gg) is independently confirmed true via grep -c 'href="https://parseforge\\.gg' = 1 in that file. Every other assertion in both automated verify blocks passed (sister-repo-gates-ok reached cleanly; the scope-ok block is blocked only by this one line). | open |  | 2026-09-25T07:37:53.459Z |  |
+| 22 | 05 | deviation | docs/DISCORD.md |  | 05-03 Task 1 discovery: the sister repo (/Users/alexander.mayes/Code/personal/loot-list-plus) is a working tree shared with at least one other live, concurrent GSD agent session doing unrelated Phase 6 (week-4-review-next-bet) work on LootList+'s own roadmap. After this plan's Task 1 commit (5d34b1f6, single file, verified clean) landed on the new growth/parseforge-cross-promo branch, an unrelated commit (b5ae3a5c, docs(06): capture phase context and week-4 data inputs, different author/co-author) appeared on top of it -- that concurrent session evidently commits onto whatever branch happens to be checked out rather than its own. This plan's commit content is verified intact and untouched; only the branch's current tip no longer satisfies 'touches exactly one path'. No destructive git operation was used to fix this (would risk colliding with the other session's in-progress work); the shared tree was returned to main via a plain checkout. Plan 05-04 (or whoever pushes/merges this branch) must cherry-pick 5d34b1f6 onto a clean branch, or coordinate with the concurrent Phase 6 session, before pushing. | open |  | 2026-09-25T07:42:07.451Z |  |
 
 ````json
 [
@@ -263,6 +266,42 @@ last_updated: 2026-09-22T19:55:26.755Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-09-22T19:55:26.755Z",
+    "resolved_at": null
+  },
+  {
+    "id": 20,
+    "kind": "unrun-verify",
+    "phase": "05",
+    "file": "docs/DISCORD-SEED.md",
+    "line": null,
+    "description": "05-03 Task 2's seed-kit-ok gate's live-homepage liveness check (curl https://parseforge.gg) is flaky against production: two independent curls seconds apart return different subsets of recent report codes, most likely because FeaturedReports.tsx's per-candidate WCL enrichment call fails transiently and non-deterministically per request. All three backfill codes (CyhwP713Dqf8RWvZ, yGR3dVTwr71Hc68D, n6zb8WYBcf1LGKNa) were independently confirmed as real, live, public reports via direct GET https://parseforge.gg/api/report/<code> (HTTP 200, real WCL data) at doc-finalization time — the doc content is correct — but a literal re-run of the plan's automated verify script may intermittently report GATE-FAIL on the homepage-liveness assertion due to this pre-existing enrichment flakiness, not a defect in this plan's work.",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-09-25T07:37:37.643Z",
+    "resolved_at": null
+  },
+  {
+    "id": 21,
+    "kind": "deviation",
+    "phase": "05",
+    "file": "docs/DISCORD.md",
+    "line": null,
+    "description": "05-03 Task 1's first automated verify block (sister-repo-scope-ok) asserts grep -c 'parseforge\\.gg' on the LootList+ repo's LandingFooter.tsx equals exactly 1, but that anchor's own visible link text is literally 'parseforge.gg' on a separate source line from its href — proven via git show HEAD~1 on the sister repo that this line-count was already 2 in the baseline file before this task's edit, unrelated to the change made here. The task's own action instructions explicitly require keeping the visible anchor text byte-identical, making the literal grep-count assertion unsatisfiable while complying with the rest of the same task. Semantic intent (exactly one anchor whose href host is parseforge.gg) is independently confirmed true via grep -c 'href=\"https://parseforge\\.gg' = 1 in that file. Every other assertion in both automated verify blocks passed (sister-repo-gates-ok reached cleanly; the scope-ok block is blocked only by this one line).",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-09-25T07:37:53.459Z",
+    "resolved_at": null
+  },
+  {
+    "id": 22,
+    "kind": "deviation",
+    "phase": "05",
+    "file": "docs/DISCORD.md",
+    "line": null,
+    "description": "05-03 Task 1 discovery: the sister repo (/Users/alexander.mayes/Code/personal/loot-list-plus) is a working tree shared with at least one other live, concurrent GSD agent session doing unrelated Phase 6 (week-4-review-next-bet) work on LootList+'s own roadmap. After this plan's Task 1 commit (5d34b1f6, single file, verified clean) landed on the new growth/parseforge-cross-promo branch, an unrelated commit (b5ae3a5c, docs(06): capture phase context and week-4 data inputs, different author/co-author) appeared on top of it -- that concurrent session evidently commits onto whatever branch happens to be checked out rather than its own. This plan's commit content is verified intact and untouched; only the branch's current tip no longer satisfies 'touches exactly one path'. No destructive git operation was used to fix this (would risk colliding with the other session's in-progress work); the shared tree was returned to main via a plain checkout. Plan 05-04 (or whoever pushes/merges this branch) must cherry-pick 5d34b1f6 onto a clean branch, or coordinate with the concurrent Phase 6 session, before pushing.",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-09-25T07:42:07.451Z",
     "resolved_at": null
   }
 ]
