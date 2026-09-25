@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 05
 current_phase_name: Community & Cross-Promotion
 status: executing
-stopped_at: Completed 05-01-PLAN.md
-last_updated: "2026-09-24T22:11:36.351Z"
+stopped_at: Completed 05-02-PLAN.md
+last_updated: "2026-09-25T07:22:23.460Z"
 last_activity: 2026-09-23
 last_activity_desc: Phase 05 execution started
-state_head: 34a25c0d5c374f861decd3d8d0c1bc366ac8e611
+state_head: 39b4bac75f124081071bbac4467b9d4cf023ad29
 progress:
   total_phases: 9
   completed_phases: 4
   total_plans: 47
-  completed_plans: 44
+  completed_plans: 45
   percent: 44
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-09-19 after Phase 3)
 ## Current Position
 
 Phase: 05 (Community & Cross-Promotion) — EXECUTING
-Plan: 2 of 4
+Plan: 3 of 4
 Status: Ready to execute
 Last activity: 2026-09-23 — Phase 05 execution started
 
@@ -105,6 +105,7 @@ Progress: [████░░░░░░] 44% (4/8 phases incl. 2.1; 36/36 plan
 | Phase 04 P06 | 12min | 3 tasks | 1 files |
 | Phase 04-ads-live P07 | 55min | 1 tasks | 3 files |
 | Phase 05 P01 | 2h55m | 3 tasks | 8 files |
+| Phase 05 P02 | 20min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -164,6 +165,9 @@ Recent decisions affecting current work:
 - [Phase 04]: [Phase 04 / 04-06] Vercel automation-bypass secret briefly appeared in a diagnostic tool-call transcript during round-1 debugging (never committed); developer explicitly declined rotation when asked
 - [Phase 04-ads-live]: OPS-01 item 7 and Search Console recorded NOT EVALUABLE/no-data for the Phase 4 post-deploy check (no PostHog/GSC access this dispatch); Phase 4 sign-off recorded NOT SIGNED with every open row named — No PostHog MCP or curl/API channel and no GSC tool were available to the executor; the project's own convention treats an unreadable figure as not-evaluable, never a fabricated pass
 - [Phase 05]: Preview deployments on this Vercel project require SSO (Vercel Authentication); the Task 3 tracer render was driven from an authenticated browser session instead of curl, with Vercel runtime logs as the source of truth. — The plan's curl-based verification procedure didn't anticipate deployment protection; server-side after() behavior is identical regardless of client, so logs remain authoritative.
+- [Phase 05]: [Phase 05 / 05-02]: Homepage's pre-existing 'Big Yikes' Discord credit kept its exact destination and gained an appositive naming it as the developer's own community, with a comment pointing to the new site-wide Footer.tsx Discord link — documented, not removed, since the two are already distinguished by label/icon/position and LootList+'s footer credits the same server identically.
+- [Phase 05]: [Phase 05 / 05-02]: No new docs/PROTECTED-ELEMENTS.md row added for the two footer links — 05-UI-SPEC.md found no crowding risk and Phase 7's seo-invariants gate already covers the property that matters (internal links stay real anchors).
+- [Phase 05]: [Phase 05 / 05-02]: PARSEFORGE_INBOUND_URL_FOR_LOOTLISTPLUS pinned as 'https://parseforge.gg/?utm_source=lootlistplus&utm_medium=footer&utm_campaign=cross_promo' in lib/cross-promo.ts for plan 05-03 to paste into the sister repo's footer verbatim.
 
 ### Pending Todos
 
@@ -224,6 +228,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-09-24T22:11:35.939Z
-Stopped at: Completed 05-01-PLAN.md
+Last session: 2026-09-25T07:22:23.301Z
+Stopped at: Completed 05-02-PLAN.md
 Resume file: None
