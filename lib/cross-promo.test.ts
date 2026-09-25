@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import {
   CROSS_PROMO_LINKS,
   PARSEFORGE_DISCORD_INVITE_URL,
-  LOOTLISTPLUS_CROSS_PROMO_URL,
   PARSEFORGE_INBOUND_URL_FOR_LOOTLISTPLUS,
   buildCrossPromoUrl,
 } from "./cross-promo";
