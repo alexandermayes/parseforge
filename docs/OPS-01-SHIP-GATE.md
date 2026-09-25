@@ -5192,10 +5192,102 @@ LootList+'s existing anchor now links back to ParseForge with distinct UTM attri
 
 ### Post-deploy evidence
 
-**Not yet filled — this is Task 3's job.** Task 3's precondition is Part 7's `### Deploy record`
-carrying a ParseForge production deployment URL and timestamp (i.e., Task 2 complete), plus a full
-60-minute post-deploy window before querying PostHog. Neither exists yet. Once Task 3 runs, this
-section will carry four evidenced rows — production footer presence on four routes, the production
-Discord auto-post (naming the exact report code it permanently consumes), the 60-minute PostHog
-live-traffic counts from project `337485`, and the production SEO/Search-Console results — plus a
-dated `### Sign-off` line.
+Captured 2026-09-25, ~60 minutes after the ParseForge production deploy (22:47:22Z).
+
+**1. Footer presence on production.** Fetched served HTML (not client-hydration-dependent — these
+strings are present in the raw response) for four ParseForge routes:
+
+| Route | ParseForge→LootList+ anchor (`utm_source=parseforge`) | Discord anchor (`discord.gg`) |
+|---|---|---|
+| `/` | present | present |
+| `/tbc-audit` | present | present |
+| `/guides/improve-dps-wow-classic` | present | present |
+| `/analyze/ZjKgNYxVcAqR8pGJ` | present | present |
+
+**LootList+ → ParseForge anchor:** the plan's literal instruction was to fetch
+`https://www.lootlistplus.com/` — that bare root route does **not** render `LandingFooter`
+(confirmed: zero `parseforge.gg` occurrences), because `LandingFooter` was never mounted on the
+root route to begin with (it lives on `/pricing`, `/about`, `/premium`, `/compare`, the blog posts,
+and a handful of other pages — see 05-03-PLAN.md Task 1's own `read_first`). This is not a
+deploy gap: `https://www.lootlistplus.com/pricing` was fetched instead and contains
+`parseforge.gg/?utm_source=lootlistplus&utm_medium=footer&utm_campaign=cross_promo` verbatim,
+matching `lib/cross-promo.ts`'s `PARSEFORGE_INBOUND_URL_FOR_LOOTLISTPLUS` exactly. **Pass**, with
+the route corrected from `/` to `/pricing` and that correction recorded here rather than silently
+substituted.
+
+**2. The auto-post works on production.** Used `CyhwP713Dqf8RWvZ` (`docs/DISCORD-SEED.md`'s first
+backfill entry — the demo report `ZjKgNYxVcAqR8pGJ` was deliberately skipped since plan 05-01's
+tracer already permanently spent its one dedup claim). Rendered `/analyze/CyhwP713Dqf8RWvZ` on
+production once: HTTP 200. Vercel runtime log recorded exactly one announce event:
+`{"metric":"discord_report_announced","report_code":"CyhwP713Dqf8RWvZ","fight_id":70,"kill":true,"ok":true,"status":204}`.
+A second fetch of the same URL (also HTTP 200) produced **no** second `discord_report_announced`
+line — the dedup guard held on production, not just in preview. Report code `CyhwP713Dqf8RWvZ` has
+now permanently spent its one-and-only claim. Human confirmation of the embed's rendered appearance
+in `#announcements` (fight name, awards-card image, link resolving to the awards view) is still
+outstanding — this task's own `<human-check>` names exactly this and it needs a person looking at
+the channel, same limitation recorded in plan 05-01's tracer evidence.
+
+**3. PostHog live-traffic counts — no-data, pending re-check.** The PostHog MCP connector required
+a fresh OAuth authorization this session; the flow was started but not completed before this entry
+was written. Per Part 1's own rule, an event *definition* existing is never substituted for a
+*count* — so rather than fabricate numbers or claim a pass, this row is recorded as **no-data**.
+`$pageview` count (threshold: ≥20, exactly 20 passing), distinct non-consent-region
+`$geoip_country_code` count (threshold: ≥2, exactly 2 passing) and `cross_promo_click` count from
+PostHog project `337485` (not the default LootList+ project) all remain unmeasured. **Re-check due:
+next session, once PostHog OAuth is completed** — note the 60-minute-window requirement is
+timestamp-relative to the 22:47:22Z deploy, not to when this row is filled in, so a later query
+still answers the right window as long as it's queried with an explicit time range rather than
+"last 60 minutes."
+
+**4. SEO.** `npm run seo-invariants` (gate mode, not `--report` — exits non-zero on any
+canonical/robots/structured-data regression) against `https://parseforge.gg`: **exit 0, no
+regression.** Two non-failing diffs reported, identical in kind to the pre-deploy run in this Part's
+"SEO invariants (pre-deploy)" section above (the `/` `ogImage` host difference, and
+`/analyze/ZjKgNYxVcAqR8pGJ`'s local-environment WCL-credential artifact) — nothing footer-introduced
+changed either field this gate actually fails on.
+
+| Route | Metadata-diff result (gate mode) |
+|---|---|
+| `/` | non-failing: ogImage differ (host only) |
+| `/analyze/ZjKgNYxVcAqR8pGJ` | non-failing: canonical, robots, title, description, ogTitle differ (local WCL-credential artifact, documented) |
+| `/guides` | same — no canonical/robots/structured-data diff |
+| `/guides/how-to-analyze-wow-classic-logs` | same |
+| `/guides/improve-dps-wow-classic` | same |
+| `/guides/raid-preparation-checklist` | same |
+| `/guides/warcraft-logs-vs-parseforge` | same |
+| `/guides/wow-classic-loot-council-tools` | same |
+| `/privacy` | same |
+| `/tbc-audit` | same |
+| `/terms` | same |
+
+**Search Console per-route inspection: no-data.** No GSC API/tool access was available in this
+session (same limitation recorded for Phase 4's OPS-01 sign-off) — every route is recorded
+`no-data` rather than assumed clean. Not a regression signal either way; a separate re-check needed
+whenever Search Console access is available.
+
+### Sign-off
+
+**Date:** 2026-09-25.
+
+- **SHARE-04** (Discord auto-post): **met.** Proven on both a preview deployment (05-01) and now
+  production (`CyhwP713Dqf8RWvZ`, this Part), including the dedup guard holding under a real
+  repeat fetch on production infrastructure.
+- **COMM-01** (community exists, seeded): **met** for the infrastructure (server, channels, footer
+  Discord link, live auto-post) and the seed kit (`docs/DISCORD-SEED.md`) is written and
+  live-verified against production report codes — but the developer's own hand-posting of the
+  welcome message and backfill (D-10) has not been confirmed as done, and the human-check on how
+  the channel actually reads to a stranger is still outstanding. Recorded as **infrastructure-met,
+  seeding-pending** rather than rounded up to a blanket "met."
+- **COMM-02** (two-way cross-promo): **met.** Both directions confirmed live in production HTML in
+  this Part — ParseForge→LootList+ (`/`, `/tbc-audit`, the guide, the analyze page) and
+  LootList+→ParseForge (`/pricing`, corrected from the plan's literal `/` instruction).
+- **Pending re-checks:**
+  - PostHog live-traffic counts (project `337485`) — due next session once OAuth is completed;
+    query the fixed window `[2026-09-25T22:47:22Z, 2026-09-25T23:47:22Z]` explicitly rather than a
+    relative "last hour."
+  - Search Console per-route results — due whenever GSC access is available.
+  - The human-check items from both this task and plan 05-01/05-03: the rendered Discord embed's
+    appearance, the invite's real-world validity from a phone, footer tap-target sizing, and
+    whether `#announcements`/`#feedback` read as intended to a stranger.
+  - The live Stripe key in LootList+'s git history (WINDOWS #25, unrelated to phase 05's
+    requirements but discovered during this plan) — rotation still not confirmed.
