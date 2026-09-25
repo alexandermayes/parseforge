@@ -5,6 +5,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import Script from "next/script";
 import "./globals.css";
 import Navbar from "./components/Navbar";
+import Footer from "./components/Footer";
 import PostHogProvider from "./components/PostHogProvider";
 import ThemeProvider from "./components/ThemeProvider";
 
@@ -118,6 +119,7 @@ export default function RootLayout({
             <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-16">
               {children}
             </div>
+            <Footer />
           </PostHogProvider>
         </ThemeProvider>
         <Analytics />
