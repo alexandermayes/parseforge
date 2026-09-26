@@ -1,14 +1,19 @@
 ---
-status: complete
+status: testing
 phase: 05-community-cross-promotion
-source: [05-01-SUMMARY.md, 05-02-SUMMARY.md, 05-03-SUMMARY.md, 05-04-SUMMARY.md]
+source: [05-01-SUMMARY.md, 05-02-SUMMARY.md, 05-03-SUMMARY.md, 05-04-SUMMARY.md, 05-VERIFICATION.md]
 started: 2026-09-26T21:45:23Z
-updated: 2026-09-26T22:11:47Z
+updated: 2026-09-26T22:35:54Z
 ---
 
 ## Current Test
+<!-- OVERWRITE each test - shows where we are -->
 
-[testing complete]
+number: 16
+name: Discord seeding done — room reads as an active community (D-10)
+expected: |
+  In the ParseForge Discord: the welcome message from docs/DISCORD-SEED.md is posted and pinned, #announcements and #feedback have their channel topics set, and the two remaining backfill reports have been opened once so their cards auto-posted (Magtheridon: https://parseforge.gg/analyze/yGR3dVTwr71Hc68D?fight=18&view=awards&ref=discord, Archimonde: https://parseforge.gg/analyze/n6zb8WYBcf1LGKNa?fight=103&view=awards&ref=discord). A first-time visitor arriving from the footer's "Join the Discord" link would see a real, active room — not two cards and two empty channel names.
+awaiting: user response
 
 ## Tests
 
@@ -95,12 +100,22 @@ result: pass
 source: automated
 coverage_id: 05-04/D5
 
+### 16. Discord seeding done — room reads as an active community (D-10)
+expected: In the ParseForge Discord: the welcome message from docs/DISCORD-SEED.md is posted and pinned, #announcements and #feedback have their channel topics set, and the two remaining backfill reports have been opened once so their cards auto-posted (Magtheridon: https://parseforge.gg/analyze/yGR3dVTwr71Hc68D?fight=18&view=awards&ref=discord, Archimonde: https://parseforge.gg/analyze/n6zb8WYBcf1LGKNa?fight=103&view=awards&ref=discord). A first-time visitor arriving from the footer's "Join the Discord" link would see a real, active room — not two cards and two empty channel names.
+result: [pending]
+source: 05-VERIFICATION.md
+
+### 17. PostHog counted traffic for the post-deploy window (figures)
+expected: In PostHog project 337485, explicit range 2026-09-25T22:47:22Z → 23:47:22Z: $pageview count ≥ 20, distinct non-consent-region $geoip_country_code ≥ 2, and a cross_promo_click count (any value, including 0). Reply with the three numbers so they can be recorded in docs/OPS-01-SHIP-GATE.md Part 7 row 3 (currently no-data).
+result: [pending]
+source: 05-VERIFICATION.md
+
 ## Summary
 
-total: 15
+total: 17
 passed: 15
 issues: 0
-pending: 0
+pending: 2
 skipped: 0
 blocked: 0
 
