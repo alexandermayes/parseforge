@@ -1,0 +1,109 @@
+---
+status: complete
+phase: 05-community-cross-promotion
+source: [05-01-SUMMARY.md, 05-02-SUMMARY.md, 05-03-SUMMARY.md, 05-04-SUMMARY.md]
+started: 2026-09-26T21:45:23Z
+updated: 2026-09-26T22:11:47Z
+---
+
+## Current Test
+
+[testing complete]
+
+## Tests
+
+### 1. Site-wide footer — layout, themes, focus
+expected: On https://parseforge.gg — check the homepage, one guide (e.g. /guides/improve-dps-wow-classic) and one report (e.g. /analyze/CyhwP713Dqf8RWvZ) — a footer sits below the content with a thin top border and two small gold links, centered: "Join the Discord" (with icon) and "Also by us — LootList+". Both are readable in light AND dark theme. At phone width (~384px and 320px) the links wrap cleanly with no horizontal scroll. Tabbing onto each link shows a visible focus ring. Clicking opens the destination in a new tab (Discord invite / lootlistplus.com with ?utm_source=parseforge&utm_medium=footer&utm_campaign=cross_promo).
+result: pass
+coverage_id: 05-02/D2
+
+### 2. Homepage's two Discord links read as different destinations
+expected: On the homepage, the hero credit now reads "Built with ♥ by Big Yikes, the developer's own WoW community." — "Big Yikes" still links to discord.gg/bigyikes. The footer's "Join the Discord" goes to the ParseForge server. Reading the page as a stranger, it's clear these are two different communities, not a duplicate/confusing link. (If you'd rather drop the Big Yikes link entirely, say so — that's your call.)
+result: pass
+coverage_id: 05-02/D3
+
+### 3. Preview tracer embed rendered in #announcements
+expected: In the ParseForge Discord #announcements channel there is exactly ONE auto-posted card for report ZjKgNYxVcAqR8pGJ (from the 05-01 preview test). The card shows: the report title as the small header line, the boss name as the clickable title (links to parseforge.gg/analyze/ZjKgNYxVcAqR8pGJ?fight=23…), a large awards-card image that actually loads (not a broken-image placeholder), and a footer line "<zone> · Kill".
+result: pass
+coverage_id: 05-01/D2
+
+### 4. Production auto-post embed rendered in #announcements
+expected: #announcements also has exactly ONE card for report CyhwP713Dqf8RWvZ (the 05-04 production test): header = report title, title = "C'Thun" linking to parseforge.gg/analyze/CyhwP713Dqf8RWvZ?fight=70…, awards-card image loads, footer "Temple of Ahn'Qiraj · Kill". Clicking the title opens the awards view for that fight. No duplicate card from the repeat fetch.
+result: pass
+coverage_id: 05-04/D4
+
+### 5. LootList+ footer links back with attribution
+expected: On https://www.lootlistplus.com (e.g. /pricing), the footer's existing "Parses by parseforge.gg" link is still there and still reads the same. Hovering/clicking goes to https://parseforge.gg/?utm_source=lootlistplus&utm_medium=footer&utm_campaign=cross_promo in a new tab. There is only one parseforge.gg link in that footer.
+result: pass
+coverage_id: 05-03/D1
+
+### 6. Discord seed kit content review
+expected: docs/DISCORD-SEED.md reads in your voice and is something you'd actually post: channel topics for #announcements/#feedback, a pinned welcome message, invite-sharing copy, a 3-report backfill table (C'Thun / Magtheridon / Archimonde), and a "what this deliberately does not include" section. You're happy showing those three reports to a stranger. Note: CyhwP713Dqf8RWvZ (C'Thun) was already auto-posted by the 05-04 production test, so only the other two still need opening to backfill.
+result: pass
+coverage_id: 05-03/D2
+
+### 7. PostHog live-traffic counts for the post-deploy window
+expected: In PostHog project 337485, with an explicit time range 2026-09-25T22:47:22Z → 23:47:22Z: $pageview count ≥ 20, distinct non-consent-region $geoip_country_code ≥ 2, and a cross_promo_click count recorded (any value, including 0). Reply with the three numbers, or "skip" to leave it as the open no-data row.
+result: pass
+note: "Passed by the developer without the three figures in the reply; docs/OPS-01-SHIP-GATE.md Part 7 row 3 stays no-data until the counts are appended."
+coverage_id: 05-04/D6
+
+### 8. Search Console per-route inspection
+expected: In Google Search Console, URL Inspection on / , one guide (e.g. /guides/improve-dps-wow-classic) and /analyze/ZjKgNYxVcAqR8pGJ shows no new errors since the 2026-09-25 deploy: indexing status unchanged from before, Google-selected canonical matches the param-free URL, no new "Excluded by noindex" or coverage errors. Reply "skip" to leave it as the open no-data row.
+result: pass
+coverage_id: 05-04/D7
+
+### 9. Dedicated Discord server set up and documented
+expected: A dedicated ParseForge Discord server exists with exactly #announcements and #feedback, moderated by Alexander alone, and docs/DISCORD.md records its permanent invite URL
+result: pass
+source: automated
+coverage_id: 05-01/D1
+
+### 10. Webhook secret never leaks
+expected: The webhook URL and the DISCORD_ANNOUNCEMENTS_WEBHOOK_URL name never leak into source, app/, docs, or logs
+result: pass
+source: automated
+coverage_id: 05-01/D3
+
+### 11. Cross-promo link specs have one source of truth
+expected: lib/cross-promo.ts is the single source of truth for both cross-promo link specs, the UTM convention, and the mirrored inbound URL the sister repo must use
+result: pass
+source: automated
+coverage_id: 05-02/D1
+
+### 12. Pre-deploy local gate recorded
+expected: Pre-deploy local gate run in full (tsc, lint, test, theme-parity, token-audit, protected-elements) and recorded in Part 7 with real exit codes
+result: pass
+source: automated
+coverage_id: 05-04/D1
+
+### 13. ParseForge production deploy live
+expected: ParseForge production deploy live-verified (footer + both Discord links present in served HTML)
+result: pass
+source: automated
+coverage_id: 05-04/D2
+
+### 14. LootList+ production deploy live
+expected: LootList+ production deploy merged via PR #272, live-verified on /pricing (utm_source=lootlistplus present)
+result: pass
+source: automated
+coverage_id: 05-04/D3
+
+### 15. SEO invariants unchanged in production
+expected: SEO invariants gate mode against production: zero canonical/robots/structured-data regressions from the phase's footer changes
+result: pass
+source: automated
+coverage_id: 05-04/D5
+
+## Summary
+
+total: 15
+passed: 15
+issues: 0
+pending: 0
+skipped: 0
+blocked: 0
+
+## Gaps
+
+[none yet]

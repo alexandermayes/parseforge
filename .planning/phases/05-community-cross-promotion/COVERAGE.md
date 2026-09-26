@@ -49,7 +49,7 @@ explicit, reasoned opt-out rather than an omission.
 | `PATCH /webhooks/{id}/{token}/messages/{message_id}` (edit a posted message) | OPT-OUT | not needed yet — D-05 posts once per report and never revises; editing would require storing message ids, which `?wait=true` above is also opted out of |
 | `DELETE /webhooks/{id}/{token}/messages/{message_id}` | OPT-OUT | not needed yet — same reason; a mis-posted card is removed by hand by the sole moderator (D-02) |
 | `GET /webhooks/{id}/{token}/messages/{message_id}` | OPT-OUT | not needed — nothing in this phase reads back what it posted |
-| Channel/guild webhook listing (`GET /channels/{id}/webhooks`, `GET /guilds/{id}/webhooks`) | OPT-OUT | not applicable — these require a bot token and the `MANAGE_WEBHOOKS` permission, neither of which this integration has or wants |
+| Webhook listing (`GET /channels/{id}/webhooks`, `GET /guilds/{id}/webhooks`) | OPT-OUT | not applicable — these require a bot token and the `MANAGE_WEBHOOKS` permission, neither of which this integration has or wants |
 
 ## Bot-token capabilities (the surface deliberately not adopted)
 
