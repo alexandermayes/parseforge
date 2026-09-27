@@ -1,9 +1,9 @@
 ---
-status: complete
+status: diagnosed
 phase: 05-community-cross-promotion
 source: [05-01-SUMMARY.md, 05-02-SUMMARY.md, 05-03-SUMMARY.md, 05-04-SUMMARY.md, 05-VERIFICATION.md]
 started: 2026-09-26T21:45:23Z
-updated: 2026-09-27T21:29:59Z
+updated: 2026-09-27T21:38:32Z
 ---
 
 ## Current Test
@@ -127,5 +127,23 @@ blocked: 0
   scope_note: "Fix scope widened by the developer from pinning the welcome message to a general new-member refresh of the ParseForge Discord. Discord setup is manual — the app holds only a write-only webhook (COVERAGE.md opts out of every management capability)."
   severity: minor
   test: 16
-  artifacts: []  # Filled by diagnosis
-  missing: []    # Filled by diagnosis
+  root_cause: "(A) Ownership gap: D-10 seeding (post + pin welcome, channel topics, backfill) was moved outside every executable plan (05-04-PLAN:58) and the 05-VALIDATION.md:71 manual gate ('seeding live before the footer goes live') was dropped, so it was only ever recorded as prose ('seeding-pending') while COMM-01 was marked Complete. (B) Spec gap: even fully executed, the seed kit does not produce a good first visit — the invite lands in #feedback (05-01-PLAN) which gets no opener (promised in 05-03 must-haves, never drafted), the welcome is pinned in the auto-post-flooded #announcements, DISCORD.md:13 says no human posts there, and nothing defines rules, Community mode/Welcome Screen/Server Guide, permissions, branding or invite landing; D-03 (exactly two channels) blocks Discord's own onboarding features."
+  artifacts:
+    - path: "docs/DISCORD-SEED.md"
+      issue: "Scope too narrow: welcome aimed at #announcements, no #feedback opener, no rules/onboarding/permissions/branding/invite-settings items, backfill step lacks a 'check #announcements first' step"
+    - path: "docs/DISCORD.md"
+      issue: "No invite landing channel or channel permissions recorded; line 13 'no human posts in #announcements' contradicts pinning the welcome there"
+    - path: ".planning/phases/05-community-cross-promotion/05-CONTEXT.md"
+      issue: "D-03 (exactly two channels) conflicts with Discord Community/Onboarding requirements; D-10 leaves seeding ownerless"
+    - path: ".planning/phases/05-community-cross-promotion/05-04-PLAN.md"
+      issue: "Line 58 moved seeding outside any executable plan; 05-VALIDATION.md:71 manual gate dropped"
+    - path: "lib/report-meta.ts + app/components/FeaturedReports.tsx"
+      issue: "Adjacent, outside G-05-16: getReportMeta queues after(maybeAnnounceReport) on every call, and the ISR homepage calls it for up to 7 featured reports each hourly revalidation — so homepage renders can auto-post featured reports (including ones the seed kit excluded) once each"
+  missing:
+    - "Decide what 'set up nicely for new folks' means: landing channel, whether to revise D-03, whether to enable Community mode (Rules Screening / Welcome Screen / Server Guide)"
+    - "Rewrite docs/DISCORD-SEED.md into a complete new-member setup checklist + copy with a done column (channels/topics, permissions, welcome placement + pin, #feedback opener, rules text, Community settings, icon/banner/description, invite settings, check-#announcements-first backfill)"
+    - "Fix the docs/DISCORD.md contradiction and record the invite's landing channel"
+    - "Add a human-action checkpoint with a verifiable resume signal (plus WINDOWS/todo row) so the Discord-UI work cannot lapse again"
+    - "Dated addenda to OPS-01 Part 7 and COMM-01 once closed"
+    - "Decide whether homepage/ISR renders may auto-post to Discord at all"
+  debug_session: ".planning/debug/discord-onboarding-not-ready.md"
