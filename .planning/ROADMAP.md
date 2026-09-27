@@ -275,7 +275,7 @@ Plans:
   4. New public reports auto-post to Discord, and the post unfurls with the Phase 3 roast card.
   5. Cross-promo links and Discord entry points are instrumented in PostHog and GSC-verified as crawlable real `<a>` links that do not leak PageRank badly or break the sitemap (OPS-01 gate).
 
-**Plans**: 4/4 plans executed
+**Plans**: 8 plans — 4 executed; 05-05 through 05-08 are gap closure for UAT G-05-16 (pending)
 
 Plans:
 **Wave 1**
@@ -290,6 +290,21 @@ Plans:
 **Wave 3** *(blocked on Wave 2 completion)*
 
 - [x] 05-04-PLAN.md — approval-gated production deploys (Vercel + Railway) and OPS-01 Part 7 evidence + sign-off
+
+**Gap closure** *(added 2026-09-27 from `05-UAT.md` G-05-16 and the developer's decisions recorded there — run with `/gsd-execute-phase 05 --gaps-only`)*
+
+**Wave 4** *(gap closure)*
+
+- [ ] 05-05-PLAN.md — only a real request-time `/analyze/{code}` render can trigger a Discord auto-post; the ISR homepage and build/revalidation renders never can, locked by call-site tests; sitemap pipeline untouched
+- [ ] 05-06-PLAN.md — dated D-03 revision (`#welcome` read-only landing channel, three channels, no Community mode), the WINDOWS ownership row, reconciled `docs/DISCORD.md`, and `docs/DISCORD-SEED.md` rewritten into a 15-row new-member checklist with exact copy
+
+**Wave 5** *(gap closure — blocked on Wave 4 completion)*
+
+- [ ] 05-07-PLAN.md — the developer works the Discord checklist at a blocking human-action checkpoint; the new `#welcome` invite is verified through Discord's public invite lookup and switched in `lib/cross-promo.ts` + `docs/DISCORD.md`
+
+**Wave 6** *(gap closure — blocked on Wave 5 completion)*
+
+- [ ] 05-08-PLAN.md — pre-deploy gate, the developer's explicit deploy go-ahead (blocking decision checkpoint), production proof and backfill through the fixed trigger, OPS-01 Part 7 and COMM-01 addenda, WINDOWS row closed on evidence
 
 **UI hint**: yes
 
@@ -366,7 +381,7 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 4 → 5 → 6 → 7 �
 | 2.1. PostHog Consent Gate Hotfix (INSERTED) | 8/8 | Complete    | 2026-09-15 |
 | 3. Share Loop | 10/10 | Complete    | 2026-09-19 |
 | 4. Ads Live | 6/7 | In Progress|  |
-| 5. Community & Cross-Promotion | 4/4 | In Progress|  |
+| 5. Community & Cross-Promotion | 4/8 | In Progress|  |
 | 6. Discoverability & Content | 0/TBD | Not started | - |
 | 7. Redesign, De-bloat & Hardening | 0/TBD | Not started | - |
 | 8. WoW Forever Readiness (F0) | 0/TBD | Not started | - |
