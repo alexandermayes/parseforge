@@ -147,3 +147,7 @@ blocked: 0
     - "Dated addenda to OPS-01 Part 7 and COMM-01 once closed"
     - "Decide whether homepage/ISR renders may auto-post to Discord at all"
   debug_session: ".planning/debug/discord-onboarding-not-ready.md"
+  decisions:  # developer answers, 2026-09-27, before gap-closure planning
+    server_shape: "Add a #welcome channel — invite lands in a read-only #welcome holding the welcome message + short rules; #announcements stays auto-posts only (read-only for @everyone); #feedback stays open. Revises D-03 from exactly two channels to three. No Community mode."
+    homepage_autopost: "Fix in this gap closure — only a real /analyze/{code} render may trigger a Discord announcement; homepage/ISR rebuilds must never post. Code change + tests; production deploy still needs explicit developer confirmation."
+    discord_ui_owner: "Developer does the Discord-UI steps from a complete checklist with exact copy; the plan pauses on a human-action checkpoint with a verifiable resume signal."
