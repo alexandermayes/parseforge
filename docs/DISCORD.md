@@ -8,14 +8,21 @@ report auto-posts, and somewhere durable to leave feedback that isn't a DM.
 
 ## Channels
 
-| Channel | Purpose |
-|---|---|
-| `#announcements` | Where SHARE-04's auto-posted reports land, written by an incoming webhook — no human posts here directly. |
-| `#feedback` | The replacement for personal-DM feedback (D-08) — the invite link below *is* the feedback mechanism this phase; there is no in-app feedback form. |
+| Channel | Purpose | `@everyone` can |
+|---|---|---|
+| `#welcome` | Where the permanent invite lands. Holds one pinned message: what ParseForge is, how the server works, and the ground rules (copy in `docs/DISCORD-SEED.md`). | read and react, not post |
+| `#announcements` | Where SHARE-04's auto-posted report cards land, written only by the incoming webhook. No human posts here, the welcome included — it lives in `#welcome`. | read and react, not post |
+| `#feedback` | The replacement for personal-DM feedback (D-08), opened by a pinned note from the developer. The invite link below is the feedback mechanism; there is no in-app form. | read and post |
 
-`#general` is deliberately absent at launch (D-03) — an extra empty channel makes a brand-new server
-look emptier, not less. It is tracked as a deferred idea in `05-CONTEXT.md` and can be added once
-there's organic reason for people to chat beyond announcements/feedback.
+Three channels since 2026-09-27 (D-03 revision in `05-CONTEXT.md`, G-05-16): `#welcome` was added as a
+read-only landing channel so a newcomer's first screen is the welcome and the ground rules rather than
+an empty `#feedback`. No Community mode (no Rules Screening, Welcome Screen, Server Guide or
+Onboarding). `#general` is still deliberately absent (D-03) — an extra empty chat channel makes a
+small server look emptier, not busier.
+
+**Status:** this is the target layout. The developer applies it by hand at plan 05-07's checkpoint
+using `docs/DISCORD-SEED.md`; until that checkpoint is recorded, the live server may still show the
+original two-channel layout.
 
 ## Moderation
 
@@ -27,8 +34,30 @@ fully separate.
 
 https://discord.gg/rYQB5ftUh9
 
-Set to never expire, with unlimited uses. Plan 05-02 turns this exact string into the
-`PARSEFORGE_DISCORD_INVITE_URL` constant in `lib/cross-promo.ts`.
+The current invite, created in plan 05-01: never expires, unlimited uses, and lands in `#feedback`.
+Re-checked 2026-09-28 through Discord's public invite lookup
+(`GET https://discord.com/api/v10/invites/rYQB5ftUh9?with_expiration=true`): guild `ParseForge`,
+channel `feedback`, `expires_at` `null`.
+
+The first `https://discord.gg/` URL in this section is the invite `PARSEFORGE_DISCORD_INVITE_URL` in
+`lib/cross-promo.ts` must equal — `lib/cross-promo.test.ts` fails if the two drift apart.
+
+**Target:** a new never-expiring, unlimited-use invite created from `#welcome` at plan 05-07's
+checkpoint. Plan 05-07 puts that URL first in this section, switches `lib/cross-promo.ts` to it, and
+records the invite above as a superseded legacy invite that is deliberately left valid (links
+already shared keep working; they land in `#feedback`).
+
+## What triggers an auto-post
+
+- Only a real, request-time render of `/analyze/{code}` for a public report — `announceAnalyzeRender`
+  in `lib/report-meta.ts`, called only by `app/analyze/[reportCode]/page.tsx` (plan 05-05, G-05-16).
+  The homepage's "Recently Analyzed Reports" list, the sitemap, and any build or ISR revalidation
+  render never post. Before that fix the hourly homepage revalidation could post featured reports;
+  the fix reaches production with plan 05-08's deploy.
+- Each report posts at most once, ever (`markAnnouncedOnce`, Redis key `pf:discord_posted:{code}`).
+  Deleting a card in Discord does not re-arm it.
+- `#announcements` being read-only for `@everyone` does not stop the webhook — a webhook is not a
+  member. Plan 05-08's post-deploy backfill is the live confirmation.
 
 ## The webhook
 

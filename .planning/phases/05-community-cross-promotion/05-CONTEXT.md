@@ -2,6 +2,7 @@
 
 **Gathered:** 2026-09-23
 **Status:** Ready for planning
+**Revised:** 2026-09-27 — G-05-16 gap closure (D-03 revision, D-07 refinement, D-10 ownership). Original decision text is kept verbatim; each revision sits directly beneath the decision it changes.
 
 <domain>
 ## Phase Boundary
@@ -36,6 +37,7 @@ Discord-announcement pattern as prior art.
   where SHARE-04's auto-posted reports land, `#feedback` replaces the personal-DM flow. A
   `#general` channel is deliberately NOT included at launch — an extra empty channel makes a
   brand-new server look emptier, not less; add it later once there's organic reason to chat.
+- **D-03 revision (2026-09-27, developer decision at G-05-16 gap closure):** **Three channels: `#welcome` + `#announcements` + `#feedback`.** `#welcome` is read-only for `@everyone`; the permanent invite lands there, and it holds the welcome message and short ground rules. `#announcements` stays auto-posts only and read-only for `@everyone`. `#feedback` stays open. **No Community mode** (no Rules Screening, Welcome Screen, Server Guide or Onboarding). Reason: UAT test 16 found the welcome unpinned, and the G-05-16 diagnosis (`.planning/debug/discord-onboarding-not-ready.md`) showed the two-channel design could not give a newcomer a good first screen even if fully executed — the invite landed in an empty `#feedback`, the welcome was a pin buried under auto-posts in `#announcements`, and `docs/DISCORD.md` said no human posts there. A read-only landing channel fixes all three without Onboarding's seven-default-channel requirement. D-03's original reasoning against an empty `#general` still holds: `#welcome` is not a chat channel. — **Reversibility:** reversible (a channel and an invite can be removed).
 - **D-04 (Claude's discretion, exercised):** **Discovery = a plain Discord invite link in
   nav/footer, not an embedded live widget.** A widget honestly shows the member count — on a
   server that starts at zero, that undercuts the exact "not an empty room" goal COMM-01 states
@@ -56,6 +58,7 @@ Discord-announcement pattern as prior art.
   existing `recordRecentReport`/sitemap "report just went public" moment is the natural hook
   point. LootList+'s `lib/discord-loot-announcements.ts` remains valuable prior art for HOW to
   format and send a Discord webhook post reliably, even though ParseForge owns the trigger.
+- **D-07 refinement (2026-09-27, developer decision at G-05-16 gap closure):** the webhook fires only from a real, request-time `/analyze/{code}` render (`announceAnalyzeRender` in `lib/report-meta.ts`, plan 05-05). The ISR homepage (`FeaturedReports` → `getReportMeta`) and any build or revalidation render never post. `recordRecentReport` stays exactly where it was — only the Discord side effect moved. D-05 (every new public report) and D-06 (the featured-fight rule) are unchanged.
 
 ### Feedback intake mechanism (COMM-01)
 - **D-08 (Claude's discretion, exercised):** **Start with "just point people at the channel"** —
@@ -77,6 +80,7 @@ Discord-announcement pattern as prior art.
   empty), and the exact invite-link copy — the developer posts/invites, doesn't draft from
   scratch. Running the server day to day stays a human task outside the GSD-tracked plan; Claude's
   plan produces the server/channels/bot and the seed content, then hands off.
+- **D-10 ownership (2026-09-27, G-05-16 gap closure):** the Discord new-member setup is no longer ownerless prose. `docs/DISCORD-SEED.md` is a checklist with a Done column; the developer works it at plan 05-07's `checkpoint:human-action`, whose resume signal is checked through Discord's public invite lookup; plan 05-08 opens the remaining backfill URLs after its deploy and closes the tracking row WINDOWS #26. Running the server day to day stays a human task, as before.
 
 ### Claude's Discretion
 - Exact channel names/topics beyond the `#announcements` + `#feedback` minimum (D-03).
@@ -200,6 +204,7 @@ Discord-announcement pattern as prior art.
   set (D-03); add once there's organic reason for people to hang out beyond announcements/feedback.
 - **Shared moderation with LootList+'s team** — not applicable given D-01's dedicated-server
   choice; would only become relevant if the community structure decision were revisited later.
+- **Discord Community mode** (Rules Screening, Welcome Screen, Server Guide, Onboarding) — declined by the developer on 2026-09-27 (D-03 revision). Onboarding needs at least seven default channels; revisit only if the server outgrows three.
 
 ### Reviewed Todos (not folded)
 - `wow-forever-support.md` (score 0.2, keyword-only match on "phase") — World of Warcraft Forever
