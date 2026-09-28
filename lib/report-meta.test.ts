@@ -13,40 +13,64 @@ import type { WCLFight, WCLReportData } from "./wcl-types";
 // stays a minimal, self-contained factory; report-meta.ts's own
 // `err instanceof WCLError` check works because both this test file and the
 // module under test resolve "@/lib/wcl-client" to this same mocked module.
-const { serverMock, kvCacheMock, discordMock, wclClientMock } = vi.hoisted(() => {
-  class MockWCLError extends Error {
-    kind: string;
-    constructor(kind: string, detail?: string) {
-      super(detail ?? kind);
-      this.name = "WCLError";
-      this.kind = kind;
+const { serverMock, kvCacheMock, discordMock, wclClientMock, headersMock, observabilityMock } =
+  vi.hoisted(() => {
+    class MockWCLError extends Error {
+      kind: string;
+      constructor(kind: string, detail?: string) {
+        super(detail ?? kind);
+        this.name = "WCLError";
+        this.kind = kind;
+      }
     }
-  }
-  return {
-    serverMock: {
-      after: vi.fn<(cb: () => void | Promise<void>) => void>(),
-      connection: vi.fn<() => Promise<void>>(),
-    },
-    kvCacheMock: {
-      recordRecentReport: vi.fn<(code: string, timestamp: number) => Promise<void>>(),
-    },
-    discordMock: {
-      maybeAnnounceReport: vi.fn<(code: string, report: WCLReportData) => Promise<void>>(),
-    },
-    wclClientMock: {
-      wclQuery: vi.fn<(query: string, vars: Record<string, unknown>) => Promise<unknown>>(),
-      WCLError: MockWCLError,
-    },
-  };
-});
+    return {
+      serverMock: {
+        after: vi.fn<(cb: () => void | Promise<void>) => void>(),
+        connection: vi.fn<() => Promise<void>>(),
+      },
+      kvCacheMock: {
+        recordRecentReport: vi.fn<(code: string, timestamp: number) => Promise<void>>(),
+      },
+      discordMock: {
+        maybeAnnounceReport: vi.fn<(code: string, report: WCLReportData) => Promise<void>>(),
+      },
+      wclClientMock: {
+        wclQuery: vi.fn<(query: string, vars: Record<string, unknown>) => Promise<unknown>>(),
+        WCLError: MockWCLError,
+      },
+      // `announceAnalyzeRender` reads the request's user-agent header after
+      // `connection()` resolves (D-11 crawler filter). Default set in
+      // `beforeEach` to a desktop Chrome UA so every pre-existing test here
+      // keeps modelling a person and keeps passing without change.
+      headersMock: {
+        headers: vi.fn<() => Promise<Headers>>(),
+      },
+      observabilityMock: {
+        logEvent: vi.fn<(event: string, props?: Record<string, unknown>) => void>(),
+      },
+    };
+  });
 
 vi.mock("next/server", () => serverMock);
 vi.mock("@/lib/kv-cache", () => kvCacheMock);
 vi.mock("@/lib/discord-announce", () => discordMock);
 vi.mock("@/lib/wcl-client", () => wclClientMock);
+vi.mock("next/headers", () => headersMock);
+vi.mock("@/lib/observability", () => observabilityMock);
 
 import { getReportMeta, mapReportMeta, announceAnalyzeRender } from "./report-meta";
 import { WCLError } from "@/lib/wcl-client";
+
+const CHROME_DESKTOP_UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36";
+
+function makeHeaders(userAgent: string | undefined | null): Headers {
+  const h = new Headers();
+  if (userAgent !== undefined && userAgent !== null) {
+    h.set("user-agent", userAgent);
+  }
+  return h;
+}
 
 function makeFight(overrides: Partial<WCLFight> = {}): WCLFight {
   return {
@@ -92,6 +116,7 @@ function makeReport(overrides: Partial<WCLReportData> = {}): WCLReportData {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  headersMock.headers.mockResolvedValue(makeHeaders(CHROME_DESKTOP_UA));
 });
 
 describe("getReportMeta", () => {
@@ -156,10 +181,13 @@ describe("announceAnalyzeRender", () => {
     const pending = announceAnalyzeRender("ANNOUNCECODE1", report);
 
     // Flush microtasks without resolving connection() — after() must not
-    // have been scheduled yet.
+    // have been scheduled yet, and neither must the header read or the
+    // gate log (D-11: nothing runs before connection() settles).
     await Promise.resolve();
     await Promise.resolve();
     expect(serverMock.after).not.toHaveBeenCalled();
+    expect(headersMock.headers).not.toHaveBeenCalled();
+    expect(observabilityMock.logEvent).not.toHaveBeenCalled();
 
     resolveConnection();
     await pending;
@@ -179,6 +207,95 @@ describe("announceAnalyzeRender", () => {
 
     await expect(announceAnalyzeRender("REJECTCODE001", report)).rejects.toBe(connectionError);
     expect(serverMock.after).not.toHaveBeenCalled();
+    expect(headersMock.headers).not.toHaveBeenCalled();
+    expect(observabilityMock.logEvent).not.toHaveBeenCalled();
+  });
+});
+
+describe("announceAnalyzeRender crawler filter (D-11)", () => {
+  it("a Googlebot render logs a bot gate line and never schedules an announce", async () => {
+    headersMock.headers.mockResolvedValue(
+      makeHeaders(
+        "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+      ),
+    );
+    const report = makeReport();
+
+    await announceAnalyzeRender("GOOGLEBOTCODE", report);
+
+    expect(serverMock.after).not.toHaveBeenCalled();
+    expect(discordMock.maybeAnnounceReport).not.toHaveBeenCalled();
+    expect(observabilityMock.logEvent).toHaveBeenCalledTimes(1);
+    expect(observabilityMock.logEvent).toHaveBeenCalledWith("discord_announce_gate", {
+      report_code: "GOOGLEBOTCODE",
+      ua_class: "bot",
+      ua_bot: "google",
+    });
+  });
+
+  it("a Discordbot render (link unfurl, not a person) logs a bot gate line and never schedules an announce", async () => {
+    headersMock.headers.mockResolvedValue(
+      makeHeaders(
+        "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)",
+      ),
+    );
+    const report = makeReport();
+
+    await announceAnalyzeRender("DISCORDBOTCODE", report);
+
+    expect(serverMock.after).not.toHaveBeenCalled();
+    expect(observabilityMock.logEvent).toHaveBeenCalledWith("discord_announce_gate", {
+      report_code: "DISCORDBOTCODE",
+      ua_class: "bot",
+      ua_bot: "discord",
+    });
+  });
+
+  it("a missing user-agent header logs a bot gate line with label empty and never schedules an announce", async () => {
+    headersMock.headers.mockResolvedValue(makeHeaders(undefined));
+    const report = makeReport();
+
+    await announceAnalyzeRender("NOUACODE0001", report);
+
+    expect(serverMock.after).not.toHaveBeenCalled();
+    expect(observabilityMock.logEvent).toHaveBeenCalledWith("discord_announce_gate", {
+      report_code: "NOUACODE0001",
+      ua_class: "bot",
+      ua_bot: "empty",
+    });
+  });
+
+  it("a whitespace-only user-agent header logs a bot gate line with label empty and never schedules an announce", async () => {
+    headersMock.headers.mockResolvedValue(makeHeaders("   "));
+    const report = makeReport();
+
+    await announceAnalyzeRender("BLANKUACODE1", report);
+
+    expect(serverMock.after).not.toHaveBeenCalled();
+    expect(observabilityMock.logEvent).toHaveBeenCalledWith("discord_announce_gate", {
+      report_code: "BLANKUACODE1",
+      ua_class: "bot",
+      ua_bot: "empty",
+    });
+  });
+
+  it("a current desktop Chrome render schedules exactly one announce and logs a human gate line with no ua_bot", async () => {
+    headersMock.headers.mockResolvedValue(makeHeaders(CHROME_DESKTOP_UA));
+    const report = makeReport();
+
+    await announceAnalyzeRender("HUMANCODE001", report);
+
+    expect(serverMock.after).toHaveBeenCalledTimes(1);
+    const scheduled = serverMock.after.mock.calls[0][0];
+    await scheduled();
+    expect(discordMock.maybeAnnounceReport).toHaveBeenCalledTimes(1);
+    expect(discordMock.maybeAnnounceReport).toHaveBeenCalledWith("HUMANCODE001", report);
+
+    expect(observabilityMock.logEvent).toHaveBeenCalledWith("discord_announce_gate", {
+      report_code: "HUMANCODE001",
+      ua_class: "human",
+      ua_bot: undefined,
+    });
   });
 });
 
