@@ -351,4 +351,24 @@ describe("announce trigger call-site invariants (G-05-16)", () => {
     expect(text).not.toMatch(/export const dynamic\b/);
     expect(text).not.toContain("generateStaticParams");
   });
+
+  it("announceAnalyzeRender has no try block, and runs connection() -> headers() -> classifyUserAgent( -> after( in that order (D-11)", () => {
+    const fullText = readFileSync(join(REPO_ROOT, "lib/report-meta.ts"), "utf8");
+    const marker = "export async function announceAnalyzeRender";
+    const startIndex = fullText.indexOf(marker);
+    expect(startIndex).toBeGreaterThanOrEqual(0);
+    const body = fullText.slice(startIndex);
+
+    expect(body).not.toMatch(/\btry\b/);
+
+    const connectionIndex = body.indexOf("await connection()");
+    const headersIndex = body.indexOf("headers()");
+    const classifyIndex = body.indexOf("classifyUserAgent(");
+    const afterIndex = body.indexOf("after(");
+
+    expect(connectionIndex).toBeGreaterThanOrEqual(0);
+    expect(headersIndex).toBeGreaterThan(connectionIndex);
+    expect(classifyIndex).toBeGreaterThanOrEqual(headersIndex);
+    expect(afterIndex).toBeGreaterThan(classifyIndex);
+  });
 });
