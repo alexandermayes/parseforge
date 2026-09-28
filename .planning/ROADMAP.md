@@ -275,7 +275,7 @@ Plans:
   4. New public reports auto-post to Discord, and the post unfurls with the Phase 3 roast card.
   5. Cross-promo links and Discord entry points are instrumented in PostHog and GSC-verified as crawlable real `<a>` links that do not leak PageRank badly or break the sitemap (OPS-01 gate).
 
-**Plans**: 6/8 plans executed — 4 executed; 05-05 through 05-08 are gap closure for UAT G-05-16 (pending)
+**Plans**: 7/8 plans executed — 4 executed; 05-05 through 05-08 are gap closure for UAT G-05-16 (pending)
 
 Plans:
 **Wave 1**
@@ -300,7 +300,7 @@ Plans:
 
 **Wave 5** *(gap closure — blocked on Wave 4 completion)*
 
-- [ ] 05-07-PLAN.md — the developer works the Discord checklist at a blocking human-action checkpoint; the new `#welcome` invite is verified through Discord's public invite lookup and switched in `lib/cross-promo.ts` + `docs/DISCORD.md`
+- [x] 05-07-PLAN.md — the developer works the Discord checklist at a blocking human-action checkpoint; the new `#welcome` invite is verified through Discord's public invite lookup and switched in `lib/cross-promo.ts` + `docs/DISCORD.md`
 
 **Wave 6** *(gap closure — blocked on Wave 5 completion)*
 
@@ -381,7 +381,7 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 4 → 5 → 6 → 7 �
 | 2.1. PostHog Consent Gate Hotfix (INSERTED) | 8/8 | Complete    | 2026-09-15 |
 | 3. Share Loop | 10/10 | Complete    | 2026-09-19 |
 | 4. Ads Live | 6/7 | In Progress|  |
-| 5. Community & Cross-Promotion | 6/8 | In Progress|  |
+| 5. Community & Cross-Promotion | 7/8 | In Progress|  |
 | 6. Discoverability & Content | 0/TBD | Not started | - |
 | 7. Redesign, De-bloat & Hardening | 0/TBD | Not started | - |
 | 8. WoW Forever Readiness (F0) | 0/TBD | Not started | - |
