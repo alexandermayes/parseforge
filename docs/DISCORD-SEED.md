@@ -1,89 +1,117 @@
-# Discord seed kit
+# Discord setup kit
 
-This is the day-one content for a brand-new server — the copy to post and the short list of
-things to do before the ParseForge Discord gets promoted site-wide (COMM-01, D-10). Nothing here
-is automated: the developer runs every step by hand, the same way Phase 3's award pool was
-reviewed before it shipped. Read the whole thing before posting anything.
+This is the new-member setup for the ParseForge Discord (G-05-16, 2026-09-27), replacing the
+day-one seed kit. The developer does every Discord step by hand — the app holds only a write-only
+webhook (`DISCORD_ANNOUNCEMENTS_WEBHOOK_URL`), no bot token, no management API. Plan 05-07's
+checkpoint is where this checklist gets worked and recorded. The refresh is tracked as
+WINDOWS #26 until plan 05-08 closes it. A row's Done cell reads `pending` until 05-07 records
+`done YYYY-MM-DD` or `skipped: reason`, and every Required `yes` row must be done before the
+refresh counts as finished.
 
-## Before you post
+## Target shape
 
-- [ ] The server exists with both `#announcements` and `#feedback` channels created (see
-  `docs/DISCORD.md` for the invite link and moderation notes).
-- [ ] `DISCORD_ANNOUNCEMENTS_WEBHOOK_URL` is set in Vercel **Production** (already confirmed
-  present per `docs/DISCORD.md`'s webhook section — this is a re-check, not a new step).
-- [ ] The production deploy from plan 05-04 — the one that ships the site-wide footer and makes
-  the auto-post path live for real visitors — has gone out. The backfill step below depends on
-  this: opening an `/analyze` URL against a build where the auto-post isn't live yet produces
-  nothing in `#announcements`.
+| Channel | Purpose | `@everyone` can |
+|---|---|---|
+| `#welcome` | Where the permanent invite lands. Holds one pinned message: what ParseForge is, how the server works, and the ground rules. | read and react, not post |
+| `#announcements` | Where SHARE-04's auto-posted report cards land, written only by the incoming webhook. No human posts here, the welcome included — it lives in `#welcome`. | read and react, not post |
+| `#feedback` | The replacement for personal-DM feedback (D-08), opened by a pinned note from the developer. The invite link is the feedback mechanism; there is no in-app form. | read and post |
 
-## Channel topics
+No Community mode (no Rules Screening, Welcome Screen, Server Guide or Onboarding), per the D-03
+revision.
 
-Set these as the exact one-line topic on each channel:
+## Setup checklist
 
-- **`#announcements`:** Every new public ParseForge report posts itself here automatically — no one pastes these by hand.
-- **`#feedback`:** Tell me what's broken, missing, or confusing — this replaces DMing me directly, and I read everything.
+| # | Required | Where in Discord | Do exactly this | Done |
+|---|---|---|---|---|
+| 1 | yes | Channel list | Delete Discord's leftover default channels if they exist: the `#general` text channel and the `General` voice channel (right-click, Delete Channel), plus any category left empty by that. The server ends with exactly three text channels. | pending |
+| 2 | yes | Channel list, the `+` next to the text-channel category | Create a text channel named exactly `welcome` (lowercase, no emoji; plan 05-07 checks the name through Discord's public invite lookup). Drag the three channels into this order at the top: `#welcome`, `#announcements`, `#feedback`. | pending |
+| 3 | yes | `#welcome`, Edit Channel, Permissions, Advanced permissions, `@everyone` | Set these to the red X (deny): Send Messages (newer clients call it "Send Messages and Create Posts"), Send Messages in Threads, Create Public Threads, Create Private Threads. Leave View Channel, Read Message History and Add Reactions as they are. Save Changes. | pending |
+| 4 | yes | `#announcements`, same path as row 3 | The same four denies as row 3. Do not touch Integrations or Webhooks; the auto-post webhook is not a member and keeps posting. | pending |
+| 5 | yes | `#feedback`, Edit Channel | Leave `@everyone` able to view and send (the defaults), and check Slowmode is Off on the Overview tab. | pending |
+| 6 | yes | Each channel, Edit Channel, Overview, Channel Topic | Paste the three topics from "Copy: channel topics" exactly, then Save Changes on each. | pending |
+| 7 | yes | `#welcome` | Post "Copy: the #welcome message" exactly. As you type each `#channel` name, pick it from Discord's autocomplete so it becomes a clickable link. Then hover the message, open the `...` menu, and choose Pin Message. | pending |
+| 8 | yes | `#feedback` | Post "Copy: the #feedback opener" exactly, then pin it the same way. | pending |
+| 9 | if present | `#announcements` | If an earlier hand-posted welcome message sits in `#announcements` (the old seed kit put it there), delete it: hover, `...`, Delete Message. `#announcements` holds auto-posted cards only. | pending |
+| 10 | yes | `#announcements` | Read the channel and note which of the four known cards in "#announcements check and backfill" are present. Delete any auto-posted card you would not want a stranger to see first, for example the retail Mythic+ report `q9dwBX6Z2vg1QKD4` the original kit excluded; its once-ever claim stays spent, so it can never repost. Do not open either backfill URL now: plan 05-08 opens the missing ones once, after its deploy. | pending |
+| 11 | recommended | Server Settings, Server Profile (older clients: Overview), Icon | If the server has no icon yet, upload `public/logo.png` from this repo; Discord's cropper centres it. | pending |
+| 12 | recommended | Server Settings, Engagement (older clients: Overview), System Messages | Turn off "Send a random welcome message when someone joins this server", so `#welcome` keeps your message on top and `#feedback` stays feedback. | pending |
+| 13 | recommended | Server Settings, Safety Setup (older clients: Moderation), Verification Level | Set it to Low (verified email). A public invite on a website attracts drive-by spam accounts. | pending |
+| 14 | yes | Right-click `#welcome`, Invite People, Edit invite link | Expire After: Never. Max Number of Uses: No limit. Generate a New Link and copy it. Do not revoke the existing `#feedback` invite: the live site links it until plan 05-08's deploy ships the new one, and links already shared keep working afterwards. | pending |
+| 15 | yes | Server Settings, Roles, `@everyone`, View Server As Role | Check as `@everyone`: `#welcome` shows the pinned message, the message box is disabled in `#welcome` and `#announcements`, and you can type in `#feedback`. Then exit the preview. | pending |
 
-## Welcome message
+## Copy
 
-Post and pin this in `#announcements`:
+### Copy: channel topics
 
 ```
-Welcome to the ParseForge Discord. ParseForge is a free WoW Classic and TBC raid-log analyzer —
-paste a Warcraft Logs report and it compares your raid's DPS, HPS, gear, consumables, and talents
-against top-ranked players so you know exactly why a parse was low.
-
-This server has two channels. #announcements posts itself: every new public ParseForge report
-gets analyzed automatically and shows up here as soon as it's rendered, with the featured kill or
-wipe as the embed. Nobody pastes those by hand.
-
-#feedback is for you. If something's wrong, missing, or just annoying, say it here instead of
-DMing me — that's exactly what this channel replaces, and I read every message.
+#welcome — Start here: what ParseForge is, how this server works, and the ground rules.
+#announcements — Every new public ParseForge report posts itself here automatically — no one pastes these by hand.
+#feedback — Tell me what's broken, missing, or confusing — this replaces DMing me directly, and I read everything.
 ```
 
-## Seeding #announcements (the backfill)
+(The `#announcements` and `#feedback` topics are the ones the developer already approved in UAT
+test 6, kept word for word.)
 
-Gathered live from `https://parseforge.gg` immediately before this document was finalized (see
-"A note on freshness" below), excluding `ZjKgNYxVcAqR8pGJ` (plan 05-01's tracer report — already
-posted, see `docs/DISCORD.md`'s Tracer evidence section). Each featured fight was picked with the
-same rule the auto-post uses (`pickFeaturedFight` in `lib/discord-announce.ts`): the report's last
-recorded kill, falling back to its longest wipe if there is no kill.
+### Copy: the #welcome message
 
-| Report code | Zone | Featured fight | Announce URL |
+Post, then pin, in `#welcome`:
+
+```
+**Welcome to the ParseForge Discord.**
+ParseForge (<https://parseforge.gg>) is a free WoW Classic and TBC raid-log analyzer. Paste a Warcraft Logs report and it compares your raid's DPS, HPS, gear, consumables, buffs, and talents against top-ranked players, so you can see exactly why a parse was low.
+
+**How this server works**
+- #welcome: you're here. Read this, then head to #feedback.
+- #announcements: every new public report analyzed on ParseForge posts itself here automatically, with its awards card. Nobody posts there by hand, so it's read-only.
+- #feedback: the channel you can talk in. Bugs, numbers that look wrong, missing features, ideas, anything that confused you. I'm the developer, I read every message, and it replaces DMing me.
+
+**Ground rules**
+1. Be decent. No harassment, slurs, or personal attacks, and that includes people's parses.
+2. Keep it about ParseForge and Classic/TBC raiding. No spam, ads, or selling.
+3. Don't post anyone's personal info.
+4. If ParseForge told you something wrong, post the report link and what you expected in #feedback. Wrong advice is the bug I care about most.
+5. I moderate this server myself. Breaking the rules gets messages removed; repeat or serious cases get removed from the server.
+```
+
+The angle brackets around the link stop Discord from unfurling a preview card under the welcome.
+
+### Copy: the #feedback opener
+
+Post, then pin, in `#feedback`:
+
+```
+Hey, I'm Alexander. I build ParseForge (and LootList+), and this channel is the direct line to me.
+
+Good things to post here:
+- Something broken: the report link and what you clicked or expected helps a lot.
+- A number or recommendation you think is wrong: the report link, the character, and what you expected. Accuracy matters more to me than anything else, so these jump the queue.
+- A feature you wish existed, or anything that confused you.
+
+Blunt is fine. I read everything here.
+```
+
+## #announcements check and backfill
+
+| Report | Code | Featured fight | Status |
 |---|---|---|---|
-| `CyhwP713Dqf8RWvZ` | Temple of Ahn'Qiraj | C'Thun (kill, full clear) | `https://parseforge.gg/analyze/CyhwP713Dqf8RWvZ?fight=70&view=awards&ref=discord` |
-| `yGR3dVTwr71Hc68D` | Gruul / Magtheridon | Magtheridon (kill) | `https://parseforge.gg/analyze/yGR3dVTwr71Hc68D?fight=18&view=awards&ref=discord` |
-| `n6zb8WYBcf1LGKNa` | BT / Hyjal | Archimonde (kill) | `https://parseforge.gg/analyze/n6zb8WYBcf1LGKNa?fight=103&view=awards&ref=discord` |
+| Demo report (homepage and sitemap demo) | `ZjKgNYxVcAqR8pGJ` | fight 23 (kill) | posted 2026-09-24 by plan 05-01's preview tracer (UAT test 3) |
+| C'Thun, Temple of Ahn'Qiraj | `CyhwP713Dqf8RWvZ` | fight 70 (kill) | posted 2026-09-25 by plan 05-04's production proof (UAT test 4) |
+| Magtheridon, Gruul / Magtheridon | `yGR3dVTwr71Hc68D` | fight 18 (kill) | pending check (checklist row 10) |
+| Archimonde, BT / Hyjal | `n6zb8WYBcf1LGKNa` | fight 103 (kill) | pending check (checklist row 10) |
 
-**Do not paste these as cards by hand.** After the production deploy in "Before you post" has
-gone out, open each URL above once in a normal browser tab. The page render itself is what fires
-the real embed into `#announcements` through the shipped `maybeAnnounceReport` path — the same
-code path a real visitor's page load triggers. This is deliberately not a parallel, hand-typed
-implementation of that embed: whatever a first visitor sees on day one is then exactly what they
-will see on day thirty, and if the embed is broken (a missing image, a wrong title), it is
-visibly broken right now, while it's cheap to notice and fix, rather than quietly broken the first
-time it matters.
+Backfill URLs, each opened at most once, only by plan 05-08 after its deploy, only if row 10 found
+the card missing:
 
-Each report announces once and only once, permanently (`markAnnouncedOnce` in `lib/kv-cache.ts`)
-— opening a URL a second time does nothing, and there is no undo short of clearing that report's
-key in Redis. Open each URL exactly once.
+```
+Magtheridon: https://parseforge.gg/analyze/yGR3dVTwr71Hc68D?fight=18&view=awards&ref=discord
+Archimonde:  https://parseforge.gg/analyze/n6zb8WYBcf1LGKNa?fight=103&view=awards&ref=discord
+```
 
-**A note on freshness.** The three codes above were each confirmed directly against
-`https://parseforge.gg/api/report/<code>` (HTTP 200, real WCL-backed report data) at the moment
-this document was finalized — that endpoint, not the homepage list, is the ground truth for "is
-this a real public report." The homepage's own `curl https://parseforge.gg` output turned out to
-be a noisier signal than expected while drafting this: two independent `curl` calls seconds apart
-routinely returned different subsets of recent codes, most likely because `FeaturedReports.tsx`
-enriches each candidate with a live WCL call and any one of those can transiently fail per request,
-not because reports vanish. Don't be alarmed if a quick re-check of the plain homepage `curl`
-doesn't show every code below at the exact instant you look — re-run it once or twice, or just
-trust the direct `/api/report/<code>` check, before assuming a code has gone stale. If a code truly
-has rolled out of rotation, it's still a real report and can still be opened directly (a report
-doesn't need to be on the homepage's recent list to render or to announce) — a fresher substitute
-from that day's live list is just as good. One candidate seen during drafting
-(`q9dwBX6Z2vg1QKD4`, a retail Mythic+ dungeon clear) was
-deliberately left out even though it was a genuine public report — it doesn't match ParseForge's
-own "WoW Classic / TBC raid-log analyzer" framing (CLAUDE.md), and a first impression is not the
-place to raise that question.
+Check first (checklist row 10): a card already present is marked `already posted (seen
+YYYY-MM-DD)` and its URL is never opened; a missing one is opened exactly once by plan 05-08 after
+its production deploy, because that render is also the live proof that the plan 05-05 trigger fix
+still posts from a real `/analyze` view into a now read-only `#announcements`; each report
+announces once ever (`markAnnouncedOnce`), so a second open does nothing.
 
 ## Sharing the invite
 
@@ -94,19 +122,21 @@ chat, wherever people already know you:
 - "Been using this to check my own raid logs, sharing since a couple people asked — paste a Warcraft Logs link and it shows you what to fix."
 
 Never "sponsored," never "check out my sick new tool" — this is a developer sharing their own
-second project, not a placement.
+second project, not a placement. The link to share is the `#welcome` invite recorded in
+`docs/DISCORD.md`.
 
 ## What this deliberately does not include
 
-- **No `#general` channel.** An extra empty channel makes a brand-new server look emptier, not
-  less (D-03). Add one once there's an organic reason for people to hang out beyond announcements
-  and feedback.
-- **No embedded Discord widget on the site.** A widget honestly shows the member count, which
-  undercuts the exact "not an empty room" goal this seed kit exists to solve before the server has
-  real activity (D-04). Revisit once membership is something worth showing off.
-- **No in-app feedback form.** The invite link *is* the feedback mechanism this phase (D-08) — no
-  new site code, fastest to ship. A lower-friction "Send feedback" button that doesn't require
-  joining Discord first is a deferred v2 idea if Discord-gated feedback volume proves too low.
-- **No shared moderation with LootList+.** This is a dedicated ParseForge server, not a channel
-  inside LootList+'s existing one (D-01) — moderated solely by the developer (D-02), with no
-  shared moderation surface to coordinate.
+- **No `#general` channel.** `#welcome` is not a chat channel (D-03) — add one once there's an
+  organic reason for people to hang out beyond announcements/feedback/welcome.
+- **No Community mode** (Rules Screening, Welcome Screen, Server Guide or Onboarding) — declined
+  by the developer on 2026-09-27. Onboarding needs at least seven default channels.
+- **No embedded Discord widget on the site** (D-04) — a widget honestly shows the member count,
+  which undercuts the exact "not an empty room" goal this kit exists to solve before the server has
+  real activity. Revisit once membership is something worth showing off.
+- **No in-app feedback form** (D-08) — the invite link is the feedback mechanism this phase; no new
+  site code, fastest to ship.
+- **No shared moderation with LootList+** (D-01, D-02) — a dedicated ParseForge server, moderated
+  solely by the developer.
+- **No bot or management API** — the app holds only the write-only announcements webhook, so every
+  row in this checklist is manual.
