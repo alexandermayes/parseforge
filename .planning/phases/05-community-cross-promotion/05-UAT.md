@@ -1,14 +1,22 @@
 ---
-status: diagnosed
+status: testing
 phase: 05-community-cross-promotion
-source: [05-01-SUMMARY.md, 05-02-SUMMARY.md, 05-03-SUMMARY.md, 05-04-SUMMARY.md, 05-VERIFICATION.md]
+source: [05-01-SUMMARY.md, 05-02-SUMMARY.md, 05-03-SUMMARY.md, 05-04-SUMMARY.md, 05-05..05-10-SUMMARY.md, 05-VERIFICATION.md]
 started: 2026-09-26T21:45:23Z
-updated: 2026-09-27T21:38:32Z
+updated: 2026-09-28T20:39:26Z
 ---
 
 ## Current Test
 
-[testing complete]
+number: 18
+name: PostHog + Search Console figures for the 05-08 deploy window
+expected: |
+  Real PostHog counts for [2026-09-28T05:16:39Z, 06:16:39Z] and a GSC read for / and /analyze/ZjKgNYxVcAqR8pGJ
+awaiting: user response
+
+Note (2026-09-28 re-verification): test 16's G-05-16 issue was addressed by gap-closure plans 05-05..05-10
+(#welcome landing, pinned welcome/rules/feedback copy, crawler-filtered auto-posts, role picker) — re-verified
+live in 05-VERIFICATION.md; tests 18-20 are the remaining human-only checks.
 
 ## Tests
 
@@ -108,12 +116,24 @@ result: pass
 note: "Passed by the developer without the three figures in the reply (same as test 7); docs/OPS-01-SHIP-GATE.md Part 7 row 3 still reads no-data until the counts are appended."
 source: 05-VERIFICATION.md
 
+### 18. PostHog + Search Console figures for the 05-08 deploy window
+expected: In PostHog project 337485, the fixed window [2026-09-28T05:16:39Z, 2026-09-28T06:16:39Z] yields real $pageview, non-consent-region $geoip_country_code and cross_promo_click counts replacing the "no-data" rows in docs/OPS-01-SHIP-GATE.md's G-05-16 addendum; Search Console shows crawl/index status for / and /analyze/ZjKgNYxVcAqR8pGJ.
+result: [pending]
+
+### 19. Role picker works for a real member (phone, second account)
+expected: In #welcome, tap Mage → private "Added Mage." and the role appears on the profile; tap again → "Removed Mage."; Healer toggles independently; /raid is gone or answers privately that it is retired, pointing to parseforge.gg.
+result: [pending]
+
+### 20. #announcements crawler backlog purged (D-11(b), before 2026-10-09T21:48Z UTC)
+expected: `node scripts/discord-bot.mjs purge-announcements --keep-after 2026-09-28T05:16:39Z --execute --expect-delete 5302` (re-check the dry-run count first) leaves only the four known cards (ZjKgNYxVcAqR8pGJ, CyhwP713Dqf8RWvZ, yGR3dVTwr71Hc68D, n6zb8WYBcf1LGKNa) plus everything posted after the deploy; WINDOWS #26/#28/#29 can then close.
+result: [pending]
+
 ## Summary
 
-total: 17
+total: 20
 passed: 16
 issues: 1
-pending: 0
+pending: 3
 skipped: 0
 blocked: 0
 
