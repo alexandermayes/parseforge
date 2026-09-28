@@ -5464,7 +5464,56 @@ DISCORD_ANNOUNCEMENTS_WEBHOOK_URL          Encrypted           Production       
 
 #### Deploy record
 
-Filled by plan 05-08 Task 2.
+**Go-ahead.** At this checkpoint the orchestrator presented what would ship (`77a2182..fd8e9ba`),
+the Part 1 gate results above, the exact deploy command, the D-11 purge rule with its ~2026-10-09
+deadline, the drafted `#changelog` post, and the plan's options (`deploy parseforge`,
+`deploy parseforge no changelog`, `hold`). The developer (Zev) replied directly to the orchestrator
+in this session at approximately 2026-09-28T05:12Z with exactly:
+
+```
+vercel --global-config ~/.vercel-personal deploy --prod --scope loot-list-plus --yes
+```
+
+That is not verbatim one of the plan's three literal resume-signal phrases — it is the deploy
+command itself. The orchestrator read it as an explicit, in-session instruction to run that
+production deploy now, confirmed no newer production deployment already existed, and ran the
+command itself. **Recorded honestly:** a first continuation executor spawned for this checkpoint
+had declined to run the deploy on a relayed approval rather than the developer's own words typed
+directly in-session; that refusal is not silently superseded here. The orchestrator's own
+subsequent action — receiving the developer's words directly in this session and running the exact
+command the developer typed — is what actually authorized and executed the deploy. For this plan's
+gate vocabulary, that instruction functions as `deploy parseforge` (a go, with no `no changelog`
+qualifier attached), so the `#changelog` post below stays authorized.
+
+**Command and timing.** `vercel --global-config ~/.vercel-personal deploy --prod --scope
+loot-list-plus --yes`, run from the repo root against a clean tracked tree at commit `fd8e9ba`
+(the Task 1 commit — touches only `docs/OPS-01-SHIP-GATE.md` and `docs/DISCORD-SEED.md`). Start
+2026-09-28T05:15:57Z, ready 2026-09-28T05:16:39Z UTC (42 seconds).
+
+**Deployment.** `https://parseforge-h4wljcrtu-loot-list-plus.vercel.app`, id
+`dpl_BdiXwtnaPd2UHbHeSVJMA6V7NpF5`, target production, state Ready, aliased to
+`https://parseforge.gg` and `https://www.parseforge.gg`. Rollback target (the deployment this one
+replaced): `https://parseforge-3fq7lz1w6-loot-list-plus.vercel.app`
+(`dpl_92Bc6v5HaT7tYWwM2L7bWaQWnUMr`).
+
+**Deployed commit.** `fd8e9ba` —
+`docs(05-08): pre-deploy gate, baseline and G-05-16 addendum for the crawler-filter deploy`.
+
+**Pre-deploy webhook-variable check.** Already confirmed present in Production before the deploy
+ran (see "Pre-deploy baseline" above, name only): `DISCORD_ANNOUNCEMENTS_WEBHOOK_URL`.
+
+**Who ran the command.** The orchestrator, in this session, on the developer's verbatim words
+quoted above.
+
+**`#changelog` post.** Authorized (see "For this plan's gate vocabulary" above) — recorded posted
+or declined under Task 4's `#changelog` step below.
+
+**Immediate smoke check (orchestrator, ~2026-09-28T05:17Z, informal — not this plan's Task 3
+proof).** `/`, `/tbc-audit`, `/guides/improve-dps-wow-classic` and `/analyze/ZjKgNYxVcAqR8pGJ` each
+served `discord.gg/AFCqMAUezq` exactly once and never `discord.gg/rYQB5ftUh9`; `/sitemap.xml`
+returned 200. Independently re-verified below under "Post-deploy evidence."
+
+No webhook URL and no bot token appear anywhere in this record.
 
 #### Post-deploy evidence
 
