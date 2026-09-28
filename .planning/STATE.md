@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 05
 current_phase_name: Community & Cross-Promotion
 status: executing
-stopped_at: Completed 05-05-PLAN.md
-last_updated: "2026-09-28T01:26:36.492Z"
+stopped_at: Completed 05-06-PLAN.md
+last_updated: "2026-09-28T01:36:32.125Z"
 last_activity: 2026-09-27
 last_activity_desc: Phase 05 execution started
-state_head: 38e63fdd58e33b7ecf0e1a1dfecf2324a7949298
+state_head: d80c37ffdd92dd39d14d92447d370c60f9c96f90
 progress:
   total_phases: 9
   completed_phases: 4
   total_plans: 51
-  completed_plans: 48
+  completed_plans: 49
   percent: 44
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-09-19 after Phase 3)
 ## Current Position
 
 Phase: 05 (Community & Cross-Promotion) — EXECUTING
-Plan: 2 of 8
+Plan: 3 of 8
 Status: Ready to execute
 Last activity: 2026-09-27 — Phase 05 execution started
 
@@ -109,6 +109,7 @@ Progress: [████░░░░░░] 44% (4/8 phases incl. 2.1; 36/36 plan
 | Phase 05 P03 | ~45min | 2 tasks | 2 files |
 | Phase 05 P04 | ~2h | 3 tasks | 1 files |
 | Phase 05 P05 | 15min | 2 tasks | 4 files |
+| Phase 05 P06 | 12min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -176,6 +177,7 @@ Recent decisions affecting current work:
 - [Phase 05]: WINDOWS #22 remediated: the LootList+ branch growth/parseforge-cross-promo got an unrelated commit from a concurrent Phase 6 session on top of plan 05-03's Task 1 commit. Cherry-picked 5d34b1f6 cleanly onto a NEW branch growth/05-03-parseforge-footer off current main (single commit a6f917ec, typecheck clean, unpushed). Plan 05-04 must push/merge growth/05-03-parseforge-footer, NOT growth/parseforge-cross-promo — the latter is left alone/untouched since a concurrent session may still be using it. — Cherry-pick onto a brand-new branch name is non-destructive to the concurrent session's work (nothing on growth/parseforge-cross-promo was deleted or rewritten); safer than rebasing/force-pushing a branch another live process might still be writing to.
 - [Phase 05]: Phase 5 sign-off recorded PostHog live-traffic counts and Search Console per-route results as no-data rather than fabricated passes -- PostHog OAuth was not completed this session and no GSC tool/API access was available. Both are named as explicit pending re-checks in docs/OPS-01-SHIP-GATE.md Part 7's Sign-off, with the PostHog re-check needing the fixed window [2026-09-25T22:47:22Z, 2026-09-25T23:47:22Z] queried explicitly rather than a relative last-hour window. — Matches the project's established convention (Phase 4's own OPS-01 sign-off) that an unreadable figure is recorded as not-evaluable, never assumed or invented.
 - [Phase 05]: [Phase 05 / 05-05]: Discord announce scheduling moved out of getReportMeta entirely into a new announceAnalyzeRender, gated on next/server's connection() and called only from AnalyzePage after notFound() -- the ISR homepage (FeaturedReports) and any build/revalidation render can no longer trigger a Discord post (G-05-16 decisions.homepage_autopost). — Developer's 2026-09-27 decision recorded in 05-UAT.md G-05-16: only a real /analyze/{code} render may trigger a Discord announcement; homepage/ISR rebuilds must never post. Repo-wide invariant tests (lib/report-meta.test.ts) pin the single call site so a future regression fails a test rather than silently reposting off-brand featured reports.
+- [Phase 05]: [Phase 05 / 05-06]: D-03 revised to three channels (#welcome read-only landing + #announcements read-only + #feedback open), no Community mode; D-07 refined to fire only from a real, request-time /analyze/{code} render; D-10 given an owner (docs/DISCORD-SEED.md checklist worked at plan 05-07's checkpoint, tracked as open WINDOWS #26 until plan 05-08 Task 3 closes it).
 
 ### Pending Todos
 
@@ -236,6 +238,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-09-28T01:26:28.207Z
-Stopped at: Completed 05-05-PLAN.md
+Last session: 2026-09-28T01:36:31.679Z
+Stopped at: Completed 05-06-PLAN.md
 Resume file: None
