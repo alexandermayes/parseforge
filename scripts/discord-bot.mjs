@@ -16,6 +16,13 @@
 // Discord's own numeric error code only — never a header, never the token.
 //
 // Subcommands:
+//   roles
+//     Read-only. Lists guild 1552413469301678122's roles (id, name, managed,
+//     permissions, position) and the bot's own highest role position, marking
+//     each role grantable (unmanaged and positioned below the bot) or not.
+//     Built for plan 05-10's role picker (D-12): sourcing real role ids for
+//     lib/discord-roles.json and confirming the bot can actually manage them.
+//
 //   scan-announcements [--codes-out FILE]
 //     Read-only. Pages through the whole #announcements history (100 at a
 //     time, newest first) and prints total/webhook-authored/pinned counts,
@@ -207,6 +214,55 @@ function perDayCounts(dates) {
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   return [...counts.entries()].sort(([a], [b]) => a.localeCompare(b));
+}
+
+/**
+ * True when role `a` sits strictly below role `b` in the guild's real role
+ * hierarchy. Discord's `position` field is not guaranteed unique — when two
+ * roles it creates in quick succession land on the same `position` value
+ * (observed for every role plan 05-07's bot created here), the tiebreak is
+ * the role id: the role created FIRST (the smaller snowflake) sits higher.
+ * This is the same rule discord.py's `Role.__lt__` and discord.js's
+ * `RoleManager.comparePositions` implement — not a ParseForge invention.
+ */
+function roleBelow(a, b) {
+  if (a.position !== b.position) return a.position < b.position;
+  return BigInt(a.id) > BigInt(b.id);
+}
+
+/**
+ * Read-only. Lists every role in the ParseForge guild with its id, name,
+ * managed flag, permissions and position, and whether the bot can currently
+ * manage it (unmanaged and positioned below the bot's own highest role, per
+ * `roleBelow`'s id-tiebreak, not the raw `position` field alone).
+ */
+async function cmdRoles(token) {
+  const me = await discordRequest(token, "GET", "/users/@me");
+  const member = await discordRequest(token, "GET", `/guilds/${GUILD_ID}/members/${me.id}`);
+  const roles = await discordRequest(token, "GET", `/guilds/${GUILD_ID}/roles`);
+  const byId = new Map(roles.map((r) => [r.id, r]));
+  const botRoles = member.roles.map((id) => byId.get(id)).filter(Boolean);
+  const botTopRole = botRoles.reduce(
+    (top, r) => (top === null || roleBelow(top, r) ? r : top),
+    null,
+  );
+
+  console.log(`guild: ${GUILD_ID}`);
+  console.log(`bot user: ${me.id} (${me.username})`);
+  console.log(
+    `bot's own roles: ${botRoles.map((r) => `${r.name} (id=${r.id}, pos=${r.position})`).join(", ") || "none"}`,
+  );
+  console.log(
+    `bot's highest role: ${botTopRole ? `${botTopRole.name} (id=${botTopRole.id}, pos=${botTopRole.position})` : "none — @everyone only"}`,
+  );
+  console.log("roles (sorted highest first, by real hierarchy order):");
+  const sorted = [...roles].sort((a, b) => (roleBelow(a, b) ? 1 : roleBelow(b, a) ? -1 : 0));
+  for (const r of sorted) {
+    const grantable = !r.managed && botTopRole !== null && roleBelow(r, botTopRole) && r.id !== botTopRole.id;
+    console.log(
+      `  id=${r.id} pos=${r.position} managed=${r.managed} permissions=${r.permissions} grantable=${grantable} name=${r.name}`,
+    );
+  }
 }
 
 async function cmdScanAnnouncements(token, args) {
@@ -431,6 +487,9 @@ async function main() {
   const [, , command, ...args] = process.argv;
   const token = loadToken();
   switch (command) {
+    case "roles":
+      await cmdRoles(token);
+      break;
     case "scan-announcements":
       await cmdScanAnnouncements(token, args);
       break;
@@ -442,7 +501,7 @@ async function main() {
       break;
     default:
       console.error(
-        "Usage: node scripts/discord-bot.mjs <scan-announcements|purge-announcements|post> [options]",
+        "Usage: node scripts/discord-bot.mjs <roles|scan-announcements|purge-announcements|post> [options]",
       );
       process.exit(2);
   }
