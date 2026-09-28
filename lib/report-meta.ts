@@ -1,9 +1,12 @@
 import { cache } from "react";
 import { after, connection } from "next/server";
+import { headers } from "next/headers";
 import { wclQuery, WCLError } from "@/lib/wcl-client";
 import { REPORT_META_QUERY } from "@/lib/wcl-queries";
 import { recordRecentReport } from "@/lib/kv-cache";
 import { maybeAnnounceReport } from "@/lib/discord-announce";
+import { classifyUserAgent } from "@/lib/crawler-ua";
+import { logEvent } from "@/lib/observability";
 import type { WCLReportData, ReportMeta } from "@/lib/wcl-types";
 
 /**
@@ -100,6 +103,17 @@ export const getReportMeta = cache(
  * build/revalidation render can never reach the `after()` call below — no
  * try/catch here, because swallowing that throw would defeat the guarantee.
  *
+ * Only a person's browser may start an announcement (D-11): once
+ * `connection()` confirms this is a real request, the `user-agent` header is
+ * read and classified (`@/lib/crawler-ua`). Search/AI/SEO crawlers, link
+ * unfurlers (Discordbot included — an unfurl is not a person viewing the
+ * report), headless browsers, command-line HTTP clients, and a missing user
+ * agent all classify as `bot` and schedule nothing. Every decision — bot or
+ * human — logs one `discord_announce_gate` line so the crawler share of
+ * `/analyze` renders is visible in production logs (WINDOWS #28); the header
+ * read happens after `connection()` so a build or ISR render still stops at
+ * `connection()` first, before anything UA-related runs.
+ *
  * Uses `after()` rather than a dangling promise so the serverless invocation
  * stays alive until the webhook POST settles, since the platform may
  * otherwise kill an un-awaited promise once the response has streamed. Takes
@@ -114,5 +128,11 @@ export async function announceAnalyzeRender(
   report: WCLReportData,
 ): Promise<void> {
   await connection();
+
+  const requestHeaders = await headers();
+  const { uaClass, bot } = classifyUserAgent(requestHeaders.get("user-agent"));
+  logEvent("discord_announce_gate", { report_code: code, ua_class: uaClass, ua_bot: bot });
+  if (uaClass === "bot") return;
+
   after(() => maybeAnnounceReport(code, report));
 }
