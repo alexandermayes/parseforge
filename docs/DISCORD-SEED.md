@@ -45,36 +45,37 @@ revision.
 
 ## Copy
 
+Rewritten 2026-09-28 in ParseForge's voice (Impeccable `clarify` + SlopMonster: lint 3/5 → 5/5, second pass by a
+different model family, edits reviewed). This is the copy that is live in the server now. The `#welcome` message
+speaks as ParseForge and the `#feedback` opener is a signed note from Zev, because both are posted by the
+ParseForge bot (Discord shows its APP tag). Public persona is always "Zev".
+
 ### Copy: channel topics
 
 ```
-#welcome — Start here: what ParseForge is, how this server works, and the ground rules.
-#announcements — Every new public ParseForge report posts itself here automatically — no one pastes these by hand.
-#feedback — Tell me what's broken, missing, or confusing — this replaces DMing me directly, and I read everything.
+#welcome — Start here for the server's purpose and rules. Read-only.
+#announcements — ParseForge automatically posts an awards card here for every public report opened on the site. Read-only.
+#feedback — Report anything broken or wrong on ParseForge here. Zev reads every message.
 ```
-
-(The `#announcements` and `#feedback` topics are the ones the developer already approved in UAT
-test 6, kept word for word.)
 
 ### Copy: the #welcome message
 
-Post, then pin, in `#welcome`:
+Post, then pin, in `#welcome` (channel names are real `<#id>` channel links in the live post):
 
 ```
-**Welcome to the ParseForge Discord.**
-ParseForge (<https://parseforge.gg>) is a free WoW Classic and TBC raid-log analyzer. Paste a Warcraft Logs report and it compares your raid's DPS, HPS, gear, consumables, buffs, and talents against top-ranked players, so you can see exactly why a parse was low.
+**This is the ParseForge Discord.**
+ParseForge (<https://parseforge.gg>) is a free raid-log analyzer for WoW Classic and TBC. Paste a Warcraft Logs report link to see why a parse came in low. It compares each player against the top-ranked parses for that fight, looking at throughput, gear and enchants, consumables, buff uptime and talents.
 
-**How this server works**
-- #welcome: you're here. Read this, then head to #feedback.
-- #announcements: every new public report analyzed on ParseForge posts itself here automatically, with its awards card. Nobody posts there by hand, so it's read-only.
-- #feedback: the channel you can talk in. Bugs, numbers that look wrong, missing features, ideas, anything that confused you. I'm the developer, I read every message, and it replaces DMing me.
+**Channels**
+#announcements: ParseForge automatically posts an awards card here for every public report opened on the site. It's read-only.
+#feedback: the only channel you can post in. Report bugs, flag numbers that look off, ask for features, or point out anything that confused you. Zev builds ParseForge and reads every message.
 
-**Ground rules**
-1. Be decent. No harassment, slurs, or personal attacks, and that includes people's parses.
-2. Keep it about ParseForge and Classic/TBC raiding. No spam, ads, or selling.
+**Rules**
+1. Be decent. No harassment, slurs or personal attacks, and don't flame anyone's parses.
+2. Stay on ParseForge and Classic/TBC raiding. No spam, ads or selling.
 3. Don't post anyone's personal info.
-4. If ParseForge told you something wrong, post the report link and what you expected in #feedback. Wrong advice is the bug I care about most.
-5. I moderate this server myself. Breaking the rules gets messages removed; repeat or serious cases get removed from the server.
+4. If ParseForge gave you bad advice, post the report link and what you expected in #feedback. Wrong recommendations are ParseForge's worst bugs, so they get fixed first.
+5. Zev moderates. Rule-breaking messages get deleted, and serious or repeated violations lead to removal from the server.
 ```
 
 The angle brackets around the link stop Discord from unfurling a preview card under the welcome.
@@ -84,14 +85,15 @@ The angle brackets around the link stop Discord from unfurling a preview card un
 Post, then pin, in `#feedback`:
 
 ```
-Hey, I'm Zev. I build ParseForge (and LootList+), and this channel is the direct line to me.
+**From Zev, who builds ParseForge (and LootList+)**
+Post feedback here instead of DMing me.
 
-Good things to post here:
-- Something broken: the report link and what you clicked or expected helps a lot.
-- A number or recommendation you think is wrong: the report link, the character, and what you expected. Accuracy matters more to me than anything else, so these jump the queue.
-- A feature you wish existed, or anything that confused you.
+What helps most:
+- **Something broken:** the report link, what you clicked, what happened and what you expected to happen.
+- **A number or recommendation that looks wrong:** the report link, character name and what you expected instead. Accuracy is the whole point of ParseForge, so these jump the queue.
+- **A feature you want**, or anything that confused you.
 
-Blunt is fine. I read everything here.
+Be blunt. I read every message.
 ```
 
 ## #announcements check and backfill
@@ -125,8 +127,8 @@ announces once ever (`markAnnouncedOnce`), so a second open does nothing.
 Post this (or something in the same voice) wherever makes sense — your own community, a guild
 chat, wherever people already know you:
 
-- "Another tool from the person who builds LootList+ — ParseForge tells you exactly why your WoW Classic/TBC parse was low. Free, no signup: [invite link]"
-- "Been using this to check my own raid logs, sharing since a couple people asked — paste a Warcraft Logs link and it shows you what to fix."
+- "I built a free raid-log analyzer for WoW Classic and TBC. Paste a Warcraft Logs link and it shows why a parse came in low. Bug reports and feature requests go in the Discord: [invite link]"
+- "If you use LootList+: I also make ParseForge, a free log analyzer that lines your raid up against the top parses on each fight. Feedback goes in the Discord: [invite link]"
 
 Never "sponsored," never "check out my sick new tool" — this is a developer sharing their own
 second project, not a placement. The link to share is the `#welcome` invite recorded in
