@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 05
 current_phase_name: Community & Cross-Promotion
 status: executing
-stopped_at: Completed 05-09-PLAN.md
-last_updated: "2026-09-28T04:22:30.558Z"
+stopped_at: Completed 05-08-PLAN.md (purge deferred to developer)
+last_updated: "2026-09-28T06:12:30.688Z"
 last_activity: 2026-09-27
 last_activity_desc: Phase 05 execution started
-state_head: 135b888804294ae5b0e7e73aeba8c07a5349b133
+state_head: 5f60854149a1972e7fa6d0b63b53e706aef88f06
 progress:
   total_phases: 9
   completed_phases: 4
   total_plans: 53
-  completed_plans: 51
+  completed_plans: 52
   percent: 44
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-09-19 after Phase 3)
 ## Current Position
 
 Phase: 05 (Community & Cross-Promotion) — EXECUTING
-Plan: 5 of 8
+Plan: 6 of 8
 Status: Ready to execute
 Last activity: 2026-09-27 — Phase 05 execution started
 
@@ -112,6 +112,7 @@ Progress: [████░░░░░░] 44% (4/8 phases incl. 2.1; 36/36 plan
 | Phase 05 P06 | 12min | 2 tasks | 5 files |
 | Phase 05 P07 | ~10min (continuation) | 2 tasks | 5 files |
 | Phase 05 P09 | 25min | 2 tasks | 5 files |
+| Phase 05 P08 | ~50min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -183,6 +184,8 @@ Recent decisions affecting current work:
 - [Phase 05]: [Phase 05 / 05-07]: Discord new-member refresh resolved: the developer directed the ParseForge Discord bot (scoped, non-Administrator permissions) to perform the docs/DISCORD-SEED.md checklist instead of doing it by hand, superseding D-10's original clause for this one refresh; recorded as a dated D-10 revision in 05-CONTEXT.md, not silently folded into the original wording. The verified #welcome invite (https://discord.gg/AFCqMAUezq) is now live in lib/cross-promo.ts and docs/DISCORD.md; the plan 05-01 invite is recorded superseded-but-valid. Both #announcements backfill targets (Magtheridon, Archimonde) were already posted, so plan 05-08 opens neither backfill URL. New WINDOWS #28 (todo) flags the #announcements webhook-post volume (5,293 posts) as a likely crawler-driven finding needing a decision before Phase 5 sign-off.
 - [Phase 05]: Ordered social_other (TelegramBot) before twitter (Twitterbot) in the crawler-ua vendor-rule table because Telegram's real bot UA literally contains the substring TwitterBot
 - [Phase 05]: http_client and generic bot-token fallback require a literal slash + version immediately after the product token, which keeps phone-model strings like CUBOT from false-positiving as a bot
+- [Phase 05]: 05-08: Deployed G-05-16 fixes + 05-09 crawler filter to production (dpl_BdiXwtnaPd2UHbHeSVJMA6V7NpF5, fd8e9ba) on the developer's verbatim in-session go-ahead; production A/B proof confirms Googlebot posts nothing and a person's browser posts exactly once.
+- [Phase 05]: 05-08: D-11 (b) #announcements purge (5302-message delete bucket) and the first #changelog post left deferred to the developer -- purge by explicit developer choice, changelog blocked by a live Discord permission gap (403/50013). WINDOWS #26 and #28 stay open.
 
 ### Pending Todos
 
@@ -243,6 +246,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-09-28T04:22:19.802Z
-Stopped at: Completed 05-09-PLAN.md
+Last session: 2026-09-28T06:12:30.383Z
+Stopped at: Completed 05-08-PLAN.md (purge deferred to developer)
 Resume file: None

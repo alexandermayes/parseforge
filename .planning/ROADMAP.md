@@ -275,7 +275,7 @@ Plans:
   4. New public reports auto-post to Discord, and the post unfurls with the Phase 3 roast card.
   5. Cross-promo links and Discord entry points are instrumented in PostHog and GSC-verified as crawlable real `<a>` links that do not leak PageRank badly or break the sitemap (OPS-01 gate).
 
-**Plans**: 8/10 plans executed — 4 executed; 05-05 through 05-10 are gap closure for UAT G-05-16, WINDOWS #28 (the `#announcements` crawler flood) and the 2026-09-28 role-picker follow-up (D-12) (pending)
+**Plans**: 9/10 plans executed — 4 executed; 05-05 through 05-10 are gap closure for UAT G-05-16, WINDOWS #28 (the `#announcements` crawler flood) and the 2026-09-28 role-picker follow-up (D-12) (pending)
 
 Plans:
 **Wave 1**
@@ -308,7 +308,7 @@ Plans:
 
 **Wave 7** *(gap closure — blocked on Wave 6 completion; amended 2026-09-28 for D-11)*
 
-- [ ] 05-08-PLAN.md — pre-deploy gate (incl. the crawler filter), the developer's explicit deploy go-ahead (blocking decision checkpoint), production proof of the trigger (a person's open posts once, a Googlebot request posts nothing; no backfill URL opened), the D-11 `#announcements` backlog purge before the 14-day window closes (~2026-10-09), first `#changelog` post, OPS-01 Part 7 and COMM-01 addenda, WINDOWS #26 and #28 closed on evidence
+- [x] 05-08-PLAN.md — pre-deploy gate (incl. the crawler filter), the developer's explicit deploy go-ahead (blocking decision checkpoint), production proof of the trigger (a person's open posts once, a Googlebot request posts nothing; no backfill URL opened), the D-11 `#announcements` backlog purge before the 14-day window closes (~2026-10-09), first `#changelog` post, OPS-01 Part 7 and COMM-01 addenda, WINDOWS #26 and #28 closed on evidence
 
 **Wave 8** *(gap closure follow-up — blocked on Wave 7 completion; added 2026-09-28 for D-12)*
 
@@ -389,7 +389,7 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 4 → 5 → 6 → 7 �
 | 2.1. PostHog Consent Gate Hotfix (INSERTED) | 8/8 | Complete    | 2026-09-15 |
 | 3. Share Loop | 10/10 | Complete    | 2026-09-19 |
 | 4. Ads Live | 6/7 | In Progress|  |
-| 5. Community & Cross-Promotion | 8/10 | In Progress|  |
+| 5. Community & Cross-Promotion | 9/10 | In Progress|  |
 | 6. Discoverability & Content | 0/TBD | Not started | - |
 | 7. Redesign, De-bloat & Hardening | 0/TBD | Not started | - |
 | 8. WoW Forever Readiness (F0) | 0/TBD | Not started | - |
