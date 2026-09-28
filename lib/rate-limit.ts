@@ -85,3 +85,29 @@ export async function checkRateLimit(
     return null;
   }
 }
+
+/**
+ * Keyed rate-limit check — the same sliding-window limiter as
+ * `checkRateLimit`, but keyed by a caller-supplied string (e.g. a Discord
+ * member id, used only as an opaque rate-limit key — never logged) instead
+ * of the request's client IP. Returns `true` when `key` is over the limit
+ * for `bucket`; `false` when allowed, when Redis is not configured, or on
+ * any Redis error (fails open, same contract as `checkRateLimit`).
+ */
+export async function isRateLimitedKey(bucket: string, key: string): Promise<boolean> {
+  if (!enabled || !redis) return false;
+
+  try {
+    const { success } = await limiterFor(bucket).limit(key);
+    if (success) return false;
+
+    logEvent("rate_limited", { route: bucket });
+    return true;
+  } catch (err) {
+    // Fail open: a rate-limiter outage must not break the caller.
+    console.error(
+      `[rate-limit] ${bucket} keyed check failed, allowing request: ${(err as Error).message}`,
+    );
+    return false;
+  }
+}

@@ -48,12 +48,44 @@
 //     With --execute, posts the text as one message (allowed_mentions set
 //     to parse nothing) and prints the new message id.
 //
+//   commands list
+//     Read-only. Prints `global: N` and `guild: N` count lines, then every
+//     command's scope, name and id.
+//
+//   commands retire [--execute]
+//     Prints what it would remove (same shape as `commands list`). With
+//     --execute, bulk-overwrites both the global and guild command lists
+//     with an empty list (retiring /raid and /analyze — D-12), then lists
+//     them again to confirm both scopes are empty.
+//
+//   set-interactions-endpoint --url URL [--execute]
+//     Prints `current: VALUE` (the application's interactions_endpoint_url
+//     read back from Discord, or "none") and `requested: URL`. With
+//     --execute, PATCHes the new URL — Discord validates it by sending a
+//     signed PING and a badly signed request to it before accepting — and
+//     prints the result (success echoes the URL; a failed validation
+//     returns HTTP 400 with Discord's own message).
+//
+//   role-picker [--execute]
+//     Reads lib/discord-roles.json, resolves #welcome, and checks the
+//     channel for an existing message from this bot whose buttons use the
+//     picker's custom-id prefix; if one exists, prints its id and refuses
+//     (exit 1) rather than posting a second picker. Otherwise prints the
+//     three planned messages (group heading as content; up to five
+//     secondary buttons per row, custom ids computed the same way as
+//     lib/discord-interactions.ts's pickerCustomId). With --execute, posts
+//     them in channel order and prints each new message id.
+//
 // Usage:
 //   node scripts/discord-bot.mjs scan-announcements --codes-out /tmp/codes.txt
 //   node scripts/discord-bot.mjs purge-announcements --keep-after 2026-09-28T05:16:39Z
 //   node scripts/discord-bot.mjs purge-announcements --keep-after ... --execute --expect-delete 5289
 //   node scripts/discord-bot.mjs post --channel changelog --file /tmp/changelog.txt
 //   node scripts/discord-bot.mjs post --channel changelog --file /tmp/changelog.txt --execute
+//   node scripts/discord-bot.mjs commands list
+//   node scripts/discord-bot.mjs commands retire --execute
+//   node scripts/discord-bot.mjs set-interactions-endpoint --url https://parseforge.gg/api/discord/interactions --execute
+//   node scripts/discord-bot.mjs role-picker --execute
 //
 // Exit codes:
 //   0  -> command completed (read-only report, or a write that succeeded)
@@ -71,8 +103,10 @@ const REPO_ROOT = path.resolve(__dirname, "..");
 
 const DISCORD_API_BASE = "https://discord.com/api/v10";
 const USER_AGENT = "DiscordBot (https://parseforge.gg, 1.0)";
+const APPLICATION_ID = "1481197331482153031";
 const GUILD_ID = "1552413469301678122";
 const ANNOUNCEMENTS_CHANNEL_NAME = "announcements";
+const WELCOME_CHANNEL_NAME = "welcome";
 const REQUEST_TIMEOUT_MS = 15000;
 const MAX_429_RETRIES = 5;
 
@@ -483,6 +517,150 @@ async function cmdPost(token, args) {
   console.log(`Posted message id ${message.id}`);
 }
 
+/** Reads both the application's global and this guild's command lists. */
+async function fetchCommands(token) {
+  const global = await discordRequest(token, "GET", `/applications/${APPLICATION_ID}/commands`);
+  const guild = await discordRequest(
+    token,
+    "GET",
+    `/applications/${APPLICATION_ID}/guilds/${GUILD_ID}/commands`,
+  );
+  return { global, guild };
+}
+
+function printCommandList(global, guild) {
+  console.log(`global: ${global.length}`);
+  console.log(`guild: ${guild.length}`);
+  for (const c of global) console.log(`  scope=global name=${c.name} id=${c.id}`);
+  for (const c of guild) console.log(`  scope=guild name=${c.name} id=${c.id}`);
+}
+
+async function cmdCommandsList(token) {
+  const { global, guild } = await fetchCommands(token);
+  printCommandList(global, guild);
+}
+
+/**
+ * D-12: `/raid` and `/analyze` (the only commands this application has ever
+ * registered) are retired, not ported. A `PUT` of an empty command list
+ * unregisters everything in that scope; restoring them means re-running
+ * `bot/src/index.ts`'s `registerCommands`.
+ */
+async function cmdCommandsRetire(token, args) {
+  const execute = args.includes("--execute");
+  const { global, guild } = await fetchCommands(token);
+  console.log("Would remove:");
+  printCommandList(global, guild);
+
+  if (!execute) {
+    console.log("Dry run only — nothing retired. Pass --execute to unregister.");
+    return;
+  }
+
+  await discordRequest(token, "PUT", `/applications/${APPLICATION_ID}/commands`, []);
+  await discordRequest(token, "PUT", `/applications/${APPLICATION_ID}/guilds/${GUILD_ID}/commands`, []);
+  console.log("Retired. Current state:");
+  await cmdCommandsList(token);
+}
+
+async function cmdSetInteractionsEndpoint(token, args) {
+  const urlIdx = args.indexOf("--url");
+  if (urlIdx === -1 || !args[urlIdx + 1]) {
+    console.error("set-interactions-endpoint requires --url URL");
+    process.exit(2);
+  }
+  const requestedUrl = args[urlIdx + 1];
+  const execute = args.includes("--execute");
+
+  const app = await discordRequest(token, "GET", "/applications/@me");
+  console.log(`current: ${app.interactions_endpoint_url ?? "none"}`);
+  console.log(`requested: ${requestedUrl}`);
+
+  if (!execute) {
+    console.log("Dry run only — nothing changed. Pass --execute to update.");
+    return;
+  }
+
+  // Discord validates the new URL itself (a signed PING, then a badly
+  // signed request) before accepting the PATCH; a validation failure comes
+  // back as a 400 with Discord's own message, surfaced by discordRequest's
+  // existing error formatting.
+  const updated = await discordRequest(token, "PATCH", "/applications/@me", {
+    interactions_endpoint_url: requestedUrl,
+  });
+  console.log(`Updated. interactions_endpoint_url: ${updated.interactions_endpoint_url}`);
+}
+
+/** Same custom-id shape as lib/discord-interactions.ts's pickerCustomId. */
+function pickerCustomId(prefix, roleId) {
+  return `${prefix}${roleId}`;
+}
+
+function loadRolesTable() {
+  const raw = readFileSync(path.join(REPO_ROOT, "lib", "discord-roles.json"), "utf8");
+  return JSON.parse(raw);
+}
+
+async function cmdRolePicker(token, args) {
+  const execute = args.includes("--execute");
+  const roles = loadRolesTable();
+  const channelId = await resolveChannelId(token, GUILD_ID, WELCOME_CHANNEL_NAME);
+  const me = await discordRequest(token, "GET", "/users/@me");
+
+  const messages = await fetchAllMessages(token, channelId);
+  const existing = messages.find(
+    (m) =>
+      m.author?.id === me.id &&
+      (m.components ?? []).some((row) =>
+        (row.components ?? []).some(
+          (c) => typeof c.custom_id === "string" && c.custom_id.startsWith(roles.customIdPrefix),
+        ),
+      ),
+  );
+  if (existing) {
+    console.error(`Role picker already present in #welcome: message id ${existing.id}`);
+    process.exit(1);
+  }
+
+  const plannedMessages = roles.groups.map((group) => ({
+    content: group.heading,
+    components: chunk(group.roles, 5).map((rowRoles) => ({
+      type: 1,
+      components: rowRoles.map((r) => ({
+        type: 2,
+        style: 2,
+        label: r.name,
+        custom_id: pickerCustomId(roles.customIdPrefix, r.id),
+      })),
+    })),
+  }));
+
+  console.log(`Target channel: #welcome (${channelId})`);
+  for (const [i, msg] of plannedMessages.entries()) {
+    console.log(`Message ${i + 1}: "${msg.content}"`);
+    for (const row of msg.components) {
+      console.log(`  row: ${row.components.map((c) => c.label).join(", ")}`);
+    }
+  }
+
+  if (!execute) {
+    console.log("Dry run only — nothing posted. Pass --execute to post.");
+    return;
+  }
+
+  const postedIds = [];
+  for (const msg of plannedMessages) {
+    const posted = await discordRequest(token, "POST", `/channels/${channelId}/messages`, {
+      content: msg.content,
+      components: msg.components,
+      allowed_mentions: { parse: [] },
+    });
+    postedIds.push(posted.id);
+    console.log(`Posted message id ${posted.id}`);
+  }
+  console.log(`Posted ${postedIds.length} message(s): ${postedIds.join(", ")}`);
+}
+
 async function main() {
   const [, , command, ...args] = process.argv;
   const token = loadToken();
@@ -499,9 +677,25 @@ async function main() {
     case "post":
       await cmdPost(token, args);
       break;
+    case "commands": {
+      const sub = args[0];
+      if (sub === "list") await cmdCommandsList(token);
+      else if (sub === "retire") await cmdCommandsRetire(token, args.slice(1));
+      else {
+        console.error("Usage: node scripts/discord-bot.mjs commands <list|retire> [--execute]");
+        process.exit(2);
+      }
+      break;
+    }
+    case "set-interactions-endpoint":
+      await cmdSetInteractionsEndpoint(token, args);
+      break;
+    case "role-picker":
+      await cmdRolePicker(token, args);
+      break;
     default:
       console.error(
-        "Usage: node scripts/discord-bot.mjs <roles|scan-announcements|purge-announcements|post> [options]",
+        "Usage: node scripts/discord-bot.mjs <roles|scan-announcements|purge-announcements|post|commands|set-interactions-endpoint|role-picker> [options]",
       );
       process.exit(2);
   }

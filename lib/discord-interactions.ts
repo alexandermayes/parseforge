@@ -18,6 +18,7 @@
 
 import { createPublicKey, verify as cryptoVerify, type KeyObject } from "node:crypto";
 import { logEvent } from "@/lib/observability";
+import { isRateLimitedKey } from "@/lib/rate-limit";
 import rolesData from "@/lib/discord-roles.json";
 
 // ─── Signature verification ────────────────────────────────────────────
@@ -144,6 +145,8 @@ export interface InteractionDeps {
     roleId: string,
     add: boolean,
   ) => Promise<{ ok: boolean; status: number }>;
+  /** True when `userId` has hit the per-member role-toggle limit. Never throws. */
+  isRateLimited: (userId: string) => Promise<boolean>;
 }
 
 function ephemeralReply(content: string): InteractionResult {
@@ -154,15 +157,22 @@ function ephemeralReply(content: string): InteractionResult {
 }
 
 const GENERIC_REFUSAL = "That action isn't available.";
+const RATE_LIMITED_MESSAGE = "You're doing that too fast — wait a moment and try again.";
+const ROLE_ERROR_MESSAGE =
+  "The role could not be changed right now — try again in a minute or ask in #feedback.";
+const RETIRED_COMMAND_MESSAGE =
+  "/raid and /analyze are retired. Paste a Warcraft Logs link at https://parseforge.gg for the full analysis.";
 
 /**
  * Decides what to do with one already-signature-verified interaction.
- * Type 1 (PING) answers `{ type: 1 }`. Type 3 (MESSAGE_COMPONENT) in the
- * ParseForge guild, with an allowlisted `custom_id`, toggles that member's
- * role and replies with an ephemeral confirmation naming it. Every other
- * case in this task answers a plain ephemeral refusal — Task 2 of this plan
- * gives the retired-command, rate-limit and failure branches their full
- * behaviour.
+ * Type 1 (PING) answers `{ type: 1 }`. Type 2 (APPLICATION_COMMAND) — the
+ * retired `/raid` and `/analyze`, or anything else — always answers the
+ * retirement message; both commands are unregistered, so any reply here is
+ * a stale invocation. Type 3 (MESSAGE_COMPONENT) in the ParseForge guild,
+ * with an allowlisted `custom_id`, rate-limits per member, then toggles that
+ * member's role and replies with an ephemeral confirmation naming it. Every
+ * other interaction type answers 400 — Discord defines no interaction this
+ * endpoint is meant to receive outside 1, 2 and 3.
  */
 export async function handleInteraction(
   interaction: DiscordInteractionPayload,
@@ -173,6 +183,13 @@ export async function handleInteraction(
   if (type === 1) {
     logEvent("discord_interaction", { kind: "ping", outcome: "pong" });
     return { status: 200, body: { type: 1 } };
+  }
+
+  if (type === 2) {
+    // /raid and /analyze are both retired (D-12); every command invocation —
+    // named or not — is by definition stale, so there is nothing to branch on.
+    logEvent("discord_interaction", { kind: "command", outcome: "retired" });
+    return ephemeralReply(RETIRED_COMMAND_MESSAGE);
   }
 
   if (type === 3) {
@@ -187,6 +204,12 @@ export async function handleInteraction(
       return ephemeralReply(GENERIC_REFUSAL);
     }
 
+    const limited = await deps.isRateLimited(userId);
+    if (limited) {
+      logEvent("discord_interaction", { kind: "component", outcome: "rate_limited" });
+      return ephemeralReply(RATE_LIMITED_MESSAGE);
+    }
+
     const roleName = ROLE_NAME_BY_ID.get(roleId) as string;
     const memberRoles = Array.isArray(member.roles) ? member.roles : [];
     const add = !memberRoles.includes(roleId);
@@ -198,7 +221,7 @@ export async function handleInteraction(
         outcome: "role_error",
         status: result.status,
       });
-      return ephemeralReply("The role could not be changed right now — try again in a minute or ask in #feedback.");
+      return ephemeralReply(ROLE_ERROR_MESSAGE);
     }
 
     logEvent("discord_interaction", {
@@ -209,8 +232,8 @@ export async function handleInteraction(
     return ephemeralReply(`${add ? "Added" : "Removed"} ${roleName}.`);
   }
 
-  logEvent("discord_interaction", { kind: "other", outcome: "refused" });
-  return ephemeralReply(GENERIC_REFUSAL);
+  logEvent("discord_interaction", { kind: "other", outcome: "unsupported_type" });
+  return { status: 400, body: { error: "unsupported interaction type" } };
 }
 
 /**
@@ -239,4 +262,7 @@ export const defaultInteractionDeps: InteractionDeps = {
       return { ok: false, status: 0 };
     }
   },
+  // Keyed by the member's own user id — used only as an opaque rate-limit
+  // key, never logged (see isRateLimitedKey's own contract in lib/rate-limit.ts).
+  isRateLimited: (userId) => isRateLimitedKey("discord-roles", userId),
 };

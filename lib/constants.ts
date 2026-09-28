@@ -139,6 +139,9 @@ export const RATE_LIMITS: Record<string, number> = {
   report: 60,
   "report-players": 60,
   timeline: 20,
+  // Per Discord member (keyed by user id via isRateLimitedKey, not IP) — blunts
+  // role-picker click spam before it spends the bot's own Discord rate limit.
+  "discord-roles": 10,
 };
 
 // Cap on fights per /api/cla request. Each selected fight fans out to multiple
