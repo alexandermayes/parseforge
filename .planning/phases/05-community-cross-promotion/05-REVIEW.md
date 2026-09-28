@@ -1,121 +1,121 @@
 ---
 phase: 05-community-cross-promotion
-reviewed: 2026-09-26T22:26:28Z
+reviewed: 2026-09-28T00:00:00Z
 depth: standard
-files_reviewed: 16
+files_reviewed: 27
 files_reviewed_list:
   - .env.example
-  - /Users/alexander.mayes/Code/personal/loot-list-plus/app/components/landing/LandingFooter.tsx
+  - app/analyze/[reportCode]/page.tsx
+  - app/api/discord/interactions/route.test.ts
+  - app/api/discord/interactions/route.ts
   - app/components/Footer.tsx
   - app/components/LandingHero.tsx
   - app/layout.tsx
   - docs/DISCORD-SEED.md
   - docs/DISCORD.md
   - docs/OPS-01-SHIP-GATE.md
+  - lib/constants.ts
+  - lib/crawler-ua.test.ts
+  - lib/crawler-ua.ts
   - lib/cross-promo.test.ts
   - lib/cross-promo.ts
   - lib/discord-announce.test.ts
   - lib/discord-announce.ts
+  - lib/discord-interactions.test.ts
+  - lib/discord-interactions.ts
+  - lib/discord-roles.json
   - lib/kv-cache.ts
+  - lib/rate-limit.ts
+  - lib/report-meta.test.ts
   - lib/report-meta.ts
   - lib/share-links.test.ts
   - lib/share-links.ts
+  - scripts/discord-bot.mjs
 findings:
   critical: 0
-  warning: 5
-  info: 3
-  total: 8
+  warning: 7
+  info: 5
+  total: 12
 status: issues_found
 ---
 
 # Phase 5: Code Review Report
 
-**Reviewed:** 2026-09-26T22:26:28Z
+**Reviewed:** 2026-09-28
 **Depth:** standard
-**Files Reviewed:** 16
+**Files Reviewed:** 27
 **Status:** issues_found
 
 ## Summary
 
-Reviewed the Discord auto-post pipeline (`lib/discord-announce.ts`, its wiring in
-`lib/report-meta.ts`, and the dedup primitive in `lib/kv-cache.ts`), the cross-promo
-link contract and its consumer (`lib/cross-promo.ts`, `app/components/Footer.tsx`,
-`app/layout.tsx`), the share-link builder additions (`lib/share-links.ts`), the
-homepage copy disambiguation (`app/components/LandingHero.tsx`), the sister repo's
-footer (read-only), and the phase's docs/evidence.
+This is a re-review of the full Phase 5 source surface, covering everything the earlier
+2026-09-26 review saw (`lib/discord-announce.ts`, `lib/kv-cache.ts`, `lib/cross-promo.ts`,
+`lib/share-links.ts`, `app/components/Footer.tsx`, `app/components/LandingHero.tsx`,
+`app/layout.tsx`, the phase's docs) plus everything added since by plans 05-05/05-08/05-09/05-10:
+the request-time-only announce trigger (`announceAnalyzeRender` in `lib/report-meta.ts`), the
+crawler classifier (`lib/crawler-ua.ts`), and the new Discord HTTP interactions endpoint
+(`app/api/discord/interactions/route.ts`, `lib/discord-interactions.ts`, `lib/discord-roles.json`,
+`lib/rate-limit.ts`'s per-member key, and the `scripts/discord-bot.mjs` ops tool).
 
-`npx tsc --noEmit` is clean and the three phase-owned test files
-(`cross-promo.test.ts`, `discord-announce.test.ts`, `share-links.test.ts`, 54 tests)
-pass locally. The pure link/URL-builder modules (`cross-promo.ts`, `share-links.ts`)
-are well-covered and correctly implemented — no defects found there beyond minor
-notes below.
+**Carry-forward from the 2026-09-26 review:** `lib/discord-announce.ts` and `lib/kv-cache.ts` are
+byte-identical to the state the previous review examined (confirmed by the 05-09/05-10 SUMMARYs'
+own `git diff --quiet` invariant checks), so every finding the previous review raised against
+those two files is still open, unchanged, and is re-stated below (WR-01 through WR-04, IN-03) with
+its line numbers re-verified against the current file. None of the four Warnings or the one
+UTF-16 Info finding from the prior review have been fixed. The prior review's WR-05 concerned the
+sister repo (`loot-list-plus/app/components/landing/LandingFooter.tsx`), which is outside this
+round's file list — not re-verified here, so no fresh status is asserted for it. IN-01
+(accessibility cue) and IN-02 (missing `Footer.tsx` test) are also still open — `Footer.tsx` is
+unchanged since the prior review and no `Footer.test.tsx`/`Footer.test.ts` exists on disk.
 
-The auto-post pipeline (`discord-announce.ts` + `report-meta.ts` + `kv-cache.ts`) is
-functionally correct and matches its own documented invariants (never throws, fires
-at most once per report, webhook URL never logged), but it has no content-moderation
-or volume control: **any anonymous visitor can force an attacker-chosen WCL report
-title into the official ParseForge Discord `#announcements` channel by opening any
-public report's `/analyze/{code}` URL once**, and nothing caps how many *distinct*
-reports can announce per unit time. This is called out in the phase's own ship-gate
-doc as an accepted "no filter" decision (D-05), but it is a real, provable brand-abuse
-surface and worth a second look now that the feature is live in production.
-
-Also found: the sister repo's `LandingFooter.tsx`, as it exists in the working tree at
-the path this review was pointed at, does **not** contain the UTM attribution or
-PostHog capture that `docs/OPS-01-SHIP-GATE.md` documents as merged and live — the
-working tree is checked out on an unrelated branch that predates that merge. Verified
-`origin/main` in that repo does have the fix, so this is a stale-checkout/workspace
-hygiene issue, not a production defect — but it means the file as read in this review
-does not reflect what's actually shipped.
-
-No hardcoded secrets, no `eval`/`innerHTML`-class issues, no empty catch blocks, and
-no debug artifacts (`console.log`, `TODO`/`FIXME`) were found in any of the phase's
-own source files.
+**New surface (this round):** the signature-verified interactions endpoint is well-built —
+Ed25519 verification is correct (JWK public-key import, `timestamp + rawBody` signing,
+constant-time `crypto.verify`), the role allowlist is a genuine allowlist sourced from
+`lib/discord-roles.json` (Developer/Bug Hunter/`@everyone`/unknown ids are all provably refused,
+and this is exercised by real cryptographic round-trip tests, not mocks), and per-member rate
+limiting fails open in the same documented style as the rest of the codebase. The crawler filter
+(`lib/crawler-ua.ts`) is a well-tested, ReDoS-safe UA classifier. No hardcoded secrets, `eval`,
+`innerHTML`-class sinks, empty catch blocks, or leftover debug artifacts were found anywhere in
+the reviewed file set (checked by both pattern grep and full reads). The issues found in the new
+code are about defense-in-depth and honesty of the "human-only" guarantee, not exploitable holes
+in the signature/allowlist path itself — see WR-05/WR-06/WR-07 below.
 
 ## Warnings
 
-### WR-01: Discord auto-post has no content moderation or volume cap
+### WR-01: Discord auto-post still has no content moderation or per-window volume cap — the new crawler filter does not meaningfully close this
 
-**File:** `lib/report-meta.ts:75`, `lib/discord-announce.ts:150-190`, `lib/kv-cache.ts:156-165`
-**Issue:** `getReportMeta` schedules `maybeAnnounceReport` for *every* successfully-loaded
-public report, with no check that the visitor is a real ParseForge user rather than
-someone who merely knows or guesses a public WCL report code. `sanitizeEmbedText` only
-strips ASCII control characters and collapses whitespace (`lib/discord-announce.ts:60-65`)
-— it does not filter profanity, slurs, or other abuse, and `report.title` is
-fully attacker-controlled (any WCL user can title their own report anything). Because
-`markAnnouncedOnce` (`lib/kv-cache.ts:156`) dedups per report code only, an attacker
-can still get an unlimited number of *distinct* reports posted by cycling through
-different public report codes — there is no per-IP or global rate limit on the number
-of new announcements per time window. The result: anyone who can produce or find a
-public WCL report with an offensive title, and get a single `/analyze/{code}` request
-to render (their own click, a bot crawl, or tricking someone else into opening a link),
-can force that title into the official, developer-branded `#announcements` channel,
-and can repeat this with a fresh report code as often as they like.
-
-This is explicitly called out as an accepted trade-off in `docs/OPS-01-SHIP-GATE.md`
-("the deploy makes the auto-post live for every newly public report with no filter
-(D-05)"), so it may already be a conscious decision — but it should be revisited now
-that it's live in production, since it is a low-effort way to post arbitrary text to a
-branded, developer-moderated Discord channel with no in-app control.
-**Fix:** Consider at least one of: (a) a lightweight profanity/abuse filter on
-`report.title` before it reaches `author.name`; (b) a global rate limit on
-`maybeAnnounceReport` (e.g., max N new announcements per hour via a Redis counter,
-independent of the per-report dedup); (c) restricting auto-post to reports that were
-actually submitted through ParseForge's own form/homepage flow (e.g., a short-lived
-Redis flag set when a user pastes a URL into `ReportUrlForm`, checked before
-`maybeAnnounceReport` posts) rather than any report that merely renders.
+**File:** `lib/report-meta.ts:126-138`, `lib/discord-announce.ts:60-65, 150-190`, `lib/crawler-ua.ts:121-146`
+**Issue:** Carried forward from the 2026-09-26 review (previously WR-01), still open. Since then,
+plan 05-09/05-08 added a UA classifier that gates `announceAnalyzeRender` on `uaClass === "human"`
+(`lib/report-meta.ts:135`). That closes the *unintentional* problem it was built for (WINDOWS
+#28's crawler flood), but it does nothing against a *deliberate* abuser: `classifyUserAgent` reads
+only the `user-agent` request header (`lib/crawler-ua.ts:132`), which is fully attacker-controlled.
+Any scripted client — `curl -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) ... Chrome/120.0.0.0"`,
+or a one-line fetch — trivially classifies as `human` and passes the gate. Combined with
+`sanitizeEmbedText` only stripping control characters and collapsing whitespace (no
+profanity/abuse filtering) and `markAnnouncedOnce` deduping per report code only (no per-IP or
+global new-announcement rate limit), the exact abuse path the previous review described is
+unchanged: anyone who can produce or find a public WCL report with an offensive title can spoof a
+common browser UA and force it into `#announcements` once per report code, and repeat with a fresh
+code as often as they like. `docs/DISCORD.md`'s "What triggers an auto-post" section states "Only
+a person's browser can start a post" — that line is true for organic crawler/bot traffic but not
+for a deliberate spoofer, which is a doc-honesty gap in its own right (see WR-06).
+**Fix:** Unchanged from the prior review's recommendation: add at least one of (a) a lightweight
+profanity/abuse filter on `report.title` before it reaches `author.name`; (b) a global or
+per-report-code-independent rate limit on new announcements per hour (a Redis counter, distinct
+from `markAnnouncedOnce`); (c) restrict auto-post to reports actually submitted through
+ParseForge's own form (a short-lived flag set by `ReportUrlForm`, checked before
+`maybeAnnounceReport` posts). The UA filter is a good fix for its own stated problem (crawler
+volume) but should not be relied on as an abuse control.
 
 ### WR-02: Inconsistent type for the `status` field across `discord_report_announced` log events
 
 **File:** `lib/discord-announce.ts:174-189`
-**Issue:** The success path logs `status: res.status` (a number, the HTTP status code —
-line 179), but the catch-all failure path logs `status: (err as Error).message` (a
-string, an arbitrary error message — line 187). Both are logged under the same event
-name and same key. This violates the project's own logging convention
-(`.claude/CLAUDE.md`: "Keep keys flat and low-cardinality... not arbitrary values")
-and makes any downstream query/dashboard that aggregates or filters on `status`
-unreliable, since it has to handle both a bounded numeric domain and unbounded free
-text under one field.
+**Issue:** Carried forward from the prior review (WR-02), unfixed — file is byte-identical. The
+success path logs `status: res.status` (a number, line 179); the catch-all failure path logs
+`status: (err as Error).message` (a string, line 187) under the same event/key, violating the
+project's own "low-cardinality, not arbitrary values" logging convention
+(`.claude/CLAUDE.md`) and breaking any downstream aggregation on `status`.
 **Fix:**
 ```typescript
 } catch (err) {
@@ -126,114 +126,140 @@ text under one field.
   });
 }
 ```
-Drop `status` entirely from the catch branch (or set it to `undefined`/`0`) and put
-the message under a distinctly-named `error` key instead.
 
-### WR-03: Permanent dedup claim is burned before the POST succeeds
+### WR-03: Permanent dedup claim is burned before the webhook POST succeeds
 
 **File:** `lib/discord-announce.ts:150-172`, `lib/kv-cache.ts:156-165`
-**Issue:** `markAnnouncedOnce(code)` is called and awaited (line 157) *before* the
-webhook POST is attempted (line 167). If the POST then fails for a reason unrelated to
-Discord's own rate limiting — a network blip, DNS failure, a transient 5xx from
-Discord, or the 5-second `AbortSignal.timeout` firing — the claim is already
-permanently spent (`kv-cache.ts` sets it with no `EX`, i.e. forever). That specific
-report will then never announce, ever, with no automatic retry and no alerting; the
-only trace is a single `ok:false` JSON log line that nothing currently watches. The
-module's own comment acknowledges the general fail-closed bias ("a Redis blip that
-costs one missed announcement is recoverable") but a lost announcement here is not
-actually recoverable without a manual Redis key deletion, and there's no runbook step
-for it.
-**Fix:** Either move the claim to after a confirmed successful POST (accepting a small
-window where concurrent first-requests could double-post, which is arguably a smaller
-harm than a silent permanent miss), or add explicit alerting/monitoring on
-`discord_report_announced` events with `ok:false` so a lost announcement is caught and
-the Redis key can be manually cleared.
+**Issue:** Carried forward from the prior review (WR-03), unfixed. `markAnnouncedOnce(code)` is
+awaited and claimed (line 157) *before* the webhook POST is even attempted (line 167). Any POST
+failure unrelated to Discord's own 429 handling — network blip, DNS failure, transient 5xx, the
+5-second `AbortSignal.timeout` firing — permanently spends the once-ever claim with no retry and
+no alerting beyond a single `ok:false` log line. This interacts with WR-01: an attacker who
+triggers many rapid announces (real or spoofed-human) risks tripping Discord's own webhook rate
+limit, and every 429/5xx hit during that burst burns a report's one shot for good, with no
+recovery path short of a manual Redis key deletion.
+**Fix:** Unchanged from the prior review: either move the claim to after a confirmed successful
+POST (accepting a small double-post race window), or add alerting on `ok:false`
+`discord_report_announced` events so a lost announcement is caught and the key can be cleared.
 
 ### WR-04: `embed.title` is not sanitized, unlike `author.name` and `footer.text`
 
 **File:** `lib/discord-announce.ts:91-110`
-**Issue:** `buildAnnouncementEmbed`'s own doc comment (lines 84-90) explains that
-Discord renders markdown in `title`/`description` but treats `author.name` and
-`footer.text` as inert, which is exactly why the operator-typed `report.title` is
-routed only through `sanitizeEmbedText` into `author.name`. But `embed.title` is set
-directly to `fight.name` (line 102) with no call to `sanitizeEmbedText` at all — the
-one field the comment calls out as markdown-rendering is the one field left
-unsanitized. Today this is low-risk because `fight.name` only reaches this function
-for encounters with `encounterID > 0` (`pickFeaturedFight`, `discord-announce.ts:75`),
-i.e. WCL's own fixed boss-name dataset, not free text — but the inconsistency means a
-future change that widens what can reach `buildAnnouncementEmbed` (e.g. supporting
-custom/user-named "encounters", or a different `fights` source) would silently
-reintroduce the exact class of issue this file's own comment is designed to prevent.
-**Fix:**
-```typescript
-title: sanitizeEmbedText(fight.name, 128),
-```
+**Issue:** Carried forward from the prior review (WR-04), unfixed. `buildAnnouncementEmbed`'s own
+comment explains why `report.title` is routed through `sanitizeEmbedText` before landing in
+`author.name` (Discord renders markdown in `title`/`description`, but treats `author.name`/
+`footer.text` as inert). `embed.title` is still set directly to `fight.name` (line 102) with no
+`sanitizeEmbedText` call. Low risk today (`fight.name` only reaches here for `encounterID > 0`
+fights, i.e. WCL's fixed boss-name dataset), but the inconsistency remains a latent trap for a
+future change that widens what can reach this function.
+**Fix:** `title: sanitizeEmbedText(fight.name, 128),`
 
-### WR-05: Sister repo's `LandingFooter.tsx` working tree does not reflect the merged cross-promo fix
+### WR-05: The interactions endpoint has no deferred-response fallback for Discord's 3-second budget
 
-**File:** `/Users/alexander.mayes/Code/personal/loot-list-plus/app/components/landing/LandingFooter.tsx:92-101`
-**Issue:** The file as it exists in the working tree at this path has:
-```tsx
-<a href="https://parseforge.gg" target="_blank" rel="noopener noreferrer" ...>
-  parseforge.gg
-</a>
-```
-— no `utm_source=lootlistplus` query string and no `cross_promo_click` PostHog
-capture. `docs/OPS-01-SHIP-GATE.md` (this same phase, Part 7) documents this exact
-anchor as having been fixed in commit `0599a1041778d6604182338363c972578b93739b`,
-merged via PR #272, and verified live on `https://www.lootlistplus.com/pricing` in
-production. Read-only verification in the sister repo confirms the discrepancy is a
-stale local checkout, not a shipped defect: the working tree is currently on branch
-`fix/273-classic-missing-loot`, and `git merge-base --is-ancestor 0599a104 HEAD`
-returns false for both that branch and local `main` — but returns true for
-`origin/main`. Local `main` itself is also behind `origin/main` (missing the merge).
-Production and `origin/main` are confirmed correct; only the local working copy at
-the reviewed path is stale. Flagging this because reviewing "the code" at the given
-path currently shows behavior that contradicts what the phase's own evidence log
-claims is shipped, and because continuing work from this stale branch/local `main`
-risks accidentally reverting or conflicting with the merged fix.
-**Fix:** In the sister repo, `git fetch origin && git checkout main && git pull` (or
-rebase `fix/273-classic-missing-loot` onto an up-to-date `main`) before further work
-that touches `LandingFooter.tsx`, so the local tree matches `origin/main`/production.
+**File:** `app/api/discord/interactions/route.ts:22-49`, `lib/discord-interactions.ts:195-233, 246-268`
+**Issue:** Discord requires an initial response within 3 seconds or the client shows "This
+interaction failed" and the member may retry the tap. The current synchronous path for a role tap
+is: read+verify body (fast) → JSON parse → `isRateLimited` (an Upstash Redis round trip) →
+`setMemberRole` (a Discord REST call with its own `AbortSignal.timeout(2000)`) → build and return
+the reply. The Discord REST call alone budgets up to 2 seconds, leaving very little headroom for
+Redis latency, a cold Vercel Node.js function start, or ordinary network jitter before the
+combined path exceeds 3 seconds — and there is no `type: 5` (DEFERRED_UPDATE_MESSAGE) fallback or
+timeout-aware fast-path to guarantee an in-budget response. A slow tap risks the member seeing a
+failure while the role change silently completes (or vice versa, if `setMemberRole`'s 2s abort
+fires first), with no way for the member to tell which happened without checking their own roles.
+**Fix:** Either tighten `setMemberRole`'s timeout further (e.g. 1200ms) so the total path has
+provable headroom under 3s, or send an immediate `type: 5` deferred response when the rate-limit
+check or role call is still pending past a short internal deadline, following up via Discord's
+webhook-edit-original-message endpoint once the role toggle resolves.
+
+### WR-06: `docs/DISCORD.md` overstates the crawler filter as a guarantee against non-human traffic
+
+**File:** `docs/DISCORD.md:95-100`
+**Issue:** "Only a person's browser can start a post (D-11, plan 05-09)" reads as an absolute
+guarantee, but per WR-01 the filter is a `user-agent` string heuristic with no cryptographic or
+behavioral basis — any scripted HTTP client that sets a common browser UA string satisfies it.
+The distinction matters operationally: this line could lead whoever monitors `#announcements` (or
+a future incident write-up) to rule out deliberate abuse as a cause of unexpected posts, when the
+filter was only ever designed to and tested against organic crawler/bot traffic (per
+`lib/crawler-ua.test.ts`'s own test suite, which has no adversarial-spoofing test).
+**Fix:** Soften the claim, e.g. "Only a request whose user agent doesn't match a known
+crawler/bot pattern can start a post — this stops search/AI/SEO crawlers and unfurlers from
+flooding the channel, but a UA string is self-reported and not proof of a human visitor."
+
+### WR-07: Homepage `<Link>`s to `/analyze/{code}` do not opt out of prefetch, and no test rules out prefetch reaching the announce trigger
+
+**File:** `app/components/FeaturedReports.tsx:56-72`, `app/components/RecentReports.tsx:35-49`, `lib/report-meta.ts:126-138`
+**Issue:** Both `FeaturedReports` (server, ISR homepage) and `RecentReports` (client,
+localStorage-backed) render `<Link href={`/analyze/${code}`}>` with default Next.js prefetch
+behavior (no `prefetch={false}`). `/analyze/[reportCode]` is fully dynamic (gated on
+`connection()`), which for a non-PPR route should exclude it from Next's automatic hover/viewport
+prefetch of dynamic segment data — but this project's own test suite (`lib/report-meta.test.ts`)
+only exercises `announceAnalyzeRender` via direct unit calls and mocked `next/server`, and the
+05-08 production trigger-proof was a direct fetch of the report URL, not a hover/prefetch through
+one of these `<Link>`s. Given how much engineering this phase already spent distinguishing "a real
+`/analyze` render" from "any code path that can reach `getReportMeta`" (G-05-16's entire premise),
+this specific path — a homepage visitor merely scrolling past or hovering a recent-report link —
+is a plausible edge this phase's own test/evidence trail does not explicitly rule out.
+**Fix:** Add `prefetch={false}` to both `<Link>`s (cheap and unambiguous), or add an explicit
+production check: hover a homepage report link without clicking, then confirm no
+`discord_announce_gate`/`discord_report_announced` log line was emitted for that report code.
 
 ## Info
 
 ### IN-01: External footer links give no accessible "opens in a new tab" cue
 
 **File:** `app/components/Footer.tsx:31-48`
-**Issue:** Both cross-promo links use `target="_blank"` but the visible link text
-("Join the Discord", "Also by us — LootList+") gives no indication, visual or
-screen-reader-only, that activating them opens a new tab/window.
-**Fix:** Add a visually-hidden suffix, e.g. `<span className="sr-only"> (opens in a new tab)</span>`, or an `aria-label` on the anchor incorporating that detail.
+**Issue:** Carried forward from the prior review (IN-01), unfixed — file unchanged. Both
+cross-promo links use `target="_blank"` with no visual or screen-reader-only indication that
+activating them opens a new tab.
+**Fix:** Add `<span className="sr-only"> (opens in a new tab)</span>` or an equivalent `aria-label`.
 
-### IN-02: No component-level test for the new `Footer.tsx`
+### IN-02: No component-level test for `Footer.tsx`
 
 **File:** `app/components/Footer.tsx`
-**Issue:** `lib/cross-promo.ts`'s data is well unit-tested, but the component that
-renders it and wires the `cross_promo_click` capture has no colocated test — coverage
-for the actual click → `posthog.capture` wiring, the `route`/`consent_gate_path`
-props, and the icon-per-destination mapping currently rests entirely on the manual
-production verification recorded in `docs/OPS-01-SHIP-GATE.md`.
-**Fix:** A short RTL test asserting both links render with the expected `href`/`rel`
-and that clicking each fires `posthog.capture("cross_promo_click", {...})` with the
-right `destination` would catch a future regression (e.g., someone reordering
-`CROSS_PROMO_LINKS` or forgetting to wire the icon map for a new destination) at
-build time instead of relying on a live-traffic check.
+**Issue:** Carried forward from the prior review (IN-02), still true — no `Footer.test.tsx` exists
+on disk. The click → `posthog.capture` wiring, the `route`/`consent_gate_path` props, and the
+icon-per-destination map still have no colocated test.
+**Fix:** A short RTL test asserting both links render with expected `href`/`rel` and that clicking
+each fires `posthog.capture("cross_promo_click", {...})` with the right `destination`.
 
 ### IN-03: `sanitizeEmbedText` truncation can split a UTF-16 surrogate pair
 
 **File:** `lib/discord-announce.ts:60-65`
-**Issue:** `collapsed.slice(0, max)` truncates by UTF-16 code unit. A report title or
-zone name containing a multi-code-unit character (e.g. many emoji) whose boundary
-falls exactly at `max` could be cut mid-character, leaving a stray unpaired surrogate
-in the embed text. Very low probability and low impact (a single rendering glitch, not
-a crash — Discord's own renderer will simply drop or replace the orphaned code unit),
-but worth noting since the function is explicitly documented as pure/defensive.
-**Fix:** If this is ever observed in practice, truncate on code points instead:
-`Array.from(collapsed).slice(0, max).join("")`.
+**Issue:** Carried forward from the prior review (IN-03), unfixed. `collapsed.slice(0, max)`
+truncates by UTF-16 code unit; a title/zone name with a multi-code-unit character (e.g. an emoji)
+landing exactly at the `max` boundary could leave a stray unpaired surrogate in the embed. Low
+probability, low impact (Discord drops/replaces the orphan rather than crashing).
+**Fix:** If observed in practice, truncate on code points: `Array.from(collapsed).slice(0, max).join("")`.
+
+### IN-04: The interactions route buffers the entire raw body before checking anything
+
+**File:** `app/api/discord/interactions/route.ts:23-38`
+**Issue:** `request.text()` reads and buffers the complete request body before the signature
+(which needs the raw body) is checked. There is no application-level `Content-Length`/size guard,
+so this relies entirely on the Vercel platform's own default request body cap for a Node.js
+function to bound memory use against an oversized POST from an unauthenticated caller. Low
+practical severity (Discord's own payloads are small, and the platform cap is a real backstop),
+but worth naming since every other input on this endpoint is defended in depth (regex-bounded hex
+lengths, a 512-char UA cap elsewhere in the phase) while this one is not.
+**Fix:** Reject early on an excessive `Content-Length` header (e.g. >64KB) before calling
+`request.text()`, as cheap defense-in-depth even though the platform already bounds this.
+
+### IN-05: `scripts/discord-bot.mjs`'s channel resolution matches by name only, first match
+
+**File:** `scripts/discord-bot.mjs:201-209`
+**Issue:** `resolveChannelId` fetches all guild channels and returns the first one whose `name`
+equals the requested string, with no check on `type` (text vs. category vs. announcement channel
+can all share a display name in Discord). If the guild ever ends up with two channels/categories
+named e.g. `announcements`, a destructive subcommand (`purge-announcements`, `post`) could target
+the wrong one silently. Currently not exploitable (the guild's channel names are unique per the
+recorded setup), but this is an operator-facing tool whose blast radius includes bulk message
+deletion.
+**Fix:** Also filter on `c.type` (e.g. `0` for a standard text channel) or resolve by a
+committed channel-id constant instead of a name lookup.
 
 ---
 
-_Reviewed: 2026-09-26T22:26:28Z_
+_Reviewed: 2026-09-28_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
