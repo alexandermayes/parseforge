@@ -1,4 +1,7 @@
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import {
   CROSS_PROMO_LINKS,
   PARSEFORGE_DISCORD_INVITE_URL,
@@ -64,6 +67,27 @@ describe("the two cross-promo directions never share a utm_source", () => {
       "utm_source",
     );
     expect(lootlistplusBound).not.toBe(parseforgeBound);
+  });
+});
+
+describe("docs/DISCORD.md invite drift", () => {
+  it("docs/DISCORD.md and lib/cross-promo.ts disagree about the invite if this fails", () => {
+    // Repo root: this file lives at lib/cross-promo.test.ts, so ".." is the root.
+    const repoRoot = fileURLToPath(new URL("..", import.meta.url));
+    const text = readFileSync(join(repoRoot, "docs/DISCORD.md"), "utf8");
+
+    const heading = "## Invite link";
+    const headingIndex = text.indexOf(heading);
+    expect(headingIndex).toBeGreaterThan(-1);
+
+    const afterHeading = text.slice(headingIndex + heading.length);
+    const nextHeadingOffset = afterHeading.search(/\n## /);
+    const section =
+      nextHeadingOffset === -1 ? afterHeading : afterHeading.slice(0, nextHeadingOffset);
+
+    const match = section.match(/https:\/\/discord\.gg\/[A-Za-z0-9-]+/);
+    expect(match).not.toBeNull();
+    expect(match![0]).toBe(PARSEFORGE_DISCORD_INVITE_URL);
   });
 });
 

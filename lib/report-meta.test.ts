@@ -1,4 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { join, sep } from "node:path";
 import type { WCLFight, WCLReportData } from "./wcl-types";
 
 // Hoisted mocks: lib/report-meta.ts imports `after`/`connection` from
@@ -176,5 +179,59 @@ describe("announceAnalyzeRender", () => {
 
     await expect(announceAnalyzeRender("REJECTCODE001", report)).rejects.toBe(connectionError);
     expect(serverMock.after).not.toHaveBeenCalled();
+  });
+});
+
+// Repo root: this file lives at lib/report-meta.test.ts, so ".." is the root.
+const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
+
+// Walks `dir` (repo-relative, e.g. "app" or "lib") for non-test .ts/.tsx
+// source files, returning repo-relative, "/"-separated paths so a failure
+// prints the exact unexpected file.
+function listSourceFiles(dir: string): string[] {
+  const entries = readdirSync(join(REPO_ROOT, dir), { recursive: true }) as string[];
+  return entries
+    .filter((p) => p.endsWith(".ts") || p.endsWith(".tsx"))
+    .filter((p) => !p.includes(".test.") && !p.includes("node_modules"))
+    .map((p) => `${dir}/${p.split(sep).join("/")}`)
+    .sort();
+}
+
+function filesContaining(identifier: string): string[] {
+  const candidates = [...listSourceFiles("app"), ...listSourceFiles("lib")];
+  return candidates
+    .filter((relPath) => readFileSync(join(REPO_ROOT, relPath), "utf8").includes(identifier))
+    .sort();
+}
+
+describe("announce trigger call-site invariants (G-05-16)", () => {
+  it("only lib/report-meta.ts and the /analyze page reference announceAnalyzeRender", () => {
+    expect(filesContaining("announceAnalyzeRender")).toEqual(
+      ["app/analyze/[reportCode]/page.tsx", "lib/report-meta.ts"].sort(),
+    );
+  });
+
+  it("only lib/discord-announce.ts and lib/report-meta.ts reference maybeAnnounceReport", () => {
+    expect(filesContaining("maybeAnnounceReport")).toEqual(
+      ["lib/discord-announce.ts", "lib/report-meta.ts"].sort(),
+    );
+  });
+
+  it("the homepage can post again if this fails: app/page.tsx and FeaturedReports.tsx contain neither identifier", () => {
+    for (const relPath of ["app/page.tsx", "app/components/FeaturedReports.tsx"]) {
+      const text = readFileSync(join(REPO_ROOT, relPath), "utf8");
+      expect(text).not.toContain("announceAnalyzeRender");
+      expect(text).not.toContain("maybeAnnounceReport");
+    }
+  });
+
+  it("the /analyze page stays request-rendered: no revalidate, dynamic, or generateStaticParams export", () => {
+    const text = readFileSync(
+      join(REPO_ROOT, "app/analyze/[reportCode]/page.tsx"),
+      "utf8",
+    );
+    expect(text).not.toMatch(/export const revalidate\b/);
+    expect(text).not.toMatch(/export const dynamic\b/);
+    expect(text).not.toContain("generateStaticParams");
   });
 });
