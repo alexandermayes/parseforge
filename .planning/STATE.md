@@ -3,17 +3,17 @@ gsd_state_version: 1.0
 current_phase: 05
 current_phase_name: Community & Cross-Promotion
 status: verifying
-stopped_at: "Phase 05 gap closure (05-05..05-10) executed; verification human_needed — UAT tests 18-20 pending (PostHog/GSC figures, role-picker tap test, #announcements purge before 2026-10-09T21:48Z)"
-last_updated: "2026-09-28T20:39:49.000Z"
+stopped_at: Phase 05.1 context gathered
+last_updated: "2026-09-28T22:50:19.696Z"
 last_activity: 2026-09-28
 last_activity_desc: Phase 05 gap closure verified — human_needed (3 items)
-state_head: abfa16e9c07ff756c3960e7263236aa1d7a7bcbd
+state_head: ee5280c96bc7f02cb5048e00f0d366b1afc48351
 progress:
-  total_phases: 9
+  total_phases: 10
   completed_phases: 4
   total_plans: 53
   completed_plans: 53
-  percent: 44
+  percent: 40
 ---
 
 # Project State
@@ -236,6 +236,7 @@ Manual follow-ups (not todos): (1) AdSense → Privacy & messaging → European 
 ### Roadmap Evolution
 
 - Phase 2.1 inserted after Phase 2: PostHog Consent Gate Hotfix — cookieless_mode on_reject dropped all PENDING-consent capture since the Phase 1 deploy (2026-09-06); server-side geo opt-in for non-EEA, live-traffic OPS-01 re-verification (URGENT)
+- Phase 05.1 inserted after Phase 5: ParseForge Discord bot — LootList+ parity (URGENT)
 
 ## Deferred Items
 
@@ -250,6 +251,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-09-28T20:14:36.099Z
-Stopped at: Completed 05-10-PLAN.md (role picker deploy recorded; #changelog post + tap-test pending)
-Resume file: None
+Last session: 2026-09-28T22:50:19.004Z
+Stopped at: Phase 05.1 context gathered
+Resume file: .planning/phases/05.1-parseforge-discord-bot-lootlist-parity/05.1-CONTEXT.md

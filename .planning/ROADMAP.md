@@ -25,6 +25,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 3: Share Loop** - Roast/award cards, per-player permalinks, share CTA that survives later phases (completed 2026-09-19)
 - [ ] **Phase 4: Ads Live** - AdSense in reserved, consent-gated slots that never crowd the core flow
 - [ ] **Phase 5: Community & Cross-Promotion** - Dedicated Discord, LootList+ two-way links, auto-posted reports
+- [ ] **Phase 5.1: ParseForge Discord bot — LootList+ parity** (INSERTED) - To be scoped at /gsd-discuss-phase 05.1
 - [ ] **Phase 6: Discoverability & Content** - Programmatic pages, fixed guides, CTR metadata, structured data
 - [ ] **Phase 7: Redesign, De-bloat & Hardening** - Route-by-route visual overhaul behind an SEO gate; CSP enforcing
 - [ ] **Phase 8: WoW Forever Readiness (F0)** - Data-free prep so Forever support becomes "add rows + record fixtures" once WCL/wago expose it (queued 2026-09-19; unblocked, may be pulled forward)
@@ -320,6 +321,17 @@ Plans:
 
 **Resolved at planning (2026-09-23):** the open question above is answered by 05-CONTEXT.md **D-01** — a dedicated ParseForge server, with the empty-room risk deliberately accepted and mitigated by D-10's seeding before site-wide promotion. Two path corrections for downstream agents: the sister repo is at `/Users/alexander.mayes/Code/personal/loot-list-plus` (not `Code/loot-list-plus`), and LootList+'s `discord-bot/` is **not** reused — 05-RESEARCH.md records the bot-token pattern as an anti-pattern here, since a plain incoming webhook needs no bot user (see `05-.../COVERAGE.md`).
 
+### Phase 05.1: ParseForge Discord bot — LootList+ parity (INSERTED)
+
+**Goal:** [Urgent work - to be planned]
+**Requirements**: TBD
+**Depends on:** Phase 5
+**Plans:** 0 plans
+
+Plans:
+
+- [ ] TBD (run /gsd-plan-phase 05.1 to break down)
+
 ### Phase 6: Discoverability & Content
 
 **Goal**: More of the queries ParseForge can genuinely answer land on a ParseForge page
@@ -380,7 +392,7 @@ Plans:
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 4 → 5 → 6 → 7 → 8 (Phase 8 is unblocked and may be pulled forward at the developer's call)
+Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 4 → 5 → 5.1 → 6 → 7 → 8 (Phase 8 is unblocked and may be pulled forward at the developer's call)
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -390,6 +402,7 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 4 → 5 → 6 → 7 �
 | 3. Share Loop | 10/10 | Complete    | 2026-09-19 |
 | 4. Ads Live | 6/7 | In Progress|  |
 | 5. Community & Cross-Promotion | 10/10 | In Progress|  |
+| 5.1. ParseForge Discord bot — LootList+ parity (INSERTED) | 0/TBD | Not started | - |
 | 6. Discoverability & Content | 0/TBD | Not started | - |
 | 7. Redesign, De-bloat & Hardening | 0/TBD | Not started | - |
 | 8. WoW Forever Readiness (F0) | 0/TBD | Not started | - |
