@@ -130,8 +130,8 @@ Posted or declined status recorded under this heading by plan 05-08 Task 4.
 |---|---|---|---|
 | Demo report (homepage and sitemap demo) | `ZjKgNYxVcAqR8pGJ` | fight 23 (kill) | posted 2026-09-24 by plan 05-01's preview tracer (UAT test 3) |
 | C'Thun, Temple of Ahn'Qiraj | `CyhwP713Dqf8RWvZ` | fight 70 (kill) | posted 2026-09-25 by plan 05-04's production proof (UAT test 4) |
-| Magtheridon, Gruul / Magtheridon | `yGR3dVTwr71Hc68D` | fight 18 (kill) | already posted (seen 2026-09-28) |
-| Archimonde, BT / Hyjal | `n6zb8WYBcf1LGKNa` | fight 103 (kill) | already posted (seen 2026-09-28) |
+| Magtheridon, Gruul / Magtheridon | `yGR3dVTwr71Hc68D` | fight 18 (kill) | already posted (seen 2026-09-28); not opened by plan 05-08 (already posted) |
+| Archimonde, BT / Hyjal | `n6zb8WYBcf1LGKNa` | fight 103 (kill) | already posted (seen 2026-09-28); not opened by plan 05-08 (already posted) |
 
 The retail Mythic+ report `q9dwBX6Z2vg1QKD4` was deleted from `#announcements` on 2026-09-28
 (checklist row 10) — both backfill targets were already posted, so this plan opens neither URL.

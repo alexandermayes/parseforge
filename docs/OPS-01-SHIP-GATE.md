@@ -5517,7 +5517,105 @@ No webhook URL and no bot token appear anywhere in this record.
 
 #### Post-deploy evidence
 
-Filled by plan 05-08 Task 3.
+Read-only half of `scripts/discord-bot.mjs` built (`scan-announcements [--codes-out FILE]`, ESM,
+Node 20, no new dependency, token loaded via `process.loadEnvFile("bot/.env")`, never printed).
+`node scripts/discord-bot.mjs scan-announcements --codes-out <tmpfile>` immediately after the
+deploy:
+
+```
+#announcements scan
+  total: 5308
+  webhook-authored: 5308
+  pinned: 0
+  oldest: 2026-09-24T22:04:22.372Z
+  newest: 2026-09-28T05:43:41.833Z
+  known codes found: 4/4 (ZjKgNYxVcAqR8pGJ, CyhwP713Dqf8RWvZ, yGR3dVTwr71Hc68D, n6zb8WYBcf1LGKNa)
+  per-UTC-day counts: 2026-09-24: 1 | 2026-09-25: 49 | 2026-09-26: 4434 | 2026-09-27: 794 | 2026-09-28: 30
+```
+
+**1. Footer invite on production.** Fetched served HTML of `/`, `/tbc-audit`,
+`/guides/improve-dps-wow-classic` and `/analyze/ZjKgNYxVcAqR8pGJ`: each contains
+`discord.gg/AFCqMAUezq` exactly once; `/` additionally carries the unrelated
+`discord.gg/bigyikes` credit (expected, D-04/09); no other `discord.gg` link appears on any of the
+four routes and `discord.gg/rYQB5ftUh9` (the superseded plan 05-01 invite) appears nowhere.
+
+**2. Sitemap and homepage.** `/sitemap.xml` → 200, 6127 `/analyze/` URL occurrences. `/` → 200,
+still renders "Recently Analyzed Reports".
+
+**3. SEO and protected elements.** Local dev server on the deployed tree (HEAD at the time of
+Task 3 was `6a1e31e`, one docs-only commit ahead of the deployed `fd8e9ba` — no `app/`/`lib/` diff
+between the two, confirmed by `git diff --stat fd8e9ba 6a1e31e` touching only
+`docs/OPS-01-SHIP-GATE.md`, so this local render is byte-for-byte the deployed application code).
+`npm run seo-invariants -- --base http://localhost:3458` (gate mode) exited **0**. Route table:
+`/` non-failing ogImage-host diff; `/analyze/ZjKgNYxVcAqR8pGJ` non-failing canonical/robots/
+title/description/ogTitle diffs (documented local-WCL-credential artifact, identical pattern to
+every prior Part 7 run); all nine other routes (`/guides*`, `/privacy`, `/tbc-audit`, `/terms`)
+"same — canonical/robots/structured-data match production". No canonical/robots/structured-data
+regression. `npm run protected-elements` (against `https://parseforge.gg`, its default base) →
+**25 passed, 0 failed**.
+
+**4. Trigger proof (D-11 (a), D-07 refinement — replaces the backfill).** Neither backfill URL was
+opened (`docs/DISCORD-SEED.md` both rows now read "not opened by plan 05-08 (already posted)").
+Candidates A and B were taken from `lib/__fixtures__/rankings-guild.json`'s real, public
+`reportData.reports(guildID: 816114)` attendance list (guild "Sage", Dreamscythe-US, SSC/TK zone;
+recorded by the R0-2 fixture recorder, confirmed `visibility: "public"` for every sampled report at
+record time) — never rendered by ParseForge before, and confirmed at run time absent from both
+`/sitemap.xml` and the `scan-announcements --codes-out` code list above, and not `q9dwBX6Z2vg1QKD4`
+or any of the four known codes:
+
+- **B (crawler):** `ZNHrmJVhKFbLztvR`. One `GET https://parseforge.gg/analyze/ZNHrmJVhKFbLztvR`
+  with Google's published Googlebot desktop UA (`Mozilla/5.0 (compatible; Googlebot/2.1;
+  +http://www.google.com/bot.html)`) via `curl -A`. **HTTP 200** (real report page served, 365179
+  bytes, title "SSC / TK — WoW Classic Raid Analysis | ParseForge", contains fight/kill data) — no
+  AhrefsBot fallback needed. Production runtime log (deployment `dpl_BdiXwtnaPd2UHbHeSVJMA6V7NpF5`):
+  `{"metric":"discord_announce_gate","report_code":"ZNHrmJVhKFbLztvR","ua_class":"bot","ua_bot":"google"}`
+  — **no `discord_report_announced` line for B**, ever, in any later query this session.
+- **A (human):** `bPf2HzGKDNjqv4xd`. One `GET https://parseforge.gg/analyze/bPf2HzGKDNjqv4xd` with
+  a current desktop Chrome UA string via `curl -A` (this session has no real-browser tool; the
+  server classifies on the UA header alone, so this exercises the identical person-path code as a
+  real browser). HTTP 200 (74488 bytes, same title). Production runtime log, same log entry as the
+  gate line (one request):
+  `{"metric":"discord_announce_gate","report_code":"bPf2HzGKDNjqv4xd","ua_class":"human"}` followed
+  by `{"metric":"discord_report_announced","report_code":"bPf2HzGKDNjqv4xd","fight_id":52,"kill":true,"ok":true,"status":204}`.
+- **Re-scan confirmation:** `scan-announcements` total went from 5308 → **5309** (exactly +1); A's
+  code (`bPf2HzGKDNjqv4xd`) present exactly once; B's code (`ZNHrmJVhKFbLztvR`) present zero times.
+- **Verdict: PASS.** B produced a `bot`/`google` gate line and no announce; A produced a `human`
+  gate line, exactly one `discord_report_announced` with `ok: true`, `status: 204`, and exactly one
+  new card. Production is running plan 05-09's crawler filter and plan 05-05's trigger correctly.
+
+**5. Trigger path and gate correlation.** Every `discord_report_announced` line since the deploy
+(`--since 2026-09-28T05:16:39Z`, deduplicated by the log entry's own `id`) — **3 distinct events**,
+including A above plus two earlier renders by someone else in this session's window (not opened by
+this plan's own trigger-proof step, but recorded here since they fall in the same evidence window):
+
+| Time (UTC) | `report_code` | Request path | Gate line (same log entry) | Announce result |
+|---|---|---|---|---|
+| 05:41:38.760Z | `fzbAW371aTrvCx2w` | `/analyze/fzbAW371aTrvCx2w` | `ua_class: human` | `ok: true, status: 204` |
+| 05:43:39.906Z | `aZzyfG2NKF8A4Rwm` | `/analyze/aZzyfG2NKF8A4Rwm` | `ua_class: human` | `ok: true, status: 204` |
+| 05:54:55.466Z | `bPf2HzGKDNjqv4xd` | `/analyze/bPf2HzGKDNjqv4xd` | `ua_class: human` | `ok: true, status: 204` (A above) |
+
+All three announces correlate with an earlier-or-same `discord_announce_gate` line, same
+`report_code`, `ua_class: human`, in the same log entry (the gate line and the announce line are
+both emitted from `announceAnalyzeRender`'s single request, so "earlier" and "same entry" coincide
+here). The Vercel request-log JSON exposes `requestPath` per line: all three are `/analyze/{code}`,
+none outside it — the homepage/ISR fix holds by direct observation here, not only by the 05-05/05-09
+test suite's guarantee. No FAIL.
+
+**6. Early crawler tally (WINDOWS #28), informal — since the deploy, not yet the full 60-minute
+window (Task 4 step 8 repeats this over the complete window before the verdict).** Two
+`--query discord_announce_gate` pulls (05:16:39Z anchor, re-run ~5 min apart) deduplicated by log
+`id` and merged, because a single `-n 1000` pull's window drifted forward as more log volume
+accumulated (the same Vercel CLI retention/repeat-fill quirk Task 1's baseline disclosed — recorded
+honestly again rather than treated as the true 40-minute count):
+
+- **Window covered (union):** 2026-09-28T05:16:51.521Z to 2026-09-28T05:56:47.776Z (~40 min).
+- **By `ua_class`:** human 34, bot 29 (63 distinct gate lines).
+- **Top `ua_bot` labels:** bing 15, semrush 5, openai 3, facebook 3, http_client 2, google 1.
+- **Beside Task 1's pre-deploy baseline:** 50 distinct `discord_report_announced` events over 9.67h
+  (≈5.17/hour, no UA breakdown available — the gate line did not exist in production before this
+  deploy) vs. only 3 distinct `discord_report_announced` events in this ~40-minute post-deploy
+  window despite 63 gate lines (34 of them human) — the dedup claim plus the new filter together
+  explain the drop; a full-window, definitive verdict is Task 4 step 8's job.
 
 #### #announcements purge
 
