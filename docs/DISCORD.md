@@ -10,15 +10,23 @@ report auto-posts, and somewhere durable to leave feedback that isn't a DM.
 
 | Channel | Purpose | `@everyone` can |
 |---|---|---|
-| `#welcome` | Where the permanent invite lands. Holds one pinned message: what ParseForge is, how the server works, and the ground rules (copy in `docs/DISCORD-SEED.md`). | read and react, not post |
-| `#announcements` | Where SHARE-04's auto-posted report cards land, written only by the incoming webhook. No human posts here, the welcome included — it lives in `#welcome`. | read and react, not post |
-| `#feedback` | The replacement for personal-DM feedback (D-08), opened by a pinned note from the developer. The invite link below is the feedback mechanism; there is no in-app form. | read and post |
+| `#welcome` | Where the permanent invite lands. Holds one pinned message: what ParseForge is, the channels, and the rules (copy in `docs/DISCORD-SEED.md`). | read and react, not post |
+| `#log-review` | Post a report link and ask why a parse came in low; other raiders and Zev answer. Pinned guide on how to ask. 30-second slowmode. | read and post |
+| `#feedback` | The replacement for personal-DM feedback (D-08), opened by a pinned note signed by Zev. The invite link below is the feedback mechanism; there is no in-app form. | read and post |
+| `#announcements` | Where SHARE-04's auto-posted report cards land, written only by the incoming webhook. | read and react, not post |
+| `#changelog` | Zev posts what shipped on ParseForge and which reports it fixed. | read and react, not post |
 
 Three channels since 2026-09-27 (D-03 revision in `05-CONTEXT.md`, G-05-16): `#welcome` was added as a
 read-only landing channel so a newcomer's first screen is the welcome and the ground rules rather than
 an empty `#feedback`. No Community mode (no Rules Screening, Welcome Screen, Server Guide or
 Onboarding). `#general` is still deliberately absent (D-03) — an extra empty chat channel makes a
 small server look emptier, not busier.
+
+**2026-09-28 addition (developer decision, after 05-07):** `#log-review` and `#changelog` added, so the
+server now has five channels in the order above. `#log-review` gives newcomers the one conversation only
+this server can host (why a parse came in low), and `#changelog` closes the loop on feedback. `#general`
+stays deliberately absent until the server is big enough that a chat room will not read as empty
+(revisit around 50 members).
 
 **Status:** applied 2026-09-28 at plan 05-07's checkpoint; the full checklist is recorded in
 `docs/DISCORD-SEED.md`. See `## Setup automation` below for who actually performed the steps.
@@ -47,10 +55,14 @@ The `#welcome` and `#feedback` pinned messages were posted by this bot account (
 tag next to its name), not the developer's own account.
 
 Roles added at the developer's request, after the checklist: `Developer` (gold, hoisted, assigned to
-the developer), `Raid Leader`, the nine TBC classes in the site's own class colours (Warrior,
+the developer), `Bug Hunter` (WoW epic-item purple `#A335EE`, given by Zev to anyone whose report led
+to a fix; added 2026-09-28), `Raid Leader`, the nine TBC classes in the site's own class colours (Warrior,
 Paladin, Hunter, Rogue, Priest, Shaman, Mage, Warlock, Druid), `Tank`, `Healer`, `DPS`, `TBC`,
-`Classic` — none carry permissions and none are mentionable. Members cannot self-assign them yet (no
-reaction-role or slash-command mechanism exists); that is a follow-up, not part of this plan.
+`Classic` — none carry permissions and none are mentionable. Members cannot self-assign them yet; the developer
+chose (2026-09-28) role-picker buttons answered by parseforge.gg itself (an interactions endpoint, no
+always-on bot), planned as its own follow-up with its own deploy. Roles are ordered by creation time at
+the same position, because the bot cannot move roles above its own; recreating them top-down is how the
+order was set, so reorder in the Discord UI or recreate in order if it ever needs to change.
 
 The live `#announcements` channel was found named `#annoucements` (typo) and was renamed to
 `announcements`; the auto-post webhook is bound by channel id, so the rename did not affect posting.

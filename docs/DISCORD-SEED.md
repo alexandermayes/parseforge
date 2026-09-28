@@ -56,6 +56,8 @@ ParseForge bot (Discord shows its APP tag). Public persona is always "Zev".
 #welcome — Start here for the server's purpose and rules. Read-only.
 #announcements — ParseForge automatically posts an awards card here for every public report opened on the site. Read-only.
 #feedback — Report anything broken or wrong on ParseForge here. Zev reads every message.
+#log-review — Post a Warcraft Logs report and ask why a parse came in low. Include the boss and the character.
+#changelog — What shipped on ParseForge, and which reports it fixed. Read-only.
 ```
 
 ### Copy: the #welcome message
@@ -67,8 +69,10 @@ Post, then pin, in `#welcome` (channel names are real `<#id>` channel links in t
 ParseForge (<https://parseforge.gg>) is a free raid-log analyzer for WoW Classic and TBC. Paste a Warcraft Logs report link to see why a parse came in low. It compares each player against the top-ranked parses for that fight, looking at throughput, gear and enchants, consumables, buff uptime and talents.
 
 **Channels**
-#announcements: ParseForge automatically posts an awards card here for every public report opened on the site. It's read-only.
-#feedback: the only channel you can post in. Report bugs, flag numbers that look off, ask for features, or point out anything that confused you. Zev builds ParseForge and reads every message.
+#log-review: post a report link and ask why a parse came in low. Other raiders can weigh in, and Zev reads it too.
+#feedback: bugs, numbers that look off, feature requests, or anything that confused you. Zev builds ParseForge and reads every message.
+#announcements: ParseForge automatically posts an awards card here for every public report opened on the site. Read-only.
+#changelog: what shipped, and which reports it fixed. Read-only.
 
 **Rules**
 1. Be decent. No harassment, slurs or personal attacks, and don't flame anyone's parses.
@@ -94,6 +98,17 @@ What helps most:
 - **A feature you want**, or anything that confused you.
 
 Be blunt. I read every message.
+```
+
+### Copy: the #log-review opener
+
+Post, then pin, in `#log-review` (added 2026-09-28 with `#changelog`):
+
+```
+**How to get a useful answer here**
+- Paste the Warcraft Logs link, or the ParseForge link if you already ran it.
+- Name the boss and the character you're asking about.
+- Say what you expected. "Why is my activity only 80% on Gruul?" gets a better answer than "why is my parse bad?"
 ```
 
 ## #announcements check and backfill
