@@ -5291,3 +5291,189 @@ whenever Search Console access is available.
     whether `#announcements`/`#feedback` read as intended to a stranger.
   - The live Stripe key in LootList+'s git history (WINDOWS #25, unrelated to phase 05's
     requirements but discovered during this plan) — rotation still not confirmed.
+
+---
+
+### Addendum — G-05-16 gap closure (2026-09-28)
+
+Captured 2026-09-28, pre-deploy, Git HEAD `0490b696300799a08287a1326b4b5270a49eb30c` (05-09's final
+commit — this task, plan 05-08 Task 1, touches only `docs/OPS-01-SHIP-GATE.md` and
+`docs/DISCORD-SEED.md`, neither of which changes runtime behavior). Task 2 (the deploy), Task 3
+(post-deploy proof) and Task 4 (the purge and close-out) have not yet run — their sections below
+are deliberately placeholders.
+
+#### What changes
+
+- The footer's "Join the Discord" link moves from the plan 05-01 invite (lands in `#feedback`) to
+  the verified `#welcome` invite (`https://discord.gg/AFCqMAUezq`, plan 05-07; D-03 revision) — a
+  newcomer's first screen becomes the pinned welcome and ground rules, not an empty feedback room.
+- Only a real, request-time `/analyze/{code}` render can trigger a Discord auto-post —
+  `announceAnalyzeRender` in `lib/report-meta.ts`, called only by
+  `app/analyze/[reportCode]/page.tsx`. The ISR homepage (`FeaturedReports` → `getReportMeta`) and
+  any build or revalidation render can no longer post (plan 05-05; D-07 refinement).
+- Only a person's browser can start that post — a search/AI/SEO crawler, a link unfurler
+  (`Discordbot` included — an unfurl is not a person viewing the report), a headless browser, a
+  command-line client, or a request with no user agent never posts. Every decision logs one
+  `discord_announce_gate` line carrying `ua_class` (`bot` or `human`) and, for bots, a vendor label
+  from a fixed 23-entry list — never the raw user agent (plan 05-09; D-11 (a)).
+- The Discord server itself was refreshed to five channels (`#welcome`, `#log-review`,
+  `#feedback`, `#announcements`, `#changelog`) with scoped roles, all recorded in
+  `docs/DISCORD-SEED.md`'s worked checklist and `docs/DISCORD.md` (plan 05-07).
+
+After the deploy and the trigger proof, the `#announcements` backlog is purged per D-11 (b),
+before Discord's 14-day bulk-delete window closes (about 2026-10-09).
+
+Requirement ids: COMM-01, SHARE-04. Commit being deployed (HEAD at the time this addendum was
+opened): `0490b696300799a08287a1326b4b5270a49eb30c`.
+
+#### Local gate
+
+Run individually against the Git HEAD above, `node` 20.20.2 / `npm` 10.8.2
+(`export PATH="$HOME/.local/node20/bin:$PATH"` per CLAUDE.md), `node_modules` already present.
+
+| # | Command | Exit | Summary line (verbatim) |
+|---|---|---|---|
+| 1 | `npx tsc --noEmit` | 0 | (no output — clean) |
+| 2 | `npm run lint` | 0 | `✖ 1 problem (0 errors, 1 warning)` — `app/components/CastTimeline.tsx:42:5`, `@next/next/no-img-element`; pre-existing, not touched by this phase |
+| 3 | `npm test` | 0 | `Test Files  25 passed (25)` / `Tests  455 passed (455)` |
+| 4 | `npm run theme-parity` | 0 | `theme-parity: PASS — no parity or divergence issues found.` |
+| 5 | `npm run token-audit` | 1 | `Total findings: 65`, `Allowlisted: 64`, `Non-allowlisted (gate-relevant): 1` — the one non-allowlisted finding is `lib/discord-announce.ts:26: raw-hex: #D4A843` (WINDOWS #23, pre-existing, predates every 05-05/05-07/05-09 change; `lib/discord-announce.ts` is not in this plan's `files_modified`) |
+| 6 | `npm run protected-elements` | 0 | `25 passed, 0 failed` |
+
+Per Part 1 item 1's own rule, the only command whose non-zero exit blocks this plan is `npm test`
+— it exited 0 (455/455). Item 5's non-zero exit is the same pre-existing, already-documented,
+out-of-scope finding recorded at this Part's Phase 5 "Local gate" table above (WINDOWS #23), not a
+regression this plan introduced.
+
+**Plan 05-09 crawler-filter test run:**
+```
+$ npx vitest run lib/crawler-ua.test.ts lib/report-meta.test.ts
+ Test Files  2 passed (2)
+      Tests  131 passed (131)
+```
+`lib/crawler-ua.test.ts` (115 tests, new in 05-09): bot table (one real vendor-published UA per
+label), a superset check against Next's own `isBot` list, the generic-fallback cases, a human
+table, empty-input tests, and a bounded-output test. `lib/report-meta.test.ts` (16 tests, 10 from
+05-05 + 6 from 05-09): the new `describe("announceAnalyzeRender crawler filter (D-11)")` block
+(`a Googlebot render logs a bot gate line and never schedules an announce`; `a Discordbot render
+(link unfurl, not a person) logs a bot gate line and never schedules an announce`; `a missing
+user-agent header logs a bot gate line with label empty and never schedules an announce`; `a
+whitespace-only user-agent header logs a bot gate line with label empty and never schedules an
+announce`; `a current desktop Chrome render schedules exactly one announce and logs a human gate
+line with no ua_bot`) plus the extended `announce trigger call-site invariants (G-05-16)` describe
+block's new ordering test (`announceAnalyzeRender has no try block, and runs connection() ->
+headers() -> classifyUserAgent( -> after( in that order (D-11)`).
+
+Confirmed `lib/report-meta.ts` contains both `classifyUserAgent` (import and call) and the literal
+string `discord_announce_gate` (the `logEvent` call site) — the crawler filter is in the tree that
+will ship.
+
+#### Sitemap pipeline and announce call sites
+
+```
+$ grep -q 'export const usingSharedCache' lib/kv-cache.ts && echo OK       -> OK
+$ grep -q 'export async function recordRecentReport' lib/kv-cache.ts && echo OK -> OK
+$ grep -q 'export async function getRecentReports' lib/kv-cache.ts && echo OK   -> OK
+$ grep -q 'recordRecentReport' lib/report-meta.ts && echo OK              -> OK
+$ grep -q 'getRecentReports' app/sitemap.ts && echo OK                    -> OK
+$ git diff --quiet e8d13b5 -- lib/kv-cache.ts app/sitemap.ts app/components/FeaturedReports.tsx app/page.tsx -> exit 0 (unchanged)
+```
+
+**05-05 test names** (`lib/report-meta.test.ts`, `describe("getReportMeta")` /
+`describe("announceAnalyzeRender")`): `returns ok with meta equal to mapReportMeta(report), the
+same raw report reference, records the recent report once, and never schedules an announce (the
+homepage/ISR path)`; `returns not_found when wclQuery resolves a null report, and never records or
+schedules anything`; `returns private for a WCLError of kind private, and error for kind
+rate_limited; after is never called in either case`; `returns not_found for a malformed code
+without calling wclQuery`; `does not register an after() callback until connection() resolves; the
+registered callback calls maybeAnnounceReport exactly once with the same report reference`;
+`rejects with connection()'s own error and never registers after() when connection() rejects (the
+build/prerender case)`; plus the four `describe("announce trigger call-site invariants
+(G-05-16)")` tests (`only lib/report-meta.ts and the /analyze page reference
+announceAnalyzeRender`; `only lib/discord-announce.ts and lib/report-meta.ts reference
+maybeAnnounceReport`; `the homepage can post again if this fails: app/page.tsx and
+FeaturedReports.tsx contain neither identifier`; `the /analyze page stays request-rendered: no
+revalidate, dynamic, or generateStaticParams export`) and `lib/cross-promo.test.ts`'s invite-drift
+test. All pass (see the `npm test` row above, 455/455).
+
+**05-09 test names:** listed under "Local gate" above.
+
+#### SEO invariants (pre-deploy)
+
+Ran against a local dev server (`npm run dev -- --port 3457`, ready) with `npm run seo-invariants
+-- --report --base http://localhost:3457 --markdown <tmpfile>` — inspection mode, exit 0.
+
+| Route | Metadata-diff result |
+|---|---|
+| `/` | non-failing: ogImage differ (host only) |
+| `/analyze/ZjKgNYxVcAqR8pGJ` | non-failing: canonical, robots, title, description, ogTitle differ (local WCL-credential artifact, documented pattern from every prior Part 7 run) |
+| `/guides` | same — no canonical/robots/structured-data diff |
+| `/guides/how-to-analyze-wow-classic-logs` | same |
+| `/guides/improve-dps-wow-classic` | same |
+| `/guides/raid-preparation-checklist` | same |
+| `/guides/warcraft-logs-vs-parseforge` | same |
+| `/guides/wow-classic-loot-council-tools` | same |
+| `/privacy` | same |
+| `/tbc-audit` | same |
+| `/terms` | same |
+
+No route returned a non-200 locally; no row is `no-data`. No canonical/robots/structured-data
+regression — the only two non-failing diffs match the exact pattern recorded at every prior Part 7
+SEO-invariants run in this document.
+
+#### Pre-deploy baseline (WINDOWS #28)
+
+**Invite lookup** (`GET https://discord.com/api/v10/invites/AFCqMAUezq?with_expiration=true`, the
+code currently in `lib/cross-promo.ts`): guild `ParseForge`, channel `welcome`, `expires_at`
+`null` — matches expected.
+
+**`discord_report_announced` baseline**, run before the deploy:
+```
+vercel --global-config ~/.vercel-personal logs --environment production --scope loot-list-plus \
+  --no-branch --query discord_report_announced --since 24h --json -n 1000
+```
+(`--no-branch` was required — without it the CLI silently filtered to this session's git branch
+and returned zero results, a CLI behavior worth noting for whoever next runs this gate.) The
+command returned 1000 JSON lines, but deduplicating by the log entry's own `id` field reduced that
+to **50 distinct events** — the CLI repeats already-seen entries to fill the requested `-n` count
+rather than reaching further back in history once the available log retention is exhausted; a
+second run with `-n 5000` reproduced the identical 50 distinct events (just repeated 100 times
+instead of 20), confirming this is a CLI quirk, not additional real posts. The window actually
+covered by those 50 distinct events is **2026-09-27T18:34:21.872Z to 2026-09-28T04:14:31.230Z
+(9.67 hours)**, not the requested 24 hours — recorded honestly rather than assumed to cover the
+full window asked for.
+
+- **Count:** 50 distinct `discord_report_announced` events.
+- **Rate:** 50 / 9.67h ≈ **5.17 events/hour** over the covered window.
+- **User agent / path tabulation:** each log line carries `requestPath` (all `/analyze/{code}`, 50
+  distinct paths, one per event — consistent with the once-ever dedup claim holding) but **no
+  user-agent field** — Vercel's request-log JSON does not expose it. This baseline therefore cannot
+  be split by crawler vendor; that split is exactly what the new `discord_announce_gate` line (not
+  yet in production before this deploy) will provide in Task 3's post-deploy comparison.
+
+This is the pre-fix rate Tasks 3 and 4 compare against. A failed query would have been recorded
+`no-data`; this query succeeded and is recorded as measured, with its CLI quirk disclosed rather
+than silently averaged away.
+
+**Production env-var check (name only):**
+```
+$ vercel --global-config ~/.vercel-personal env ls production --scope loot-list-plus | grep -i DISCORD
+DISCORD_ANNOUNCEMENTS_WEBHOOK_URL          Encrypted           Production                          4d ago
+```
+`DISCORD_ANNOUNCEMENTS_WEBHOOK_URL` is present in Production (value never read or printed).
+
+#### Deploy record
+
+Filled by plan 05-08 Task 2.
+
+#### Post-deploy evidence
+
+Filled by plan 05-08 Task 3.
+
+#### #announcements purge
+
+Filled by plan 05-08 Task 4.
+
+#### Sign-off
+
+Filled by plan 05-08 Task 4.

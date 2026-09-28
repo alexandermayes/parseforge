@@ -111,6 +111,19 @@ Post, then pin, in `#log-review` (added 2026-09-28 with `#changelog`):
 - Say what you expected. "Why is my activity only 80% on Gruul?" gets a better answer than "why is my parse bad?"
 ```
 
+### Copy: first #changelog post
+
+Drafted 2026-09-28 (plan 05-08, G-05-16 gap closure). Post, then leave unpinned, in `#changelog`,
+only if the deploy go-ahead authorizes it (D-11, G-05-16 decision 2):
+
+```
+The Discord link on parseforge.gg now opens #welcome, not #feedback — that's the room you land in first.
+#announcements now gets a card only when a person opens a report on the site — search engines and other crawlers no longer trigger a post.
+The crawler-posted backlog in #announcements was cleared; the original cards are still here.
+```
+
+Posted or declined status recorded under this heading by plan 05-08 Task 4.
+
 ## #announcements check and backfill
 
 | Report | Code | Featured fight | Status |
