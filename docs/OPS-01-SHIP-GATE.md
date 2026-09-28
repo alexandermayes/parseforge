@@ -5617,10 +5617,124 @@ honestly again rather than treated as the true 40-minute count):
   window despite 63 gate lines (34 of them human) — the dedup claim plus the new filter together
   explain the drop; a full-window, definitive verdict is Task 4 step 8's job.
 
+**7. Item 7 — live traffic (PostHog).** `no-data`: this session has no PostHog query channel (no
+MCP tool, no dashboard access). Fixed window for the re-check, per Task 4's precondition (measured
+from the Deploy record's created time, queried only once fully elapsed): **[2026-09-28T05:16:39Z,
+2026-09-28T06:16:39Z]** — `$pageview` (threshold ≥20), distinct non-consent-region
+`$geoip_country_code` (≥2), `cross_promo_click` with `destination: discord`, in PostHog project
+`337485`.
+
+**8. Search Console.** `no-data`: this session has no Search Console access. Re-check: URL-inspect
+`/` and `/analyze/ZjKgNYxVcAqR8pGJ` when access exists.
+
+**9. Crawler verdict (WINDOWS #28).** Queried at 2026-09-28T06:03:43Z — **13 minutes before** the
+full `[deploy time, deploy time + 60 min]` window (`2026-09-28T05:16:39Z`–`06:16:39Z`) elapses;
+recorded honestly as the best-available reading rather than waited out, per this document's own
+no-assumed-coverage convention. Three `--query discord_announce_gate` pulls since the deploy,
+deduplicated by log `id` and merged (the Vercel CLI's window-drift quirk, disclosed in row 6,
+recurs across all three pulls):
+
+- **Window covered (union):** 2026-09-28T05:16:51.521Z to 2026-09-28T06:02:03.340Z (≈45 of the 60
+  minutes).
+- **By `ua_class`:** human 35, bot 33 (68 distinct gate lines).
+- **Top `ua_bot` labels:** bing 18, semrush 5, openai 3, facebook 3, http_client 3, google 1.
+- **`discord_report_announced` count since the deploy:** 3 distinct events (`fzbAW371aTrvCx2w`,
+  `aZzyfG2NKF8A4Rwm`, `bPf2HzGKDNjqv4xd` — see row 5's table). Every one correlates with an earlier
+  `human` gate line for the same `report_code`; none is uncorrelated.
+- **New cards in `#announcements` since the deploy:** 3, read directly from
+  `purge-announcements --keep-after 2026-09-28T05:16:39Z`'s `keep_after` bucket (messages created
+  at or after the deploy's ready time) — not from the scan totals above, since the very first
+  post-deploy `scan-announcements` run (row 0) already happened after two of these three posts had
+  landed. Matches the `discord_report_announced` count exactly.
+- **Verdict: `not confirmed`** by this plan's strict rule ("confirmed when bot gate lines outnumber
+  human ones") — 33 bot vs. 35 human, bot does not yet outnumber human in the ~45-minute reading
+  available. The crawler-filter mechanism itself stays proven regardless (Task 3's step 4 A/B proof
+  is definitive on its own terms and does not depend on this ratio). **Re-check named:** re-query
+  `discord_announce_gate` for the exact window `[2026-09-28T05:16:39Z, 2026-09-28T06:16:39Z]` once
+  it has fully elapsed and append a dated confirmation/correction here — the ratio may well shift
+  bot-heavy once the remaining ~15 minutes (which include this plan's own trigger-proof requests
+  and other human traffic already recorded above) are included or excluded consistently.
+
 #### #announcements purge
 
-Filled by plan 05-08 Task 4.
+**Deferred to the developer (2026-09-28) — not run this session.** Task 3 already proved the
+crawler filter on production; the developer chose, in this session, to finish everything else in
+this plan and run the D-11 (b) purge themselves rather than have the executor run the deleting
+step. `scripts/discord-bot.mjs purge-announcements` is built (Task 3) and its dry run was run
+against the real channel (nothing deleted — `--execute` was never passed):
+
+| Bucket | Count |
+|---|---|
+| total | 5309 |
+| `keep_not_webhook` | 0 |
+| `keep_pinned` | 0 |
+| `keep_known` | 4 (`ZjKgNYxVcAqR8pGJ`, `CyhwP713Dqf8RWvZ`, `yGR3dVTwr71Hc68D`, `n6zb8WYBcf1LGKNa`, each once) |
+| `keep_after` (created at/after the deploy's ready time, `2026-09-28T05:16:39Z`) | 3 |
+| `too_old` | 0 |
+| `delete` | 5302 |
+
+Buckets reconcile: 4 + 3 + 0 + 5302 = 5309 = total. Delete-bucket span: 2026-09-25T22:48:30.471Z
+(oldest) to 2026-09-28T04:59:10.694Z (newest, strictly before the deploy). Full detail, the exact
+two-step command for the developer to run, and the hard 14-day bulk-delete deadline
+(2026-10-09T22:48:30Z UTC when the oldest delete-bucket message ages out; run before
+2026-10-09T21:48Z UTC to stay inside the script's own 1-hour safety margin) are recorded in
+`docs/DISCORD-SEED.md`'s `## #announcements purge (D-11)`.
+
+`#announcements` therefore still holds all 5302 crawler-posted backlog messages as of this
+sign-off — the purge has not happened. WINDOWS #26 and #28 stay open (see Sign-off below).
 
 #### Sign-off
 
-Filled by plan 05-08 Task 4.
+**Date:** 2026-09-28.
+
+**Closure conditions:**
+
+| Cond. | Test | Result |
+|---|---|---|
+| (a) | `docs/DISCORD-SEED.md` records every Required row done (plan 05-07) | **Holds** — rows 1–8, 10, 14, 15 (every `Required: yes` row) read `done 2026-09-28` |
+| (b) | Discord's public invite lookup on the `lib/cross-promo.ts` constant still returns channel `welcome`, `expires_at` `null` (re-run now) | **Holds** — re-run 2026-09-28: guild `ParseForge`, channel `welcome`, `expires_at` `null` |
+| (c) | Task 3 step 1 passed on all four routes | **Holds** — `/`, `/tbc-audit`, `/guides/improve-dps-wow-classic`, `/analyze/ZjKgNYxVcAqR8pGJ` each serve exactly the new invite and no other ParseForge invite |
+| (d) | Both backfill rows read already posted and not opened | **Holds** — both `docs/DISCORD-SEED.md` rows read "already posted...; not opened by plan 05-08 (already posted)" |
+| (e) | Task 3 steps 4 and 5 passed — the filter is proven on production | **Holds** — B (`ua_class: bot, ua_bot: google`) posted nothing; A (`ua_class: human`) posted exactly one card, `ok: true, status: 204`; all 3 post-deploy announces correlate with a human gate line, same `report_code`, path `/analyze/{code}` |
+| (f) | The purge completed with `too_old` 0 and the re-scan shows only keep buckets | **Fails** — the purge was not run this session (deferred to the developer, D-11 (b); dry run only, `#### #announcements purge` above) |
+
+**Not all six conditions hold** (f fails) — per this plan's own prohibition ("Never mark WINDOWS
+#26 or #28 fixed... while a closure condition failed"), **WINDOWS #26 and #28 stay open** and no
+`windows fixed` command was run for either. This is recorded here honestly as a legitimate,
+by-design incomplete state, not an oversight: the developer explicitly chose to defer the D-11 (b)
+purge (and, as it turned out, the blocked `#changelog` post — see below) to themselves after this
+plan proved the filter, rather than have this session run the deleting step.
+
+**COMM-01 verdict: met for the new-member refresh.** Conditions (a)-(d) all hold — the refresh
+itself (channels, permissions, copy, invite) is done and verified, independent of the purge.
+
+**SHARE-04 verdict: trigger proven, crawler-tally verdict not yet confirmed.** The trigger itself —
+only a real person's `/analyze/{code}` render posts, crawlers never do — is proven directly by
+Task 3's A/B proof and the correlation check (condition (e), unconditional pass, does not depend on
+the tally ratio). The WINDOWS #28 crawler-hypothesis tally, read over an incomplete ~45-of-60-minute
+window (`#### Post-deploy evidence` row 9), currently reads `not confirmed` by this plan's strict
+"bot outnumbers human" rule (33 bot vs. 35 human) — recorded as a numbers-first reading, not a
+verdict on whether crawlers drove the original 5,293+ backlog (that causal question is settled
+separately, and definitively, by `#announcements`' own delete-bucket count: 5,302 pre-deploy,
+non-known, non-recent webhook posts that the new filter would never have produced).
+
+**`no-data` rows and their re-checks:**
+- Item 7 (PostHog live traffic): no-data (no PostHog access this session). Re-check the fixed
+  window `[2026-09-28T05:16:39Z, 2026-09-28T06:16:39Z]` in PostHog project `337485` once access
+  exists.
+- Search Console: no-data (no GSC access this session). Re-check `/` and
+  `/analyze/ZjKgNYxVcAqR8pGJ` once access exists.
+- WINDOWS #28 crawler-tally verdict: read over ≈45 of the requested 60 minutes (CLI log-retention
+  drift, disclosed above). Re-query `discord_announce_gate` for the exact
+  `[2026-09-28T05:16:39Z, 2026-09-28T06:16:39Z]` window once it has fully elapsed and append a
+  dated correction.
+
+**What remains before G-05-16, WINDOWS #26 and #28 can close:** (1) the developer runs the D-11 (b)
+purge (`docs/DISCORD-SEED.md`'s exact two-step command, before 2026-10-09T21:48Z UTC) and its
+counts are recorded; (2) the developer (or a future session) either grants the ParseForge bot's
+role a channel-specific Send Messages overwrite in `#changelog` or posts the drafted two-line
+`#changelog` text themselves — blocked this session by Discord permission error 403/50013, not a
+script defect (`docs/DISCORD-SEED.md`'s `### Copy: first #changelog post`); (3) the three `no-data`
+re-checks above.
+
+No webhook URL and no bot-token-shaped string appear anywhere in this addendum.

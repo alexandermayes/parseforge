@@ -124,6 +124,88 @@ The crawler-posted backlog in #announcements was cleared; the original cards are
 
 Posted or declined status recorded under this heading by plan 05-08 Task 4.
 
+**Not posted (2026-09-28, plan 05-08 Task 4): blocked by a Discord permission error.** The drafted
+copy's third line ("The crawler-posted backlog in #announcements was cleared...") was dropped
+first — the developer chose to defer the D-11 (b) purge to themselves (see
+`## #announcements purge (D-11)` below), so that line would have been false at post time. The
+remaining two-line text was staged and dry-run confirmed
+(`node scripts/discord-bot.mjs post --channel changelog --file <tmpfile>`, target `#changelog`
+`1553974680459681823`, text as below), then `--execute` failed:
+`Discord POST /channels/1553974680459681823/messages -> HTTP 403, code 50013` (Missing
+Permissions). Read-only inspection of the channel confirms why: `#changelog`'s only permission
+overwrite is `@everyone` (role id = guild id) with `deny: 377957124096` (includes Send Messages)
+and no `allow` — there is no channel-specific overwrite granting the ParseForge bot's own role
+Send Messages back, so the bot inherits the same read-only restriction as every other member, even
+though its guild-level role permissions include Send Messages. This is a real Discord permission
+gap in the D-13 channel setup, not a script bug — fixing it means either the developer adds a
+channel-specific "allow Send Messages" overwrite for the bot's role in `#changelog`, or the
+developer posts this message themselves; this plan does not modify live Discord role/channel
+permissions unilaterally. **Deferred to the developer, alongside the purge above.** Text ready to
+post as soon as either fix lands:
+
+```
+The Discord link on parseforge.gg now opens #welcome, not #feedback — that's the room you land in first.
+#announcements now gets a card only when a person opens a report on the site — search engines and other crawlers no longer trigger a post.
+```
+
+Once posted, run `node scripts/discord-bot.mjs post --channel changelog --file <tmpfile> --execute`
+(after the permission fix) — this exact command already dry-run-confirmed the target channel and
+text above; only the permission gap blocks it.
+
+## #announcements purge (D-11)
+
+**Deferred to the developer.** Task 3 proved the crawler filter on production (the trigger proof
+and the crawler-tally evidence in `docs/OPS-01-SHIP-GATE.md`'s G-05-16 addendum). The purge itself —
+bulk-deleting the crawler-posted backlog — was intentionally **not run** by the plan 05-08 executor:
+the developer chose, 2026-09-28 in this session, to finish everything else in this plan and run the
+purge themselves. `scripts/discord-bot.mjs purge-announcements` (built in Task 3, dry-run-only by
+default) is ready for that.
+
+**Dry run** (`node scripts/discord-bot.mjs purge-announcements --keep-after 2026-09-28T05:16:39Z`,
+the deploy's ready time, run 2026-09-28 ~05:59Z UTC, read-only — changed nothing):
+
+| Bucket | Count |
+|---|---|
+| total | 5309 |
+| `keep_not_webhook` | 0 |
+| `keep_pinned` | 0 |
+| `keep_known` (the 4 known cards, each present once) | 4 |
+| `keep_after` (posted at/after the deploy's ready time) | 3 |
+| `too_old` | 0 |
+| `delete` | 5302 |
+
+Delete-bucket span: 2026-09-25T22:48:30.471Z (oldest) to 2026-09-28T04:59:10.694Z (newest — all
+strictly before the deploy). Buckets reconcile: 4 + 3 + 0 + 5302 = 5309 = total.
+
+**Deadline.** Discord's bulk-delete endpoint only accepts messages younger than 14 days. The oldest
+delete-bucket message ages out of eligibility at **2026-09-25T22:48:30.471Z + 14 days =
+2026-10-09T22:48:30Z UTC**. `purge-announcements --execute`'s own `too_old` bucket keeps a 1-hour
+safety margin inside that line, so run it before **2026-10-09T21:48Z UTC** — after that, this
+delete bucket's oldest members can only be removed one message at a time, which needs its own new
+developer decision (`05-CONTEXT.md`'s deferred-idea list already names this).
+
+**Exact commands for the developer to run** (repo root,
+`export PATH="$HOME/.local/node20/bin:$PATH"` first):
+
+```
+# 1. Re-check current counts (read-only, changes nothing). The delete count will have grown by
+#    however many more real reports were opened since the dry run above — always re-run this first
+#    and read its own "delete:" line rather than reusing 5302.
+node scripts/discord-bot.mjs purge-announcements --keep-after 2026-09-28T05:16:39Z
+
+# 2. Execute with N set to that re-run's own "delete:" count.
+node scripts/discord-bot.mjs purge-announcements --keep-after 2026-09-28T05:16:39Z --execute --expect-delete N
+```
+
+The script refuses to delete anything (exit 1) unless `too_old` is 0, all four known codes are
+present exactly once, and the recomputed delete count equals `--expect-delete` — so a stale `N` is
+safe (a refusal) rather than dangerous. It deletes in batches of at most 100 via Discord's
+bulk-delete endpoint, stops at the first failed batch, and re-scans afterward.
+
+`WINDOWS.md` rows #26 and #28 stay **open** until this purge runs and its counts are recorded here
+and in `docs/OPS-01-SHIP-GATE.md`'s G-05-16 addendum — see that addendum's `#### Sign-off` for the
+full closure-condition accounting.
+
 ## #announcements check and backfill
 
 | Report | Code | Featured fight | Status |

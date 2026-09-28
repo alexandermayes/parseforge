@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 23
+open_count: 24
 waived_count: 0
 fixed_count: 5
-total_count: 28
-last_updated: 2026-09-28T03:30:32.428Z
+total_count: 29
+last_updated: 2026-09-28T06:07:44.881Z
 ---
 
 # Broken Windows Ledger
@@ -43,6 +43,7 @@ last_updated: 2026-09-28T03:30:32.428Z
 | 26 | 05 | todo | docs/DISCORD-SEED.md |  | G-05-16 (05-UAT test 16): ParseForge Discord new-member refresh (#welcome read-only landing channel, welcome message and ground rules, channel topics, #feedback opener, @everyone permissions, invite re-created from #welcome, leftover default channels removed, #announcements checked before the post-deploy backfill) is owned by plan 05-07 (developer checkpoint:human-action over the docs/DISCORD-SEED.md checklist) and plan 05-08 (deploy, backfill, OPS-01 Part 7 and COMM-01 addenda). Mark fixed only in 05-08 Task 3, never on a partial checklist. | open |  | 2026-09-28T01:28:27.238Z |  |
 | 27 | 05 | deviation | lib/discord-announce.test.ts | 29 | 05-06 Task 1's decisions-recorded-ok verify block's repo-wide grep for 'discord.com/api/webhooks/[0-9]' matches lib/discord-announce.test.ts:29's fabricated WEBHOOK_URL test fixture, not a real credential. Pre-existing from plan 05-01 (fc99f62), untouched by 05-06's files_modified. Same over-broad-literal-grep defect class as WINDOWS #21/#24. Confirmed via git diff that no file this plan touched contains a webhooks/ URL. | open |  | 2026-09-28T01:33:01.656Z |  |
 | 28 | 05 | todo | docs/DISCORD-SEED.md |  | 05-07 finding (G-05-16-adjacent, out of this plan's scope): #announcements holds 5,293 webhook-posted cards (~4,292 on 2026-09-26, ~794 on 2026-09-27, 14 by 03:10Z 2026-09-28; oldest scanned 2026-09-26T05:54Z with more before) -- far beyond real human report views. Likely driver: crawler/bot renders of public /analyze pages (the sitemap self-populates them), which plan 05-05's /analyze-only Discord announce trigger does not filter. Must be decided before plan 05-08's sign-off. | open |  | 2026-09-28T03:30:32.428Z |  |
+| 29 | 05 | deviation | docs/DISCORD-SEED.md |  | D-11 purge deferred to the developer (deploy proven, not deleted) and the drafted #changelog post blocked by Discord permission error 403/50013 (bot role has no channel-specific Send Messages overwrite in read-only #changelog) — both need developer action; see docs/DISCORD-SEED.md and OPS-01-SHIP-GATE.md G-05-16 addendum Sign-off. | open |  | 2026-09-28T06:07:44.881Z |  |
 
 ````json
 [
@@ -380,6 +381,18 @@ last_updated: 2026-09-28T03:30:32.428Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-09-28T03:30:32.428Z",
+    "resolved_at": null
+  },
+  {
+    "id": 29,
+    "kind": "deviation",
+    "phase": "05",
+    "file": "docs/DISCORD-SEED.md",
+    "line": null,
+    "description": "D-11 purge deferred to the developer (deploy proven, not deleted) and the drafted #changelog post blocked by Discord permission error 403/50013 (bot role has no channel-specific Send Messages overwrite in read-only #changelog) — both need developer action; see docs/DISCORD-SEED.md and OPS-01-SHIP-GATE.md G-05-16 addendum Sign-off.",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-09-28T06:07:44.881Z",
     "resolved_at": null
   }
 ]

@@ -364,3 +364,57 @@ trigger, the OPS-01 item 7 PostHog thresholds are counted in a session with real
 Search Console rows are recorded for the two ad routes. MONY-02's remaining open edge (AdSense
 actually serving and reporting revenue) closes once the AdSense dashboard shows an approved status
 and revenue accrues.
+
+### COMM-01 / SHARE-04 Addendum (2026-09-28, Phase 5 gap closure 05-08)
+
+Both rows above still read complete/checked — this addendum does **not** flip either checkbox; it
+records what plan 05-08 actually proved on production and what still remains, per this file's
+append-only addendum convention.
+
+**Context.** COMM-01's checkbox was set on the 2026-09-25 Part 7 sign-off's
+"infrastructure-met, seeding-pending" state. UAT test 16 then found the `#welcome` landing unpinned
+and empty (G-05-16). Plan 05-07 refreshed the server (new `#welcome` invite, five channels, the
+D-13 role set) at its checkpoint; this plan (05-08) deployed that refresh plus the plan 05-09
+crawler filter to production, proved both, and attempted — but did not complete — the D-11 (b)
+`#announcements` purge.
+
+**COMM-01 — met for the new-member refresh, on production evidence.** The G-05-16 refresh closes:
+the checklist in `docs/DISCORD-SEED.md` shows every Required row done; Discord's own public invite
+lookup on the `lib/cross-promo.ts` constant returns guild `ParseForge`, channel `welcome`,
+`expires_at` `null`; production HTML on `/`, `/tbc-audit`, a guide, and a report page each serve
+that invite and no other ParseForge invite (`docs/OPS-01-SHIP-GATE.md`'s G-05-16 addendum,
+Post-deploy evidence rows 0–1). A first-time visitor tapping the site's Discord link now lands in
+`#welcome`, not the empty `#feedback` UAT test 16 found.
+
+**SHARE-04 — the crawler-filtered trigger is proven live; the backlog it produced is not yet
+cleared.** Plan 05-09's filter and plan 05-05's request-time-only trigger are both live and proven
+by direct production evidence (G-05-16 addendum, Post-deploy evidence rows 4–5): a Googlebot
+request for a never-rendered public report logged a `bot`/`google` gate line and posted nothing; a
+Chrome-UA request for another logged a `human` gate line and posted exactly one card
+(`ok: true, status: 204`); every `discord_report_announced` line since the deploy correlates with
+an earlier `human` gate line for the same report on the same `/analyze/{code}` path. The
+WINDOWS #28 crawler-tally verdict itself, read over an incomplete window, is recorded `not
+confirmed` by the plan's strict numeric rule — that reading does not affect the trigger proof
+above, which is unconditional and direct.
+
+**What is not yet closed.** The D-11 (b) purge — bulk-deleting the pre-deploy crawler-posted
+backlog (5,302 messages by this plan's dry run) while keeping the four known cards and everything
+posted at or after the deploy — was **deferred to the developer** at their own explicit choice in
+this session, rather than run by the executor. The dry run, the exact command, and the
+2026-10-09T21:48Z UTC deadline (Discord's 14-day bulk-delete window) are recorded in
+`docs/DISCORD-SEED.md`'s `## #announcements purge (D-11)`. The drafted first `#changelog` post is
+also not yet live: `--execute` failed with Discord permission error 403/50013 (the bot's role has
+no channel-specific Send Messages overwrite in the read-only `#changelog`) — a real Discord
+permission gap in the D-13 channel setup, not a code defect; the two-line corrected text (with the
+"backlog was cleared" claim removed, since it would have been false) is staged and ready in the
+same file once either the permission gap is fixed or the developer posts it directly. **WINDOWS #26
+and #28 are left open** — neither was marked fixed, per this plan's own rule that a closure
+condition failing means neither row may be marked fixed. `docs/OPS-01-SHIP-GATE.md`'s G-05-16
+addendum `#### Sign-off` carries the full six-condition accounting.
+
+**Closing tests, restated.** WINDOWS #26 and #28 (and this addendum's own outstanding half) close
+when: the developer runs the D-11 (b) purge and its before/deleted/after counts are recorded; the
+`#changelog` post either gets its permission fix or is posted by the developer directly; and the
+three `no-data` items from this session (PostHog item 7, Search Console, the full-60-minute
+crawler-tally re-query) are re-checked with real access, all recorded in
+`docs/OPS-01-SHIP-GATE.md`'s G-05-16 addendum.
