@@ -14,6 +14,19 @@
 - Retry: 3 attempts with exponential backoff (1s, 2s, 4s) on 429/5xx
 - Timeout: 30 seconds per request
 
+**Discord (HTTP Interactions, added 2026-09-28, plan 05-10):**
+- Inbound: `app/api/discord/interactions/route.ts` — POST-only endpoint answering Discord's
+  application interactions (role-picker button taps in the ParseForge Discord's `#welcome`
+  channel) directly from parseforge.gg, no always-on bot process
+- Verification: `lib/discord-interactions.ts` `verifyDiscordSignature` — Ed25519 via `node:crypto`
+  over `timestamp + rawBody` against `DISCORD_PUBLIC_KEY`; requests that fail get 401 before any
+  parsing
+- Outbound: role add/remove via Discord REST v10 (`PUT`/`DELETE
+  /guilds/{guild}/members/{user}/roles/{role}`) using `Authorization: Bot ${DISCORD_BOT_TOKEN}`
+- Allowlist: `lib/discord-roles.json` — the only roles the route will ever grant
+- One-off ops tooling (not a standing server): `scripts/discord-bot.mjs` — endpoint URL switch,
+  command retirement, role-picker posting, all writes behind `--execute`
+
 **Wowhead:**
 - External tooltips for WoW items, spells, gems
 - Script: `https://wow.zamimg.com/js/tooltips.js` (loaded after interactive)
@@ -46,6 +59,10 @@
   - Token cached in module scope + shared Redis (fastest → shared → mint new)
   - Automatic refresh if 401 on request
   - Cache location: `lib/kv-cache.ts` under key `wcl:token`
+- Discord Bot token (added 2026-09-28, plan 05-10): `DISCORD_BOT_TOKEN`, read only in
+  `lib/discord-interactions.ts` `defaultInteractionDeps`; never logged. Interaction requests are
+  authenticated the other direction — Ed25519 signature verification of the inbound Discord
+  request against `DISCORD_PUBLIC_KEY`, not a bearer token.
 
 ## Monitoring & Observability
 
@@ -82,6 +99,9 @@
 - `KV_REST_API_TOKEN` - Upstash Redis token (or `UPSTASH_REDIS_REST_TOKEN`)
 - `NEXT_PUBLIC_POSTHOG_KEY` - PostHog project API key (public, safe to expose)
 - `NEXT_PUBLIC_POSTHOG_HOST` - PostHog ingestion host (public)
+- `DISCORD_BOT_TOKEN` - ParseForge Discord bot token, sensitive (added 2026-09-28, plan 05-10)
+- `DISCORD_PUBLIC_KEY` - ParseForge Discord application public key, not sensitive (added
+  2026-09-28, plan 05-10)
 
 **Optional:**
 - Node environment variables for feature flags/debugging (e.g., `NODE_ENV`)

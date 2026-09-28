@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 05
 current_phase_name: Community & Cross-Promotion
 status: executing
-stopped_at: Completed 05-08-PLAN.md (purge deferred to developer)
-last_updated: "2026-09-28T06:12:30.688Z"
+stopped_at: "Completed 05-10-PLAN.md (role picker deploy recorded; #changelog post + tap-test pending)"
+last_updated: "2026-09-28T20:14:36.744Z"
 last_activity: 2026-09-27
 last_activity_desc: Phase 05 execution started
-state_head: 5f60854149a1972e7fa6d0b63b53e706aef88f06
+state_head: abfa16e9c07ff756c3960e7263236aa1d7a7bcbd
 progress:
   total_phases: 9
   completed_phases: 4
   total_plans: 53
-  completed_plans: 52
+  completed_plans: 53
   percent: 44
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-09-19 after Phase 3)
 ## Current Position
 
 Phase: 05 (Community & Cross-Promotion) — EXECUTING
-Plan: 6 of 8
+Plan: 7 of 8
 Status: Ready to execute
 Last activity: 2026-09-27 — Phase 05 execution started
 
@@ -113,6 +113,7 @@ Progress: [████░░░░░░] 44% (4/8 phases incl. 2.1; 36/36 plan
 | Phase 05 P07 | ~10min (continuation) | 2 tasks | 5 files |
 | Phase 05 P09 | 25min | 2 tasks | 5 files |
 | Phase 05 P08 | ~50min | 3 tasks | 5 files |
+| Phase 05 P10 | ~20min (continuation) | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -186,6 +187,9 @@ Recent decisions affecting current work:
 - [Phase 05]: http_client and generic bot-token fallback require a literal slash + version immediately after the product token, which keeps phone-model strings like CUBOT from false-positiving as a bot
 - [Phase 05]: 05-08: Deployed G-05-16 fixes + 05-09 crawler filter to production (dpl_BdiXwtnaPd2UHbHeSVJMA6V7NpF5, fd8e9ba) on the developer's verbatim in-session go-ahead; production A/B proof confirms Googlebot posts nothing and a person's browser posts exactly once.
 - [Phase 05]: 05-08: D-11 (b) #announcements purge (5302-message delete bucket) and the first #changelog post left deferred to the developer -- purge by explicit developer choice, changelog blocked by a live Discord permission gap (403/50013). WINDOWS #26 and #28 stay open.
+- [Phase 05]: [Phase 05]: 05-10: Retired /raid and /analyze rather than porting them (Claude's discretion under D-12) -- the gateway bot has been offline since its token reset and both commands already fail for anyone who tries them; restore path is re-registering from bot/src/index.ts.
+- [Phase 05]: [Phase 05]: 05-10: Deployed the role picker to production (dpl_4tCBF3LquhZkqkSrwscmuZ3YTUi2, commit 8165d97) on the developer's verbatim in-session go-ahead ("deply role picker", typo included, recorded honestly rather than normalized); Interactions Endpoint URL now points parseforge.gg at /api/discord/interactions, /raid and /analyze are unregistered, and the picker is live in #welcome (message ids 1554222135575052399, 1554222137286332577, 1554222138611998793).
+- [Phase 05]: [Phase 05]: 05-10: The #changelog post announcing the role picker and the human phone tap-test backstop are both recorded pending, not passed -- the #changelog write was blocked by this session's own harness (External System Writes) before any Discord-side attempt, and the tap-test needs a real member's device. Neither blocks the mechanism itself, which is proven live by automated probes and re-list/re-post-detection checks.
 
 ### Pending Todos
 
@@ -246,6 +250,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-09-28T06:12:30.383Z
-Stopped at: Completed 05-08-PLAN.md (purge deferred to developer)
+Last session: 2026-09-28T20:14:36.099Z
+Stopped at: Completed 05-10-PLAN.md (role picker deploy recorded; #changelog post + tap-test pending)
 Resume file: None
