@@ -1,0 +1,180 @@
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import type { WCLFight, WCLReportData } from "./wcl-types";
+
+// Hoisted mocks: lib/report-meta.ts imports `after`/`connection` from
+// next/server, `recordRecentReport` from lib/kv-cache, `maybeAnnounceReport`
+// from lib/discord-announce, and `wclQuery`/`WCLError` from lib/wcl-client.
+// Mocking all four lets every test control the WCL response, assert exactly
+// what gets scheduled, and never touch a real Redis/WCL/Discord call.
+// `WCLError` is declared here (not spread via importOriginal) so the mock
+// stays a minimal, self-contained factory; report-meta.ts's own
+// `err instanceof WCLError` check works because both this test file and the
+// module under test resolve "@/lib/wcl-client" to this same mocked module.
+const { serverMock, kvCacheMock, discordMock, wclClientMock } = vi.hoisted(() => {
+  class MockWCLError extends Error {
+    kind: string;
+    constructor(kind: string, detail?: string) {
+      super(detail ?? kind);
+      this.name = "WCLError";
+      this.kind = kind;
+    }
+  }
+  return {
+    serverMock: {
+      after: vi.fn<(cb: () => void | Promise<void>) => void>(),
+      connection: vi.fn<() => Promise<void>>(),
+    },
+    kvCacheMock: {
+      recordRecentReport: vi.fn<(code: string, timestamp: number) => Promise<void>>(),
+    },
+    discordMock: {
+      maybeAnnounceReport: vi.fn<(code: string, report: WCLReportData) => Promise<void>>(),
+    },
+    wclClientMock: {
+      wclQuery: vi.fn<(query: string, vars: Record<string, unknown>) => Promise<unknown>>(),
+      WCLError: MockWCLError,
+    },
+  };
+});
+
+vi.mock("next/server", () => serverMock);
+vi.mock("@/lib/kv-cache", () => kvCacheMock);
+vi.mock("@/lib/discord-announce", () => discordMock);
+vi.mock("@/lib/wcl-client", () => wclClientMock);
+
+import { getReportMeta, mapReportMeta, announceAnalyzeRender } from "./report-meta";
+import { WCLError } from "@/lib/wcl-client";
+
+function makeFight(overrides: Partial<WCLFight> = {}): WCLFight {
+  return {
+    id: 1,
+    name: "Trash",
+    encounterID: 0,
+    kill: false,
+    startTime: 0,
+    endTime: 1000,
+    difficulty: 5,
+    bossPercentage: 0,
+    fightPercentage: 0,
+    ...overrides,
+  };
+}
+
+// One boss kill, one trash fight, one player actor — enough shape for
+// mapReportMeta and the announce trigger's fight selection.
+function makeReport(overrides: Partial<WCLReportData> = {}): WCLReportData {
+  return {
+    title: "Test Report",
+    owner: { name: "TestOwner" },
+    startTime: 0,
+    endTime: 100_000,
+    zone: { id: 1, name: "Test Zone" },
+    fights: [
+      makeFight({ id: 1, name: "Trash", encounterID: 0, kill: false }),
+      makeFight({
+        id: 2,
+        name: "Test Boss",
+        encounterID: 100,
+        kill: true,
+        startTime: 5000,
+        endTime: 10_000,
+      }),
+    ],
+    masterData: {
+      actors: [{ id: 1, name: "Player One", type: "Player", subType: "Warrior" }],
+    },
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe("getReportMeta", () => {
+  it("returns ok with meta equal to mapReportMeta(report), the same raw report reference, records the recent report once, and never schedules an announce (the homepage/ISR path)", async () => {
+    const report = makeReport();
+    wclClientMock.wclQuery.mockResolvedValueOnce({ reportData: { report } });
+
+    const result = await getReportMeta("VALIDCODE0001");
+
+    expect(result.status).toBe("ok");
+    if (result.status !== "ok") throw new Error("expected ok result");
+    expect(result.meta).toEqual(mapReportMeta(report));
+    expect(result.report).toBe(report);
+    expect(kvCacheMock.recordRecentReport).toHaveBeenCalledTimes(1);
+    expect(kvCacheMock.recordRecentReport).toHaveBeenCalledWith(
+      "VALIDCODE0001",
+      expect.any(Number),
+    );
+    expect(serverMock.after).not.toHaveBeenCalled();
+    expect(discordMock.maybeAnnounceReport).not.toHaveBeenCalled();
+  });
+
+  it("returns not_found when wclQuery resolves a null report, and never records or schedules anything", async () => {
+    wclClientMock.wclQuery.mockResolvedValueOnce({ reportData: { report: null } });
+
+    const result = await getReportMeta("NOTFOUNDCODE1");
+
+    expect(result.status).toBe("not_found");
+    expect(kvCacheMock.recordRecentReport).not.toHaveBeenCalled();
+    expect(serverMock.after).not.toHaveBeenCalled();
+  });
+
+  it("returns private for a WCLError of kind private, and error for kind rate_limited; after is never called in either case", async () => {
+    wclClientMock.wclQuery.mockRejectedValueOnce(new WCLError("private"));
+    const privateResult = await getReportMeta("PRIVATECODE01");
+    expect(privateResult.status).toBe("private");
+    expect(serverMock.after).not.toHaveBeenCalled();
+
+    wclClientMock.wclQuery.mockRejectedValueOnce(new WCLError("rate_limited"));
+    const rateLimitedResult = await getReportMeta("RATELIMITCODE");
+    expect(rateLimitedResult.status).toBe("error");
+    expect(serverMock.after).not.toHaveBeenCalled();
+  });
+
+  it("returns not_found for a malformed code without calling wclQuery", async () => {
+    const result = await getReportMeta("bad code!");
+
+    expect(result.status).toBe("not_found");
+    expect(wclClientMock.wclQuery).not.toHaveBeenCalled();
+  });
+});
+
+describe("announceAnalyzeRender", () => {
+  it("does not register an after() callback until connection() resolves; the registered callback calls maybeAnnounceReport exactly once with the same report reference", async () => {
+    let resolveConnection!: () => void;
+    const deferred = new Promise<void>((resolve) => {
+      resolveConnection = resolve;
+    });
+    serverMock.connection.mockReturnValueOnce(deferred);
+
+    const report = makeReport();
+    const pending = announceAnalyzeRender("ANNOUNCECODE1", report);
+
+    // Flush microtasks without resolving connection() — after() must not
+    // have been scheduled yet.
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(serverMock.after).not.toHaveBeenCalled();
+
+    resolveConnection();
+    await pending;
+
+    expect(serverMock.after).toHaveBeenCalledTimes(1);
+    const scheduled = serverMock.after.mock.calls[0][0];
+    await scheduled();
+
+    expect(discordMock.maybeAnnounceReport).toHaveBeenCalledTimes(1);
+    expect(discordMock.maybeAnnounceReport).toHaveBeenCalledWith("ANNOUNCECODE1", report);
+  });
+
+  it("rejects with connection()'s own error and never registers after() when connection() rejects (the build/prerender case)", async () => {
+    const connectionError = new Error("prerender bailout");
+    serverMock.connection.mockRejectedValueOnce(connectionError);
+    const report = makeReport();
+
+    await expect(announceAnalyzeRender("REJECTCODE001", report)).rejects.toBe(connectionError);
+    expect(serverMock.after).not.toHaveBeenCalled();
+  });
+});
