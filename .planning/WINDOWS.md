@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 22
+open_count: 23
 waived_count: 0
 fixed_count: 5
-total_count: 27
-last_updated: 2026-09-28T01:33:01.656Z
+total_count: 28
+last_updated: 2026-09-28T03:30:32.428Z
 ---
 
 # Broken Windows Ledger
@@ -42,6 +42,7 @@ last_updated: 2026-09-28T01:33:01.656Z
 | 25 | 05 | deviation |  |  | 05-04 Task 2 discovery: pushing growth/05-03-parseforge-footer (based on LootList+ local main, 319+ commits ahead of origin/main) was rejected by GitHub push protection (GH013) for a live Stripe API key found in two pre-existing, unrelated local commits (68192bc1, 12de1845, dated 2026-09-21, path .planning/quick/260921-ud3-add-scripts-create-gift-code-ts-for-crea/, in the sister loot-list-plus repo). Not introduced by any ParseForge phase-05 plan; not viewed or printed by the assistant. Unblocked THIS plan's need only: verified the flagged commits are absent from origin/main and that app/components/landing/LandingFooter.tsx is byte-identical between origin/main and local main, then cherry-picked the single cross-promo commit (677899a7, was a6f917ec on the contaminated branch) onto a fresh branch growth/05-03-parseforge-footer-clean off origin/main -- zero conflicts, no secret in its ancestry, ready to push. The 319+ commit local/origin divergence and the live key itself are UNRESOLVED and out of this plan's scope -- developer should rotate the Stripe key regardless of push outcome, and separately decide how/whether to ever push or clean the rest of that local main backlog. | fixed |  | 2026-09-25T22:52:10.986Z | 2026-09-25T23:28:28.295Z |
 | 26 | 05 | todo | docs/DISCORD-SEED.md |  | G-05-16 (05-UAT test 16): ParseForge Discord new-member refresh (#welcome read-only landing channel, welcome message and ground rules, channel topics, #feedback opener, @everyone permissions, invite re-created from #welcome, leftover default channels removed, #announcements checked before the post-deploy backfill) is owned by plan 05-07 (developer checkpoint:human-action over the docs/DISCORD-SEED.md checklist) and plan 05-08 (deploy, backfill, OPS-01 Part 7 and COMM-01 addenda). Mark fixed only in 05-08 Task 3, never on a partial checklist. | open |  | 2026-09-28T01:28:27.238Z |  |
 | 27 | 05 | deviation | lib/discord-announce.test.ts | 29 | 05-06 Task 1's decisions-recorded-ok verify block's repo-wide grep for 'discord.com/api/webhooks/[0-9]' matches lib/discord-announce.test.ts:29's fabricated WEBHOOK_URL test fixture, not a real credential. Pre-existing from plan 05-01 (fc99f62), untouched by 05-06's files_modified. Same over-broad-literal-grep defect class as WINDOWS #21/#24. Confirmed via git diff that no file this plan touched contains a webhooks/ URL. | open |  | 2026-09-28T01:33:01.656Z |  |
+| 28 | 05 | todo | docs/DISCORD-SEED.md |  | 05-07 finding (G-05-16-adjacent, out of this plan's scope): #announcements holds 5,293 webhook-posted cards (~4,292 on 2026-09-26, ~794 on 2026-09-27, 14 by 03:10Z 2026-09-28; oldest scanned 2026-09-26T05:54Z with more before) -- far beyond real human report views. Likely driver: crawler/bot renders of public /analyze pages (the sitemap self-populates them), which plan 05-05's /analyze-only Discord announce trigger does not filter. Must be decided before plan 05-08's sign-off. | open |  | 2026-09-28T03:30:32.428Z |  |
 
 ````json
 [
@@ -367,6 +368,18 @@ last_updated: 2026-09-28T01:33:01.656Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-09-28T01:33:01.656Z",
+    "resolved_at": null
+  },
+  {
+    "id": 28,
+    "kind": "todo",
+    "phase": "05",
+    "file": "docs/DISCORD-SEED.md",
+    "line": null,
+    "description": "05-07 finding (G-05-16-adjacent, out of this plan's scope): #announcements holds 5,293 webhook-posted cards (~4,292 on 2026-09-26, ~794 on 2026-09-27, 14 by 03:10Z 2026-09-28; oldest scanned 2026-09-26T05:54Z with more before) -- far beyond real human report views. Likely driver: crawler/bot renders of public /analyze pages (the sitemap self-populates them), which plan 05-05's /analyze-only Discord announce trigger does not filter. Must be decided before plan 05-08's sign-off.",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-09-28T03:30:32.428Z",
     "resolved_at": null
   }
 ]

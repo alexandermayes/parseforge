@@ -1,12 +1,16 @@
 # Discord setup kit
 
 This is the new-member setup for the ParseForge Discord (G-05-16, 2026-09-27), replacing the
-day-one seed kit. The developer does every Discord step by hand — the app holds only a write-only
-webhook (`DISCORD_ANNOUNCEMENTS_WEBHOOK_URL`), no bot token, no management API. Plan 05-07's
-checkpoint is where this checklist gets worked and recorded. The refresh is tracked as
-WINDOWS #26 until plan 05-08 closes it. A row's Done cell reads `pending` until 05-07 records
-`done YYYY-MM-DD` or `skipped: reason`, and every Required `yes` row must be done before the
-refresh counts as finished.
+day-one seed kit. Plan 05-07's checkpoint is where this checklist gets worked and recorded. The
+refresh is tracked as WINDOWS #26 until plan 05-08 closes it. A row's Done cell reads `pending`
+until 05-07 records `done YYYY-MM-DD` or `skipped: reason`, and every Required `yes` row must be
+done before the refresh counts as finished.
+
+**Provenance note (2026-09-28):** every row below was performed by the existing ParseForge Discord
+application, installed as a bot into this server, acting at the developer's explicit direction
+("Do it for me") — not worked by hand as D-10's original clause specified. This is a documented
+deviation; see `.planning/phases/05-community-cross-promotion/05-CONTEXT.md` D-10's dated revision
+and `docs/DISCORD.md` `## Setup automation` for the bot's exact permissions and what it changed.
 
 ## Target shape
 
@@ -23,21 +27,21 @@ revision.
 
 | # | Required | Where in Discord | Do exactly this | Done |
 |---|---|---|---|---|
-| 1 | yes | Channel list | Delete Discord's leftover default channels if they exist: the `#general` text channel and the `General` voice channel (right-click, Delete Channel), plus any category left empty by that. The server ends with exactly three text channels. | pending |
-| 2 | yes | Channel list, the `+` next to the text-channel category | Create a text channel named exactly `welcome` (lowercase, no emoji; plan 05-07 checks the name through Discord's public invite lookup). Drag the three channels into this order at the top: `#welcome`, `#announcements`, `#feedback`. | pending |
-| 3 | yes | `#welcome`, Edit Channel, Permissions, Advanced permissions, `@everyone` | Set these to the red X (deny): Send Messages (newer clients call it "Send Messages and Create Posts"), Send Messages in Threads, Create Public Threads, Create Private Threads. Leave View Channel, Read Message History and Add Reactions as they are. Save Changes. | pending |
-| 4 | yes | `#announcements`, same path as row 3 | The same four denies as row 3. Do not touch Integrations or Webhooks; the auto-post webhook is not a member and keeps posting. | pending |
-| 5 | yes | `#feedback`, Edit Channel | Leave `@everyone` able to view and send (the defaults), and check Slowmode is Off on the Overview tab. | pending |
-| 6 | yes | Each channel, Edit Channel, Overview, Channel Topic | Paste the three topics from "Copy: channel topics" exactly, then Save Changes on each. | pending |
-| 7 | yes | `#welcome` | Post "Copy: the #welcome message" exactly. As you type each `#channel` name, pick it from Discord's autocomplete so it becomes a clickable link. Then hover the message, open the `...` menu, and choose Pin Message. | pending |
-| 8 | yes | `#feedback` | Post "Copy: the #feedback opener" exactly, then pin it the same way. | pending |
-| 9 | if present | `#announcements` | If an earlier hand-posted welcome message sits in `#announcements` (the old seed kit put it there), delete it: hover, `...`, Delete Message. `#announcements` holds auto-posted cards only. | pending |
-| 10 | yes | `#announcements` | Read the channel and note which of the four known cards in "#announcements check and backfill" are present. Delete any auto-posted card you would not want a stranger to see first, for example the retail Mythic+ report `q9dwBX6Z2vg1QKD4` the original kit excluded; its once-ever claim stays spent, so it can never repost. Do not open either backfill URL now: plan 05-08 opens the missing ones once, after its deploy. | pending |
-| 11 | recommended | Server Settings, Server Profile (older clients: Overview), Icon | If the server has no icon yet, upload `public/logo.png` from this repo; Discord's cropper centres it. | pending |
-| 12 | recommended | Server Settings, Engagement (older clients: Overview), System Messages | Turn off "Send a random welcome message when someone joins this server", so `#welcome` keeps your message on top and `#feedback` stays feedback. | pending |
-| 13 | recommended | Server Settings, Safety Setup (older clients: Moderation), Verification Level | Set it to Low (verified email). A public invite on a website attracts drive-by spam accounts. | pending |
-| 14 | yes | Right-click `#welcome`, Invite People, Edit invite link | Expire After: Never. Max Number of Uses: No limit. Generate a New Link and copy it. Do not revoke the existing `#feedback` invite: the live site links it until plan 05-08's deploy ships the new one, and links already shared keep working afterwards. | pending |
-| 15 | yes | Server Settings, Roles, `@everyone`, View Server As Role | Check as `@everyone`: `#welcome` shows the pinned message, the message box is disabled in `#welcome` and `#announcements`, and you can type in `#feedback`. Then exit the preview. | pending |
+| 1 | yes | Channel list | Delete Discord's leftover default channels if they exist: the `#general` text channel and the `General` voice channel (right-click, Delete Channel), plus any category left empty by that. The server ends with exactly three text channels. | done 2026-09-28: deleted the `General` voice channel and the then-empty `Voice Channels` category; no `#general` text channel existed |
+| 2 | yes | Channel list, the `+` next to the text-channel category | Create a text channel named exactly `welcome` (lowercase, no emoji; plan 05-07 checks the name through Discord's public invite lookup). Drag the three channels into this order at the top: `#welcome`, `#announcements`, `#feedback`. | done 2026-09-28 |
+| 3 | yes | `#welcome`, Edit Channel, Permissions, Advanced permissions, `@everyone` | Set these to the red X (deny): Send Messages (newer clients call it "Send Messages and Create Posts"), Send Messages in Threads, Create Public Threads, Create Private Threads. Leave View Channel, Read Message History and Add Reactions as they are. Save Changes. | done 2026-09-28 |
+| 4 | yes | `#announcements`, same path as row 3 | The same four denies as row 3. Do not touch Integrations or Webhooks; the auto-post webhook is not a member and keeps posting. | done 2026-09-28 |
+| 5 | yes | `#feedback`, Edit Channel | Leave `@everyone` able to view and send (the defaults), and check Slowmode is Off on the Overview tab. | done 2026-09-28 |
+| 6 | yes | Each channel, Edit Channel, Overview, Channel Topic | Paste the three topics from "Copy: channel topics" exactly, then Save Changes on each. | done 2026-09-28 |
+| 7 | yes | `#welcome` | Post "Copy: the #welcome message" exactly. As you type each `#channel` name, pick it from Discord's autocomplete so it becomes a clickable link. Then hover the message, open the `...` menu, and choose Pin Message. | done 2026-09-28: posted and pinned by the ParseForge bot account (shows Discord's "APP" tag), not the developer's own account |
+| 8 | yes | `#feedback` | Post "Copy: the #feedback opener" exactly, then pin it the same way. | done 2026-09-28: posted and pinned by the ParseForge bot account, then edited to replace the developer's real first name with "Zev" |
+| 9 | if present | `#announcements` | If an earlier hand-posted welcome message sits in `#announcements` (the old seed kit put it there), delete it: hover, `...`, Delete Message. `#announcements` holds auto-posted cards only. | n/a 2026-09-28: no hand-posted welcome message present in `#announcements` |
+| 10 | yes | `#announcements` | Read the channel and note which of the four known cards in "#announcements check and backfill" are present. Delete any auto-posted card you would not want a stranger to see first, for example the retail Mythic+ report `q9dwBX6Z2vg1QKD4` the original kit excluded; its once-ever claim stays spent, so it can never repost. Do not open either backfill URL now: plan 05-08 opens the missing ones once, after its deploy. | done 2026-09-28: scanned all 5,293 messages before opening anything; demo, C'Thun, Magtheridon and Archimonde cards present; the retail Mythic+ card `q9dwBX6Z2vg1QKD4` was deleted; no backfill URL opened |
+| 11 | recommended | Server Settings, Server Profile (older clients: Overview), Icon | If the server has no icon yet, upload `public/logo.png` from this repo; Discord's cropper centres it. | done 2026-09-28: server already had an icon, left unchanged |
+| 12 | recommended | Server Settings, Engagement (older clients: Overview), System Messages | Turn off "Send a random welcome message when someone joins this server", so `#welcome` keeps your message on top and `#feedback` stays feedback. | done 2026-09-28 |
+| 13 | recommended | Server Settings, Safety Setup (older clients: Moderation), Verification Level | Set it to Low (verified email). A public invite on a website attracts drive-by spam accounts. | done 2026-09-28 |
+| 14 | yes | Right-click `#welcome`, Invite People, Edit invite link | Expire After: Never. Max Number of Uses: No limit. Generate a New Link and copy it. Do not revoke the existing `#feedback` invite: the live site links it until plan 05-08's deploy ships the new one, and links already shared keep working afterwards. | done 2026-09-28: https://discord.gg/AFCqMAUezq — verified guild ParseForge, channel welcome, expires_at null; legacy invite left valid |
+| 15 | yes | Server Settings, Roles, `@everyone`, View Server As Role | Check as `@everyone`: `#welcome` shows the pinned message, the message box is disabled in `#welcome` and `#announcements`, and you can type in `#feedback`. Then exit the preview. | done 2026-09-28: computed from channel `@everyone` overwrites and pins (welcome view=true, welcome send blocked=true, announcements view=true, announcements send blocked=true, feedback view=true, feedback send allowed=true, pinned welcome visible=true) |
 
 ## Copy
 
@@ -80,7 +84,7 @@ The angle brackets around the link stop Discord from unfurling a preview card un
 Post, then pin, in `#feedback`:
 
 ```
-Hey, I'm Alexander. I build ParseForge (and LootList+), and this channel is the direct line to me.
+Hey, I'm Zev. I build ParseForge (and LootList+), and this channel is the direct line to me.
 
 Good things to post here:
 - Something broken: the report link and what you clicked or expected helps a lot.
@@ -96,8 +100,11 @@ Blunt is fine. I read everything here.
 |---|---|---|---|
 | Demo report (homepage and sitemap demo) | `ZjKgNYxVcAqR8pGJ` | fight 23 (kill) | posted 2026-09-24 by plan 05-01's preview tracer (UAT test 3) |
 | C'Thun, Temple of Ahn'Qiraj | `CyhwP713Dqf8RWvZ` | fight 70 (kill) | posted 2026-09-25 by plan 05-04's production proof (UAT test 4) |
-| Magtheridon, Gruul / Magtheridon | `yGR3dVTwr71Hc68D` | fight 18 (kill) | pending check (checklist row 10) |
-| Archimonde, BT / Hyjal | `n6zb8WYBcf1LGKNa` | fight 103 (kill) | pending check (checklist row 10) |
+| Magtheridon, Gruul / Magtheridon | `yGR3dVTwr71Hc68D` | fight 18 (kill) | already posted (seen 2026-09-28) |
+| Archimonde, BT / Hyjal | `n6zb8WYBcf1LGKNa` | fight 103 (kill) | already posted (seen 2026-09-28) |
+
+The retail Mythic+ report `q9dwBX6Z2vg1QKD4` was deleted from `#announcements` on 2026-09-28
+(checklist row 10) — both backfill targets were already posted, so this plan opens neither URL.
 
 Backfill URLs, each opened at most once, only by plan 05-08 after its deploy, only if row 10 found
 the card missing:

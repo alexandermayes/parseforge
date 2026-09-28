@@ -20,32 +20,58 @@ an empty `#feedback`. No Community mode (no Rules Screening, Welcome Screen, Ser
 Onboarding). `#general` is still deliberately absent (D-03) — an extra empty chat channel makes a
 small server look emptier, not busier.
 
-**Status:** this is the target layout. The developer applies it by hand at plan 05-07's checkpoint
-using `docs/DISCORD-SEED.md`; until that checkpoint is recorded, the live server may still show the
-original two-channel layout.
+**Status:** applied 2026-09-28 at plan 05-07's checkpoint; the full checklist is recorded in
+`docs/DISCORD-SEED.md`. See `## Setup automation` below for who actually performed the steps.
 
 ## Moderation
 
-Moderated solely by Alexander (D-02) — no shared moderation with LootList+'s team; this is a
+Moderated solely by Zev (D-02) — no shared moderation with LootList+'s team; this is a
 consequence of D-01's dedicated-server choice, which keeps the two communities' moderation surfaces
 fully separate.
 
+## Setup automation
+
+The 2026-09-28 new-member refresh (G-05-16, `docs/DISCORD-SEED.md`) was performed by the existing
+ParseForge Discord application (id `1481197331482153031`, name "ParseForge") installed as a bot into
+this server at the developer's explicit direction ("Do it for me. Stop asking me to do it."), not
+worked by hand as D-10's original clause specified — a documented deviation; see
+`.planning/phases/05-community-cross-promotion/05-CONTEXT.md` D-10's dated revision.
+
+The bot's permissions are scoped, not Administrator: View Channels, Send Messages, Embed Links, Read
+Message History, Manage Messages, Pin Messages, Manage Channels, Manage Roles, Manage Server, Create
+Invite, Send Messages in Threads, Create Public/Private Threads (OAuth2 scope `bot` +
+`applications.commands`). Its token lives only in `bot/.env` (gitignored, mode 600) — never printed
+or committed.
+
+The `#welcome` and `#feedback` pinned messages were posted by this bot account (shows Discord's "APP"
+tag next to its name), not the developer's own account.
+
+Roles added at the developer's request, after the checklist: `Developer` (gold, hoisted, assigned to
+the developer), `Raid Leader`, the nine TBC classes in the site's own class colours (Warrior,
+Paladin, Hunter, Rogue, Priest, Shaman, Mage, Warlock, Druid), `Tank`, `Healer`, `DPS`, `TBC`,
+`Classic` — none carry permissions and none are mentionable. Members cannot self-assign them yet (no
+reaction-role or slash-command mechanism exists); that is a follow-up, not part of this plan.
+
+The live `#announcements` channel was found named `#annoucements` (typo) and was renamed to
+`announcements`; the auto-post webhook is bound by channel id, so the rename did not affect posting.
+
 ## Invite link
 
-https://discord.gg/rYQB5ftUh9
+https://discord.gg/AFCqMAUezq
 
-The current invite, created in plan 05-01: never expires, unlimited uses, and lands in `#feedback`.
-Re-checked 2026-09-28 through Discord's public invite lookup
-(`GET https://discord.com/api/v10/invites/rYQB5ftUh9?with_expiration=true`): guild `ParseForge`,
-channel `feedback`, `expires_at` `null`.
+The current invite: created at plan 05-07's checkpoint (G-05-16, the D-03 revision) from `#welcome`,
+never expires, unlimited uses. Re-checked 2026-09-28 through Discord's public invite lookup
+(`GET https://discord.com/api/v10/invites/AFCqMAUezq?with_expiration=true`): guild `ParseForge`,
+channel `welcome`, `expires_at` `null`.
 
 The first `https://discord.gg/` URL in this section is the invite `PARSEFORGE_DISCORD_INVITE_URL` in
 `lib/cross-promo.ts` must equal — `lib/cross-promo.test.ts` fails if the two drift apart.
 
-**Target:** a new never-expiring, unlimited-use invite created from `#welcome` at plan 05-07's
-checkpoint. Plan 05-07 puts that URL first in this section, switches `lib/cross-promo.ts` to it, and
-records the invite above as a superseded legacy invite that is deliberately left valid (links
-already shared keep working; they land in `#feedback`).
+**Legacy (superseded):** the plan 05-01 invite `https://discord.gg/rYQB5ftUh9` is superseded by the
+invite above. It lands in `#feedback`, never expires, unlimited uses, and is deliberately left valid
+so links already shared keep working — the site stops linking it once plan 05-08 deploys. Re-checked
+2026-09-28 through the same public invite lookup: guild `ParseForge`, channel `feedback`,
+`expires_at` `null`.
 
 ## What triggers an auto-post
 
@@ -103,5 +129,5 @@ Dated 2026-09-24. Plan 05-01 Task 3's proof against the real Discord and a real 
   a footer reading the zone and "· Kill", and the Phase 3 awards card as the embed image — not a
   broken-image placeholder. This step could not be completed from this session (the Chrome profile
   available here is signed into a Discord account that isn't a member of the new ParseForge server);
-  it needs a direct look from Alexander.
+  it needs a direct look from Zev.
 - No webhook URL appears anywhere in this evidence or in the runtime log excerpt above.

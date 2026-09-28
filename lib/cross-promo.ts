@@ -22,10 +22,13 @@ export interface CrossPromoLink {
 
 /**
  * The permanent ParseForge Discord invite, copied verbatim from
- * docs/DISCORD.md. Created in plan 05-01, set to never expire with
- * unlimited uses. This is the only place this string appears in source.
+ * docs/DISCORD.md. Created in plan 05-07 from `#welcome` (G-05-16), set to
+ * never expire with unlimited uses. Supersedes the plan 05-01 `#feedback`
+ * invite, which is left valid but no longer linked here. docs/DISCORD.md
+ * records both invites, and lib/cross-promo.test.ts fails if the two files
+ * disagree. This is the only place this string appears in source.
  */
-export const PARSEFORGE_DISCORD_INVITE_URL = "https://discord.gg/rYQB5ftUh9";
+export const PARSEFORGE_DISCORD_INVITE_URL = "https://discord.gg/AFCqMAUezq";
 
 export const LOOTLISTPLUS_BASE_URL = "https://www.lootlistplus.com/";
 
