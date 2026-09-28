@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import AnalyzeClient from "./AnalyzeClient";
 import ReportSummary from "./ReportSummary";
-import { getReportMeta } from "@/lib/report-meta";
+import { getReportMeta, announceAnalyzeRender } from "@/lib/report-meta";
 
 type Params = Promise<{ reportCode: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -105,6 +105,12 @@ export default async function AnalyzePage({ params }: { params: Params }) {
   // so search engines drop it cleanly instead of indexing an error shell.
   if (result.status === "not_found") {
     notFound();
+  }
+
+  // This page render is the only place a Discord auto-post can start
+  // (G-05-16) — the homepage and any build/revalidation render never post.
+  if (result.status === "ok") {
+    await announceAnalyzeRender(reportCode, result.report);
   }
 
   return (
