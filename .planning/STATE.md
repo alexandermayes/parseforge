@@ -2,11 +2,11 @@
 gsd_state_version: 1.0
 current_phase: 05
 current_phase_name: Community & Cross-Promotion
-status: executing
-stopped_at: "Completed 05-10-PLAN.md (role picker deploy recorded; #changelog post + tap-test pending)"
-last_updated: "2026-09-28T20:14:36.744Z"
-last_activity: 2026-09-27
-last_activity_desc: Phase 05 execution started
+status: verifying
+stopped_at: "Phase 05 gap closure (05-05..05-10) executed; verification human_needed — UAT tests 18-20 pending (PostHog/GSC figures, role-picker tap test, #announcements purge before 2026-10-09T21:48Z)"
+last_updated: "2026-09-28T20:39:49.000Z"
+last_activity: 2026-09-28
+last_activity_desc: Phase 05 gap closure verified — human_needed (3 items)
 state_head: abfa16e9c07ff756c3960e7263236aa1d7a7bcbd
 progress:
   total_phases: 9
@@ -27,10 +27,10 @@ See: .planning/PROJECT.md (updated 2026-09-19 after Phase 3)
 
 ## Current Position
 
-Phase: 05 (Community & Cross-Promotion) — EXECUTING
-Plan: 7 of 8
-Status: Ready to execute
-Last activity: 2026-09-27 — Phase 05 execution started
+Phase: 05 (Community & Cross-Promotion) — VERIFYING
+Plan: 10 of 10
+Status: Verification human_needed — 05-UAT.md tests 18-20 pending (PostHog/GSC figures, role-picker tap test, #announcements purge before 2026-10-09T21:48Z)
+Last activity: 2026-09-28 — gap closure 05-05..05-10 executed, deployed (fd8e9ba, 8165d97), code-reviewed (0 critical / 7 warning), verified
 
 Progress: [████░░░░░░] 44% (4/8 phases incl. 2.1; 36/36 planned plans complete)
 
