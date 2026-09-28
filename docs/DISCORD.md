@@ -58,9 +58,9 @@ Roles added at the developer's request, after the checklist: `Developer` (gold, 
 the developer), `Bug Hunter` (WoW epic-item purple `#A335EE`, given by Zev to anyone whose report led
 to a fix; added 2026-09-28), `Raid Leader`, the nine TBC classes in the site's own class colours (Warrior,
 Paladin, Hunter, Rogue, Priest, Shaman, Mage, Warlock, Druid), `Tank`, `Healer`, `DPS`, `TBC`,
-`Classic` — none carry permissions and none are mentionable. Members cannot self-assign them yet; the developer
-chose (2026-09-28) role-picker buttons answered by parseforge.gg itself (an interactions endpoint, no
-always-on bot), planned as its own follow-up with its own deploy. Roles are ordered by creation time at
+`Classic` — none carry permissions and none are mentionable. Members can now self-assign the fifteen
+picker roles through the buttons in `#welcome` (D-12, plan 05-10) — see `## Role picker` below;
+`Developer` and `Bug Hunter` are still given by Zev by hand. Roles are ordered by creation time at
 the same position, because the bot cannot move roles above its own; recreating them top-down is how the
 order was set, so reorder in the Discord UI or recreate in order if it ever needs to change.
 
@@ -104,6 +104,34 @@ so links already shared keep working — the site stops linking it once plan 05-
   member. Plan 05-08's post-deploy trigger proof, checked against the `discord_announce_gate` logs
   and the backlog purge, is the live confirmation — both backfill cards were already posted before
   that deploy.
+
+## Role picker
+
+Added 2026-09-28 (developer decision D-12, plan 05-10): three button groups posted as separate
+messages in `#welcome` — class (the nine TBC classes), raid role (Tank, Healer, DPS, Raid Leader),
+and game version (TBC, Classic). Every role in every group toggles independently — tapping adds
+the role, tapping again removes it; a member can hold as many as apply (players raid on alts and
+hybrids fill more than one role).
+
+parseforge.gg itself answers the buttons — no always-on bot. The application's Interactions
+Endpoint URL points at `/api/discord/interactions` (POST only; a `GET` gets 405), which verifies
+each request's Ed25519 signature against `DISCORD_PUBLIC_KEY` before parsing anything, then adds
+or removes the tapped role through the Discord REST API using `DISCORD_BOT_TOKEN` (both variable
+names only — see `CLAUDE.md` "Environment / secrets"; values are never printed, logged or
+committed). The grantable roles are exactly the fifteen listed in `lib/discord-roles.json` — the
+same file the route and `scripts/discord-bot.mjs role-picker` both read from. `Developer` and
+`Bug Hunter` are deliberately absent from that file and are still given by Zev by hand.
+
+Setting the Interactions Endpoint URL routes **every** interaction for this application to
+parseforge.gg, including the ones the old gateway bot in `bot/` used to receive. That bot has been
+offline since its token was reset on 2026-09-28, so its `/raid` and `/analyze` slash commands were
+retired rather than ported (Claude's discretion under D-12) — both were unregistered globally and
+in the guild on 2026-09-28. To restore either, re-register from `bot/src/index.ts`.
+
+Live picker message ids in `#welcome`: `1554222135575052399`, `1554222137286332577`,
+`1554222138611998793`. `docs/OPS-01-SHIP-GATE.md`'s "Addendum — Role picker (D-12)" carries the
+deploy record and post-deploy evidence; `docs/DISCORD-SEED.md`'s `### Copy: role picker` carries
+the exact posted copy.
 
 ## The webhook
 

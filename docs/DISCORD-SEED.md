@@ -152,6 +152,42 @@ Once posted, run `node scripts/discord-bot.mjs post --channel changelog --file <
 (after the permission fix) — this exact command already dry-run-confirmed the target channel and
 text above; only the permission gap blocks it.
 
+### Copy: role picker
+
+Posted 2026-09-28 by the ParseForge bot in `#welcome` — three messages, each a group heading as
+content with an action row of secondary buttons labelled with the role name, from
+`lib/discord-roles.json`:
+
+```
+Pick every class you raid on. Tap to add a role; tap again to remove it.
+```
+Buttons: Warrior, Paladin, Hunter, Rogue, Priest, Shaman, Mage, Warlock, Druid.
+
+```
+Pick the roles you fill in a raid. Tap to add; tap again to remove.
+```
+Buttons: Tank, Healer, DPS, Raid Leader.
+
+```
+Pick the game version(s) you play. Tap to add; tap again to remove.
+```
+Buttons: TBC, Classic.
+
+Message ids: `1554222135575052399`, `1554222137286332577`, `1554222138611998793`.
+
+### Copy: updated #changelog post (role picker)
+
+Drafted 2026-09-28 (plan 05-10, D-12). Supersedes 05-08's two-line draft above (SlopMonster 5/5).
+**Pending (developer to post)** — the harness blocked the orchestrator's write to Discord (External
+System Writes) before an `--execute` attempt was even made; not posted this session:
+
+```
+**September 28**
+The Discord link on parseforge.gg now opens #welcome, not #feedback. That's the room you land in first.
+#announcements now gets a card only when a person opens a report on the site. Search engines and other crawlers no longer trigger a post.
+Use the buttons in #welcome to pick your class and raid role, and the game version you play. Tap again to remove one.
+```
+
 ## #announcements purge (D-11)
 
 **Deferred to the developer.** Task 3 proved the crawler filter on production (the trigger proof

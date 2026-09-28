@@ -5738,3 +5738,154 @@ script defect (`docs/DISCORD-SEED.md`'s `### Copy: first #changelog post`); (3) 
 re-checks above.
 
 No webhook URL and no bot-token-shaped string appear anywhere in this addendum.
+
+### Addendum — Role picker (D-12) (2026-09-28)
+
+#### What changes
+
+A new POST-only API route, `app/api/discord/interactions/route.ts`, at
+`/api/discord/interactions`. No page, layout, sitemap, robots or header change. Two new
+Production environment variables by name: `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN` (values never
+recorded). After the deploy, the ParseForge application's Interactions Endpoint URL points at the
+route; `/raid` and `/analyze` are unregistered globally and in the guild; three picker messages
+(class, raid-role, game-version buttons) are posted in `#welcome`. Deployed commit: `8165d97`
+(`feat(05-10): harden every interaction branch, rate-limit per member, add go-live tooling`).
+
+OPS-01 item 7 (PostHog pageviews) does not apply to this change — there is no site UI change to
+measure; the only new instrumentation is the `discord_interaction` log line emitted by the route
+itself.
+
+#### Local gate
+
+Task 2's local gate, run on the tree at commit `8165d97` before the deploy: `npx tsc --noEmit`
+clean; 502/502 tests passing; `npm run lint` 0 errors, no finding in any file this plan touched;
+`npm run theme-parity` PASS; `npm run token-audit` — the only non-allowlisted finding is the
+pre-existing WINDOWS #23 `lib/discord-announce.ts:26` raw-hex; `npm run protected-elements` 25/25.
+
+#### Deploy record
+
+**Go-ahead.** The orchestrator presented this addendum's What changes and Local gate sections, the
+two-variable env-var plan, the exact deploy command, the Task 4 steps (endpoint switch, command
+retirement, picker post), and named the two likely-manual steps (a possible Developer Portal paste
+if Discord refuses the PATCH, and the phone tap-test backstop). The developer (Zev) replied
+directly to the orchestrator in this session at approximately 2026-09-28T19:55Z with exactly:
+
+```
+deply role picker
+```
+
+(verbatim, typo included). The orchestrator read this as the plan's `deploy role picker` resume
+signal — an explicit, in-session go-ahead to add the two Production variables, run the deploy,
+switch the Interactions Endpoint URL, retire `/raid` and `/analyze`, and post the picker.
+
+**Environment variables (Production, names only — values never printed, logged or recorded).**
+1. `DISCORD_PUBLIC_KEY` added via `vercel --global-config ~/.vercel-personal env add
+   DISCORD_PUBLIC_KEY production --scope loot-list-plus --no-sensitive` (public by design — the
+   application's public key). 2. `DISCORD_BOT_TOKEN` added via the same command with a sensitive
+   flag, the value piped in-process from `bot/.env`'s `DISCORD_TOKEN` straight into the CLI's
+   stdin so it never appeared in the terminal, a file, or this record. `vercel --global-config
+   ~/.vercel-personal env ls production --scope loot-list-plus` afterwards lists
+   `DISCORD_BOT_TOKEN`, `DISCORD_PUBLIC_KEY` and `DISCORD_ANNOUNCEMENTS_WEBHOOK_URL` (re-confirmed
+   during this recording pass, names only — see full listing in Post-deploy evidence below).
+
+**Command and timing.** `vercel --global-config ~/.vercel-personal deploy --prod --scope
+loot-list-plus --yes`, run from the repo root against a clean tracked tree at commit `8165d97`.
+Start 2026-09-28T19:56:54Z, finished by 2026-09-28T20:00:01Z.
+
+**Deployment.** `https://parseforge-h41mlb1q7-loot-list-plus.vercel.app`, id
+`dpl_4tCBF3LquhZkqkSrwscmuZ3YTUi2`, target production, state Ready. Read back via
+`vercel --global-config ~/.vercel-personal inspect parseforge-h41mlb1q7-loot-list-plus.vercel.app
+--scope loot-list-plus` (read-only, this recording pass): created `2026-09-28T19:59:17Z` UTC
+(`Mon Sep 28 2026 12:59:17 GMT-0700`), aliased to `https://parseforge.gg`,
+`https://www.parseforge.gg`, `https://parseforge.vercel.app` and
+`https://parseforge-loot-list-plus.vercel.app`. Rollback target (the deployment this one
+replaced — plan 05-08's own production deploy): `https://parseforge-h4wljcrtu-loot-list-plus.vercel.app`
+(`dpl_BdiXwtnaPd2UHbHeSVJMA6V7NpF5`, commit `fd8e9ba`).
+
+**Deployed commit.** `8165d97` —
+`feat(05-10): harden every interaction branch, rate-limit per member, add go-live tooling`.
+
+**Who ran the command.** The orchestrator, in this session, on the developer's verbatim words
+quoted above.
+
+**Build log observation (not a failure).** During prerender of `/` and `/sitemap.xml` the build
+log printed lines like `[kv-cache] getRecentReports failed: Dynamic server usage ...`,
+`GET|SET wcl:token failed, using memory` and `recordRecentReport ZjKgNYxVcAqR8pGJ failed: Dynamic
+server usage` — Next's static→dynamic bailout being caught and logged by `lib/kv-cache.ts`.
+`lib/kv-cache.ts` and `app/sitemap.ts` are byte-identical since commit `e8d13b5` (pre-existing,
+already named in `.planning/STATE.md`'s Phase 1 carry-forward as a "small cleanup candidate"; not
+touched by this plan). Post-deploy the sitemap is healthy regardless — see Post-deploy evidence.
+Recorded here as a candidate WINDOWS note (noisy catch-and-log of a `DynamicServerError`), not a
+gate failure.
+
+No webhook URL and no bot token appear anywhere in this record.
+
+#### Post-deploy evidence
+
+**1. Negative probes.** Against `https://parseforge.gg/api/discord/interactions`: an unsigned POST
+with body `{"type":1}` returned `401`; the same POST with a made-up signature
+(`X-Signature-Ed25519: 00`) and a current timestamp returned `401`; a `GET` returned `405`.
+Re-confirmed read-only during this recording pass with the same three results.
+
+**2. Public site unchanged.** `/`, `/guides/improve-dps-wow-classic` and
+`/analyze/ZjKgNYxVcAqR8pGJ` each returned `200` and served `discord.gg/AFCqMAUezq` exactly once.
+`/sitemap.xml` returned `200`; the facts recorded at deploy time counted 6,162 unique `/analyze/`
+URLs and 5 guide URLs. Re-confirmed read-only during this recording pass: `200`, 6,163 `/analyze/`
+matches by raw grep count and 5 `/guides/` matches (a `grep -c` line-count over the raw XML, not a
+dedup pass — consistent with, not necessarily identical in method to, the "6,162 unique" figure
+recorded at deploy time; both readings agree the sitemap is healthy and `/analyze/`-heavy).
+
+**3. Interactions Endpoint URL (`interactions_endpoint_url`).** `node scripts/discord-bot.mjs
+set-interactions-endpoint --url https://parseforge.gg/api/discord/interactions --execute`: before `none`, after
+`https://parseforge.gg/api/discord/interactions` — printed "Updated." Discord accepted the PATCH
+(its own signed-PING and bad-signature validation against the new URL passed; a failed validation
+would have returned 400). A second dry run confirmed `current` equals `requested`. Re-confirmed
+read-only during this recording pass: `set-interactions-endpoint --url
+https://parseforge.gg/api/discord/interactions` (no `--execute`) printed `current:
+https://parseforge.gg/api/discord/interactions` / `requested:
+https://parseforge.gg/api/discord/interactions` / "Dry run only — nothing changed."
+
+**4. Commands retired.** Before: global 2 (`raid` `1481198983698448416`, `analyze`
+`1481198983698448417`), guild 0. `node scripts/discord-bot.mjs commands retire --execute`, then
+`commands list` again showed `global: 0` / `guild: 0` in both scopes. Re-confirmed read-only
+during this recording pass: `node scripts/discord-bot.mjs commands list` prints `global: 0` /
+`guild: 0`.
+
+**5. Role picker posted.** First `role-picker --execute` attempt returned Discord `403`/`50013`
+(Missing Permissions) — the bot had no Send Messages permission in the then-read-only `#welcome`
+channel; nothing was posted. The developer then added a ParseForge-role Send Messages allow in
+`#welcome` and `#changelog` themselves (this session's harness had refused to let the orchestrator
+grant a permission change itself). Second `role-picker --execute` posted three messages:
+`1554222135575052399`, `1554222137286332577`, `1554222138611998793`. A dry run afterward reported
+"Role picker already present in #welcome: message id 1554222138611998793." Re-confirmed read-only
+during this recording pass: `node scripts/discord-bot.mjs role-picker` (no `--execute`) printed
+exactly that same line and message id.
+
+**6. `#changelog` update not posted.** The drafted copy (below) was staged but the harness blocked
+the orchestrator's write to Discord (External System Writes) before an `--execute` attempt was
+even made. Recorded verbatim in `docs/DISCORD-SEED.md`'s `### Copy: role picker` companion section
+and marked "pending (developer to post)" — see that file. This supersedes 05-08's own two-line
+draft (SlopMonster 5/5 on the new three-line text).
+
+#### Sign-off
+
+**Date:** 2026-09-28.
+
+**COMM-01 verdict (role picker): met, for the mechanism.** The interactions endpoint verifies
+Ed25519 signatures, refuses forged/replayed/out-of-scope/non-allowlisted requests (Task 1 and 2's
+tests), and on production the endpoint switch, command retirement and picker post all succeeded
+(rows 3–5 above). Two items are explicitly **pending, not passed:**
+
+- **`#changelog` post** — blocked by the harness's External System Writes restriction before any
+  Discord-side attempt; the copy is staged and ready (`docs/DISCORD-SEED.md`). Pending: the
+  developer posts it by hand.
+- **Human tap-test backstop** (the plan's `must_haves.truths` backstop item and Task 4's
+  `<human-check>`) — a phone tap on Mage/Healer/`/raid` in `#welcome` by a real, non-owner member
+  has not been performed this session. Pending: the developer (or a second account) runs it and
+  records the outcome.
+
+Neither pending item blocks the mechanism itself, which is proven by the automated probes, the
+retirement re-list, and the picker's own re-post-detection dry run (rows 1–5 above) — but the plan's
+own success criteria are not fully closed until both are done.
+
+No webhook URL and no bot-token-shaped string appear anywhere in this addendum.

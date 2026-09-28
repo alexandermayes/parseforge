@@ -69,3 +69,52 @@ explicit, reasoned opt-out rather than an omission.
 - **INTEGRATE:** 8 capabilities — the full realistic surface of an incoming webhook for this use case.
 - **OPT-OUT:** 24 capabilities, each with a stated reason.
 - **Un-decided:** none.
+
+## Addendum — D-12 role picker (2026-09-28)
+
+Plan 05-10. The developer's D-12 decision ("Buttons via parseforge.gg") — and, for the one-off
+`#announcements` purge below, D-11 — moves part of the "Bot-token capabilities" surface this
+matrix originally declined (see that table above, still unchanged) from OPT-OUT to INTEGRATE.
+This addendum records the subtraction for the new surface only; it does not revise the original
+tables above, which stay accurate for the webhook-only integration they describe.
+
+### Discord HTTP Interactions (new surface — bot-token, application-owned)
+
+| capability | decision | reason |
+|---|---|---|
+| Bot user + `Authorization: Bot <token>` | INTEGRATE (was OPT-OUT above) | D-12: role changes need a bot identity; the token lives only in `DISCORD_BOT_TOKEN` (Vercel Production), never printed or logged |
+| Receive interaction (`PING`, type 1) | INTEGRATE | Discord's own endpoint-validation handshake; `verifyDiscordSignature` must pass before any reply |
+| Receive interaction (`MESSAGE_COMPONENT`, type 3) | INTEGRATE | Every role-picker button tap |
+| Receive interaction (`APPLICATION_COMMAND`, type 2) | INTEGRATE (retirement reply only) | Only to answer a stale `/raid` or `/analyze` invocation with an ephemeral pointer to parseforge.gg — no new command logic |
+| Signature verification (Ed25519 over timestamp + raw body) | INTEGRATE | `lib/discord-interactions.ts` `verifyDiscordSignature`; the trust boundary for the entire route (T-05-G28) |
+| Ephemeral response (type 4, `flags: 64`) | INTEGRATE | Every reply — role confirmation, refusal, error and retirement message is visible only to the tapping member |
+| `PUT`/`DELETE /guilds/{guild}/members/{user}/roles/{role}` | INTEGRATE | The role toggle itself, allowlist-checked against `lib/discord-roles.json` (T-05-G30) |
+
+### One-off bot operations (plans 05-08 and 05-10, not a standing capability)
+
+| capability | decision | reason |
+|---|---|---|
+| `PATCH /applications/@me` (`interactions_endpoint_url`) | INTEGRATE, one-off | Plan 05-10 Task 4: switches every interaction for this application to parseforge.gg. Not repeated unless the endpoint moves |
+| `PUT /applications/{app}/commands` and `.../guilds/{guild}/commands` (bulk-overwrite, empty list) | INTEGRATE, one-off | Plan 05-10 Task 4: retires `/raid` and `/analyze`. Restore path: re-register from `bot/src/index.ts` |
+| `POST /channels/{id}/messages` (creating a message) | INTEGRATE, one-off | The three role-picker messages in `#welcome` (plan 05-10); plan 05-08's `#changelog` post (drafted, not yet posted — see `docs/DISCORD-SEED.md`) |
+| Bulk delete (`POST /channels/{id}/messages/bulk-delete`) | INTEGRATE, one-off, deferred | Plan 05-08's D-11 (b) `#announcements` backlog purge — dry-run only this session, deferred to the developer with an exact command and deadline (`docs/DISCORD-SEED.md`) |
+
+### Still opted out (unchanged from D-12/D-11's own scope)
+
+| capability | decision | reason |
+|---|---|---|
+| Direct messages | OPT-OUT | Unchanged — moving feedback *out* of DMs is still COMM-01's point; nothing in D-12 sends a DM |
+| Gateway / realtime connection | OPT-OUT | Unchanged — HTTP interactions need no persistent connection; the old gateway bot in `bot/` is offline and its commands are retired, not replaced with a new gateway consumer |
+| New slash commands | OPT-OUT | D-12 retires `/raid` and `/analyze` rather than porting or adding any; the interactions endpoint answers only `PING`, component taps, and stale command invocations |
+| Modals and select menus | OPT-OUT | Not needed — buttons alone cover class/raid-role/version toggles within Discord's 5-per-row, 5-row limit |
+| Webhook management (create/patch/delete) | OPT-OUT | Unchanged — the announcements webhook (05-01) stays a separate, lower-privilege surface; D-12 does not touch it |
+| OAuth2 account linking | OPT-OUT | Unchanged — still not applicable; ParseForge has no user accounts to link |
+
+### Summary (this addendum)
+
+- **INTEGRATE (standing):** 7 capabilities — the interactions-endpoint surface plan 05-10 ships as a
+  running feature.
+- **INTEGRATE (one-off):** 4 capabilities — application/command/message operations run once (or
+  deferred once) per plans 05-08/05-10, not standing capabilities.
+- **OPT-OUT (reaffirmed):** 6 capabilities from the original bot-token table stay declined under
+  D-12's own narrower scope.
