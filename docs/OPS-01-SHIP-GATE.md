@@ -5888,4 +5888,9 @@ Neither pending item blocks the mechanism itself, which is proven by the automat
 retirement re-list, and the picker's own re-post-detection dry run (rows 1–5 above) — but the plan's
 own success criteria are not fully closed until both are done.
 
+**Correction (2026-09-28, later the same day):** the `#changelog` item above is now **done** — the
+ParseForge app posted the update (message `1554222955083464776`) after the developer asked directly
+("Can you please do it for me. The app should be posting itself"); the earlier block was the
+harness's, lifted by that instruction. Only the human tap-test backstop remains pending.
+
 No webhook URL and no bot-token-shaped string appear anywhere in this addendum.

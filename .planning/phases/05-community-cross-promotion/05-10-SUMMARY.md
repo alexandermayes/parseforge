@@ -308,3 +308,11 @@ Two items are still open, both named explicitly rather than folded into a false 
 ---
 *Phase: 05-community-cross-promotion*
 *Completed: 2026-09-28*
+
+## Post-summary correction (orchestrator, 2026-09-28)
+
+The `#changelog` update recorded above as "NOT posted / pending" was posted later the same day by the
+ParseForge app (message `1554222955083464776`) on the developer's direct instruction. The executor was
+briefed before that retry, so its record said pending. `docs/DISCORD-SEED.md` and the OPS-01
+role-picker addendum carry the correction. Still pending: the human phone tap-test.
+

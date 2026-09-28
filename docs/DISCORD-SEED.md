@@ -178,8 +178,11 @@ Message ids: `1554222135575052399`, `1554222137286332577`, `1554222138611998793`
 ### Copy: updated #changelog post (role picker)
 
 Drafted 2026-09-28 (plan 05-10, D-12). Supersedes 05-08's two-line draft above (SlopMonster 5/5).
-**Pending (developer to post)** — the harness blocked the orchestrator's write to Discord (External
-System Writes) before an `--execute` attempt was even made; not posted this session:
+**Posted 2026-09-28 by the ParseForge app** (message `1554222955083464776`, `#changelog`), via
+`node scripts/discord-bot.mjs post --channel changelog --file … --execute`, after the developer said
+"Can you please do it for me. The app should be posting itself". A first attempt had been blocked by
+the harness (External System Writes); the retry on the developer's direct instruction went through.
+Channel names are real `<#id>` links in the live post:
 
 ```
 **September 28**
