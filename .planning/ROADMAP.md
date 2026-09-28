@@ -275,7 +275,7 @@ Plans:
   4. New public reports auto-post to Discord, and the post unfurls with the Phase 3 roast card.
   5. Cross-promo links and Discord entry points are instrumented in PostHog and GSC-verified as crawlable real `<a>` links that do not leak PageRank badly or break the sitemap (OPS-01 gate).
 
-**Plans**: 7/10 plans executed — 4 executed; 05-05 through 05-10 are gap closure for UAT G-05-16, WINDOWS #28 (the `#announcements` crawler flood) and the 2026-09-28 role-picker follow-up (D-12) (pending)
+**Plans**: 8/10 plans executed — 4 executed; 05-05 through 05-10 are gap closure for UAT G-05-16, WINDOWS #28 (the `#announcements` crawler flood) and the 2026-09-28 role-picker follow-up (D-12) (pending)
 
 Plans:
 **Wave 1**
@@ -304,7 +304,7 @@ Plans:
 
 **Wave 6** *(gap closure — blocked on Wave 5 completion; added 2026-09-28 for D-11)*
 
-- [ ] 05-09-PLAN.md — crawler filter: an `/analyze` render only schedules the Discord announcement for a person's browser (crawlers, unfurlers incl. Discordbot, headless browsers, scripts and UA-less requests never do), every decision logged as `discord_announce_gate` with `ua_class`; 05-05 invariants and the sitemap pipeline untouched; no deploy
+- [x] 05-09-PLAN.md — crawler filter: an `/analyze` render only schedules the Discord announcement for a person's browser (crawlers, unfurlers incl. Discordbot, headless browsers, scripts and UA-less requests never do), every decision logged as `discord_announce_gate` with `ua_class`; 05-05 invariants and the sitemap pipeline untouched; no deploy
 
 **Wave 7** *(gap closure — blocked on Wave 6 completion; amended 2026-09-28 for D-11)*
 
@@ -389,7 +389,7 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 4 → 5 → 6 → 7 �
 | 2.1. PostHog Consent Gate Hotfix (INSERTED) | 8/8 | Complete    | 2026-09-15 |
 | 3. Share Loop | 10/10 | Complete    | 2026-09-19 |
 | 4. Ads Live | 6/7 | In Progress|  |
-| 5. Community & Cross-Promotion | 7/10 | In Progress|  |
+| 5. Community & Cross-Promotion | 8/10 | In Progress|  |
 | 6. Discoverability & Content | 0/TBD | Not started | - |
 | 7. Redesign, De-bloat & Hardening | 0/TBD | Not started | - |
 | 8. WoW Forever Readiness (F0) | 0/TBD | Not started | - |
