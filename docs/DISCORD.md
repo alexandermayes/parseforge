@@ -92,10 +92,18 @@ so links already shared keep working — the site stops linking it once plan 05-
   The homepage's "Recently Analyzed Reports" list, the sitemap, and any build or ISR revalidation
   render never post. Before that fix the hourly homepage revalidation could post featured reports;
   the fix reaches production with plan 05-08's deploy.
+- Only a person's browser can start a post (D-11, plan 05-09): a request from a search, AI or SEO
+  crawler, a link unfurler (Discordbot included — an unfurl is not a person viewing the report), a
+  headless browser, a command-line client, or with no user agent never posts. Every decision logs one
+  `discord_announce_gate` line carrying `ua_class` (`bot` or `human`) and, for bots, a vendor label
+  from a fixed list — never the raw user agent. This filter reaches production with plan 05-08's
+  deploy.
 - Each report posts at most once, ever (`markAnnouncedOnce`, Redis key `pf:discord_posted:{code}`).
   Deleting a card in Discord does not re-arm it.
 - `#announcements` being read-only for `@everyone` does not stop the webhook — a webhook is not a
-  member. Plan 05-08's post-deploy backfill is the live confirmation.
+  member. Plan 05-08's post-deploy trigger proof, checked against the `discord_announce_gate` logs
+  and the backlog purge, is the live confirmation — both backfill cards were already posted before
+  that deploy.
 
 ## The webhook
 
