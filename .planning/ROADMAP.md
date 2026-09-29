@@ -25,7 +25,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 3: Share Loop** - Roast/award cards, per-player permalinks, share CTA that survives later phases (completed 2026-09-19)
 - [ ] **Phase 4: Ads Live** - AdSense in reserved, consent-gated slots that never crowd the core flow
 - [ ] **Phase 5: Community & Cross-Promotion** - Dedicated Discord, LootList+ two-way links, auto-posted reports
-- [ ] **Phase 5.1: ParseForge Discord bot — LootList+ parity** (INSERTED) - To be scoped at /gsd-discuss-phase 05.1
+- [ ] **Phase 05.1: ParseForge Discord bot — LootList+ parity** (INSERTED) - One always-on Railway bot: feedback → GitHub issues with fix follow-ups, ops digest, /help, /analyze + /raid (reverses 05 D-12)
 - [ ] **Phase 6: Discoverability & Content** - Programmatic pages, fixed guides, CTR metadata, structured data
 - [ ] **Phase 7: Redesign, De-bloat & Hardening** - Route-by-route visual overhaul behind an SEO gate; CSP enforcing
 - [ ] **Phase 8: WoW Forever Readiness (F0)** - Data-free prep so Forever support becomes "add rows + record fixtures" once WCL/wago expose it (queued 2026-09-19; unblocked, may be pulled forward)
@@ -323,14 +323,56 @@ Plans:
 
 ### Phase 05.1: ParseForge Discord bot — LootList+ parity (INSERTED)
 
-**Goal:** [Urgent work - to be planned]
+**Goal:** ParseForge's Discord members get everything LootList+'s bot gives its members: feedback that becomes tracked GitHub issues and reports back when fixed, a daily ops digest, a /help for product questions, and in-Discord /analyze + /raid. One always-on bot on Railway runs all of it.
 **Requirements**: TBD
 **Depends on:** Phase 5
-**Plans:** 0 plans
+**Success Criteria** (what must be TRUE):
+
+  1. A new #feedback forum post, or Zev's 🐛/💡 reaction on any message, files exactly one issue on alexandermayes/parseforge. The issue has the message text and a Discord link but no member name. Closing it posts the fix in the thread and retitles it (FIXED)/(SHIPPED), and a fixed bug nudges Zev in the private #ops channel.
+  2. A daily digest lands in #ops and files any #feedback post missed while the bot was down, without duplicating ones already filed.
+  3. /help answers product questions from a knowledge base seeded from ParseForge's own guides/FAQ/docs. It declines parse or gameplay advice, hands off when unsure, and posts drafts for uncovered questions to #ops for ✅/🗑️ review.
+  4. /analyze, /raid and fight-link replies work again as public replies. Per-member cooldowns and a server-wide daily cap keep Anthropic spend and the site's WCL quota bounded.
+  5. One bot on Railway answers every interaction, including the existing #welcome role-picker buttons. parseforge.gg's interactions route and its Vercel Discord secrets are removed, the bot's Redis keys never touch the sitemap pipeline, and bot activity is measured per OPS-01.
+
+**Plans:** 10 plans
 
 Plans:
+**Wave 1**
 
-- [ ] TBD (run /gsd-plan-phase 05.1 to break down)
+- [ ] 05.1-01-PLAN.md — **Tracer (code)**: package legitimacy gate + one vetted bot install; a `#feedback` forum post becomes one name-free issue and its closure comes back to the thread `(FIXED)`; bot-only `pf:bot:` store with a source gate; commands gated off
+- [ ] 05.1-02-PLAN.md — parseforge.gg's authenticated bot lane: `/api/analyze`, `/api/raid-overview`, `/api/report` limited per Discord member under a bot-wide ceiling, failing closed (no deploy)
+
+**Wave 2** *(blocked on 05.1-01)*
+
+- [ ] 05.1-03-PLAN.md — **Tracer (production)**: Railway config + preflight tooling, go-ahead, labels and two private channels (`#ops`, the new forum), Railway deploy, first real public issue filed and closed back into its thread; OPS-01 Part 8 opened
+
+**Wave 3** *(blocked on 05.1-03 — D-03)*
+
+- [ ] 05.1-04-PLAN.md — Zev's 🐛/💡 from any channel (Developer only, relabel), Feature tag, Claude titles and duplicate hints, reopen, the private `#ops` Bug Hunter nudge with reporter retention, daily digest and start-up backfill
+
+**Wave 4** *(blocked on 05.1-04)*
+
+- [ ] 05.1-05-PLAN.md — role picker in the bot on the same `custom_id`s, roles generated into `bot/src` by `scripts/build-bot-data.mjs` and drift-checked in the root `npm test`
+
+**Wave 5** *(blocked on 05.1-05 and 05.1-02)*
+
+- [ ] 05.1-06-PLAN.md — `/analyze`, `/raid` and fight-link replies restored behind a Redis cooldown and a fail-closed daily cap, in the bot lane
+
+**Wave 6** *(blocked on 05.1-06)*
+
+- [ ] 05.1-07-PLAN.md — `/help`: product-only answers from a KB seeded from the site's guides, FAQ and public Discord copy; gameplay redirect; handoff to Zev; drafts reviewed ✅/🗑️ in `#ops`
+
+**Wave 7** *(blocked on 05.1-07)*
+
+- [ ] 05.1-08-PLAN.md — go-ahead + Railway deploy (commands still off); `#feedback` opened as the forum, old channel archived read-only unless the developer chooses otherwise; D-16 numbers documented
+
+**Wave 8** *(blocked on 05.1-08)*
+
+- [ ] 05.1-09-PLAN.md — the D-05 cutover relay: bot-lane site deploy + `BOT_INTERNAL_API_KEY`, clear the Interactions Endpoint URL, real picker tap, then commands on; `/help` model chosen with its cost shown
+
+**Wave 9** *(blocked on 05.1-09)*
+
+- [ ] 05.1-10-PLAN.md — D-08: delete parseforge.gg's interactions route/library/tests, separate site deploy, remove `DISCORD_BOT_TOKEN`/`DISCORD_PUBLIC_KEY` from Vercel, OPS-01 Part 8 sign-off
 
 ### Phase 6: Discoverability & Content
 
@@ -402,7 +444,7 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 4 → 5 → 5.1 → 6
 | 3. Share Loop | 10/10 | Complete    | 2026-09-19 |
 | 4. Ads Live | 6/7 | In Progress|  |
 | 5. Community & Cross-Promotion | 10/10 | In Progress|  |
-| 5.1. ParseForge Discord bot — LootList+ parity (INSERTED) | 0/TBD | Not started | - |
+| 05.1. ParseForge Discord bot — LootList+ parity (INSERTED) | 0/10 | Planned | - |
 | 6. Discoverability & Content | 0/TBD | Not started | - |
 | 7. Redesign, De-bloat & Hardening | 0/TBD | Not started | - |
 | 8. WoW Forever Readiness (F0) | 0/TBD | Not started | - |

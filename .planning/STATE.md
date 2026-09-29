@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 current_phase: 05
 current_phase_name: Community & Cross-Promotion
 status: verifying
-stopped_at: Phase 05.1 context gathered
-last_updated: "2026-09-28T22:50:19.696Z"
+stopped_at: Phase 05.1 planned (10 plans, 9 waves) — ready to execute
+last_updated: "2026-09-29T00:48:07.337Z"
 last_activity: 2026-09-28
 last_activity_desc: Phase 05 gap closure verified — human_needed (3 items)
-state_head: ee5280c96bc7f02cb5048e00f0d366b1afc48351
+state_head: 297cb98f879ae60933f4bf2022c52ccb1a6251da
 progress:
   total_phases: 10
   completed_phases: 4
-  total_plans: 53
+  total_plans: 63
   completed_plans: 53
   percent: 40
 ---
@@ -28,6 +28,7 @@ See: .planning/PROJECT.md (updated 2026-09-19 after Phase 3)
 ## Current Position
 
 Phase: 05 (Community & Cross-Promotion) — VERIFYING
+Next: Phase 05.1 (ParseForge Discord bot — LootList+ parity) — PLANNED, 10 plans in 9 waves, ready to execute (current phase stays 05 until 05-UAT tests 18-20 close, per 05.1-CONTEXT.md; 05.1's #welcome/#feedback production cutovers are gated on the same UAT items)
 Plan: 10 of 10
 Status: Verification human_needed — 05-UAT.md tests 18-20 pending (PostHog/GSC figures, role-picker tap test, #announcements purge before 2026-10-09T21:48Z)
 Last activity: 2026-09-28 — gap closure 05-05..05-10 executed, deployed (fd8e9ba, 8165d97), code-reviewed (0 critical / 7 warning), verified
@@ -237,6 +238,7 @@ Manual follow-ups (not todos): (1) AdSense → Privacy & messaging → European 
 
 - Phase 2.1 inserted after Phase 2: PostHog Consent Gate Hotfix — cookieless_mode on_reject dropped all PENDING-consent capture since the Phase 1 deploy (2026-09-06); server-side geo opt-in for non-EEA, live-traffic OPS-01 re-verification (URGENT)
 - Phase 05.1 inserted after Phase 5: ParseForge Discord bot — LootList+ parity (URGENT)
+- Phase 05.1 edited: edited fields: goal, success_criteria, summary line (from 05.1-CONTEXT.md)
 
 ## Deferred Items
 
