@@ -6,6 +6,7 @@
 import { BUG_LABELS } from "./util/constants.js";
 import { createIssue as ghCreateIssue, GitHubError, type CreatedIssue } from "./util/github.js";
 import { logEvent } from "./util/log.js";
+import { sanitizeForPublic } from "./util/sanitize.js";
 import { getStore, isStoreConfigured, type BotStore } from "./util/store.js";
 
 // ─── Structural message type ─────────────────────────────────────────
@@ -82,9 +83,9 @@ export function isForumStarter(message: FeedbackMessage): boolean {
 const TITLE_MAX_CHARS = 120;
 
 export function buildIssueTitle(threadName: string): string {
-  const trimmed = threadName.trim();
-  if (!trimmed) return "Discord feedback";
-  return trimmed.slice(0, TITLE_MAX_CHARS);
+  const sanitized = sanitizeForPublic(threadName);
+  if (!sanitized) return "Discord feedback";
+  return sanitized.slice(0, TITLE_MAX_CHARS);
 }
 
 function sourceLine(source: string): string {
@@ -101,9 +102,10 @@ export interface BuildIssueBodyInput {
 }
 
 export function buildIssueBody(input: BuildIssueBodyInput): string {
+  const sanitizedContent = sanitizeForPublic(input.content);
   const lines = [
     "## Description",
-    input.content.trim() || "(no message text)",
+    sanitizedContent || "(no message text)",
     "",
     "## Details",
     `- **Source:** ${sourceLine(input.source)}`,
@@ -140,6 +142,7 @@ export interface FileFeedbackInput {
 export interface FileFeedbackResult {
   issueNumber: number | null;
   deduped: boolean;
+  inFlight?: boolean;
 }
 
 export interface FileFeedbackDeps {
@@ -163,11 +166,22 @@ export async function fileFeedback(
 ): Promise<FileFeedbackResult | null> {
   const { message, source, labels } = input;
 
-  if (message.author?.bot) return null;
-  if (!message.guild) return null; // DMs ignored
+  // The author's tag, username, global name and display name are never read
+  // anywhere in this module (D-10) — only the id, below, for `setReporter`.
+  if (message.author?.bot) {
+    logEvent("feedback_skipped", { reason: "bot_author" });
+    return null;
+  }
+  if (!message.guild) {
+    logEvent("feedback_skipped", { reason: "dm" });
+    return null;
+  }
 
   const store = deps.store ?? getStore();
-  if (!store) return null;
+  if (!store) {
+    logEvent("feedback_skipped", { reason: "not_configured" });
+    return null;
+  }
 
   const existing = await store.getFeedback(message.id);
   if (existing) {
@@ -179,6 +193,14 @@ export async function fileFeedback(
   if (!text && message.attachments.size === 0 && !forumStarter) {
     logEvent("feedback_skipped", { reason: "empty" });
     return null;
+  }
+
+  // Claim before doing any GitHub work (D-09) — a repeated gateway event, a
+  // restart, or two concurrent handlers for the same message all race this
+  // one atomic set-if-absent; only the winner may call GitHub.
+  const claimed = await store.claimFeedback(message.id);
+  if (!claimed) {
+    return { issueNumber: null, deduped: true, inFlight: true };
   }
 
   const title = forumStarter ? buildIssueTitle(message.channel.name ?? "") : buildIssueTitle(text);
@@ -197,6 +219,7 @@ export async function fileFeedback(
   try {
     issue = await deps.createIssue({ title, body, labels });
   } catch (err) {
+    await store.releaseFeedbackClaim(message.id);
     const status = err instanceof GitHubError ? err.status : undefined;
     logEvent("feedback_error", { stage: "create_issue", status });
     return null;

@@ -1,11 +1,12 @@
 // D-07: the ONLY file in bot/src that constructs the Upstash Redis client.
 // Every key the bot reads or writes starts with `pf:bot:` and is built only
 // by `botKey` — this keeps the bot's state entirely separate from
-// parseforge.gg's sitemap pipeline (`pf:recent_reports`, the
-// `usingSharedCache` gate) and its own cache/announce/rate-limit key
-// prefixes, all of which live in the shared Upstash Redis. Later plans build
-// their own keys with `createStore`'s primitives and `botKey` — they should
-// never need to edit this file.
+// parseforge.gg's own sitemap pipeline and its cache/announce/rate-limit key
+// prefixes, all of which live in the same shared Upstash Redis. Later plans
+// build their own keys with `createStore`'s primitives and `botKey` — they
+// should never need to edit this file. (Deliberately not naming the site's
+// own gate/key literals here — the source-gate test in store.test.ts checks
+// for exactly those strings across bot/src.)
 
 import { Redis } from "@upstash/redis";
 
@@ -71,6 +72,10 @@ export interface FeedbackRecord {
 }
 
 const NINETY_DAYS_SECONDS = 90 * 24 * 60 * 60;
+// Longer than plan 05.1-04's 48-hour backfill window, so a crash between
+// creating a GitHub issue and recording it can never be re-filed by a
+// backfill sweep.
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface BotStore {
   // ─── Generic primitives — every method routes through botKey ───
@@ -103,6 +108,10 @@ export interface BotStore {
   setReporter(messageId: string, userId: string): Promise<void>;
   getReporter(messageId: string): Promise<string | null>;
   deleteReporter(messageId: string): Promise<void>;
+
+  // ─── Claim helpers (D-09 dedupe-once) ───
+  claimFeedback(messageId: string): Promise<boolean>;
+  releaseFeedbackClaim(messageId: string): Promise<void>;
 }
 
 /** Builds a `BotStore` over any `KvClient` — production Redis or a test fake. */
@@ -202,6 +211,17 @@ export function createStore(kv: KvClient): BotStore {
     async deleteReporter(messageId) {
       await kv.del(botKey("feedback", "reporter", messageId));
     },
+
+    async claimFeedback(messageId) {
+      const result = await kv.set(botKey("feedback", "claim", messageId), "1", {
+        nx: true,
+        px: SEVEN_DAYS_MS,
+      });
+      return result !== null;
+    },
+    async releaseFeedbackClaim(messageId) {
+      await kv.del(botKey("feedback", "claim", messageId));
+    },
   };
 }
 
@@ -214,7 +234,7 @@ function buildClient(): Redis | null {
   return new Redis({ url, token });
 }
 
-/** True when a shared Redis is configured for the bot (mirrors the site's `usingSharedCache`). */
+/** True when a shared Redis is configured for the bot (same env-var gate the root app uses). */
 export function isStoreConfigured(): boolean {
   const url = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL ?? "";
   const token = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN ?? "";
