@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 05
 current_phase_name: Community & Cross-Promotion
 status: verifying
-stopped_at: Completed 05.1-02-PLAN.md
-last_updated: "2026-09-29T01:06:44.450Z"
+stopped_at: Completed 05.1-01-PLAN.md
+last_updated: "2026-09-29T18:51:30.028Z"
 last_activity: 2026-09-28
 last_activity_desc: Phase 05 gap closure verified — human_needed (3 items)
-state_head: 761510e60d65e2df06349734fb8cfb32fae8a330
+state_head: 622816bb16e953a15ca4f1f97e1f0212b4281d66
 progress:
   total_phases: 10
   completed_phases: 4
   total_plans: 63
-  completed_plans: 54
+  completed_plans: 55
   percent: 40
 ---
 
@@ -116,6 +116,7 @@ Progress: [████░░░░░░] 40% (4/8 phases incl. 2.1; 36/36 plan
 | Phase 05 P08 | ~50min | 3 tasks | 5 files |
 | Phase 05 P10 | ~20min (continuation) | 2 tasks | 4 files |
 | Phase 05.1 P02 | 12min | 2 tasks | 7 files |
+| Phase 05.1 P01 | 70min | 3 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -193,6 +194,7 @@ Recent decisions affecting current work:
 - [Phase 05]: [Phase 05]: 05-10: Deployed the role picker to production (dpl_4tCBF3LquhZkqkSrwscmuZ3YTUi2, commit 8165d97) on the developer's verbatim in-session go-ahead ("deply role picker", typo included, recorded honestly rather than normalized); Interactions Endpoint URL now points parseforge.gg at /api/discord/interactions, /raid and /analyze are unregistered, and the picker is live in #welcome (message ids 1554222135575052399, 1554222137286332577, 1554222138611998793).
 - [Phase 05]: [Phase 05]: 05-10: The #changelog post announcing the role picker and the human phone tap-test backstop are both recorded pending, not passed -- the #changelog write was blocked by this session's own harness (External System Writes) before any Discord-side attempt, and the tap-test needs a real member's device. Neither blocks the mechanism itself, which is proven live by automated probes and re-list/re-post-detection checks.
 - [Phase 05]: [Phase 05.1 / 05.1-02]: Shipped lib/rate-limit.ts's checkCallerRateLimit/isAuthenticatedBotRequest (D-16) — the bot's authenticated calls to /api/analyze, /api/raid-overview and /api/report/{code} are limited per Discord member (bot-member, 12/60s) plus one all-bot ceiling (bot-aggregate, 120/60s) instead of by its one shared Railway IP; every unauthenticated or mismatched request still takes the unchanged per-IP path. 15/15 tests, root gate green, no deploy (BOT_INTERNAL_API_KEY is a name-only .env.example placeholder; plan 05.1-09 provisions and deploys it).
+- [Phase 05]: [Phase 05.1 / 05.1-01] Shipped the phase tracer end to end against fakes: fileFeedback (claim-once, name-free D-09/D-10 filing) and runClosureSweep/scheduleClosureSweep (idempotent D-11 thread reply+rename) live in bot/src, with a pf:bot:-prefixed store (D-07) as the sole Upstash client constructor and a source gate proving no bot file touches the site's sitemap/cache/announce/rate-limit keys or reaches outside bot/. 16/16 tests, bot tsc/build/lint clean, root tsc clean, no file outside bot/ touched. Approved dependency versions confirmed byte-for-byte: discord.js 14.27.0, @upstash/redis 1.39.0, @anthropic-ai/sdk 0.129.0, vitest 4.1.11.
 
 ### Pending Todos
 
@@ -255,6 +257,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-09-29T01:05:36.993Z
-Stopped at: Completed 05.1-02-PLAN.md
+Last session: 2026-09-29T18:51:29.797Z
+Stopped at: Completed 05.1-01-PLAN.md
 Resume file: None
