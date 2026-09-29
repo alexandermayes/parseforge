@@ -22,3 +22,17 @@ export const ROLE_EMOJI: Record<string, string> = {
   Caster: "\u{1F525}",
   Physical: "\u{2694}\u{FE0F}",
 };
+
+// ─── Discord feedback → GitHub loop (D-01/D-03/D-09/D-11) ────────────
+
+/** ParseForge's Discord guild (public id, not a secret). */
+export const PARSEFORGE_GUILD_ID = "1552413469301678122";
+
+/** The one role allowed to trigger reaction-based filing (D-09). */
+export const DEVELOPER_ROLE_ID = "1553974788224192533";
+
+/** Labels applied to a GitHub issue filed from a bug report. */
+export const BUG_LABELS = ["bug", "user-feedback", "discord-source"];
+
+/** Labels applied to a GitHub issue filed from a feature request. */
+export const FEATURE_LABELS = ["enhancement", "user-feedback", "discord-source"];

@@ -1,0 +1,140 @@
+// fetch-based GitHub REST client scoped to GITHUB_REPO (owner/repo). Ported
+// from LootList+'s discord-bot/feedback.js `createGithubIssue` and
+// closures.js `fetchRecentIssues` — see 05.1-PATTERNS.md.
+//
+// The token is read at call time (never captured in a closure at module
+// load), and any thrown error carries only the HTTP status and GitHub's own
+// `message` field — never the token, a request header, or the request body.
+
+const GITHUB_API_BASE = "https://api.github.com";
+const REQUEST_TIMEOUT_MS = 10_000;
+
+export type FetchLike = typeof fetch;
+
+export class GitHubError extends Error {
+  readonly status: number;
+
+  constructor(status: number, githubMessage: string) {
+    super(`GitHub API error (${status}): ${githubMessage}`);
+    this.name = "GitHubError";
+    this.status = status;
+  }
+}
+
+/** True when both GITHUB_TOKEN and GITHUB_REPO are set. */
+export function isGithubConfigured(): boolean {
+  return Boolean(process.env.GITHUB_TOKEN && process.env.GITHUB_REPO);
+}
+
+function headers(): Record<string, string> {
+  const token = process.env.GITHUB_TOKEN ?? "";
+  return {
+    Accept: "application/vnd.github+json",
+    Authorization: `Bearer ${token}`,
+    "X-GitHub-Api-Version": "2022-11-28",
+  };
+}
+
+async function request(
+  path: string,
+  init: RequestInit,
+  fetchImpl: FetchLike = fetch,
+): Promise<unknown> {
+  const repo = process.env.GITHUB_REPO ?? "";
+  const res = await fetchImpl(`${GITHUB_API_BASE}/repos/${repo}${path}`, {
+    ...init,
+    headers: { ...headers(), ...(init.headers as Record<string, string> | undefined) },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+
+  if (!res.ok) {
+    let message = res.statusText;
+    try {
+      const body = (await res.json()) as { message?: string };
+      if (body?.message) message = body.message;
+    } catch {
+      // Non-JSON error body — fall back to statusText, never the raw text
+      // (which could theoretically echo request content back).
+    }
+    throw new GitHubError(res.status, message);
+  }
+
+  return res.json();
+}
+
+export interface CreateIssueInput {
+  title: string;
+  body: string;
+  labels: string[];
+}
+
+export interface CreatedIssue {
+  number: number;
+  html_url: string;
+}
+
+/** POSTs a new issue to GITHUB_REPO. */
+export async function createIssue(
+  input: CreateIssueInput,
+  fetchImpl?: FetchLike,
+): Promise<CreatedIssue> {
+  const result = await request(
+    "/issues",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    },
+    fetchImpl,
+  );
+  const issue = result as CreatedIssue;
+  return { number: issue.number, html_url: issue.html_url };
+}
+
+export interface RecentIssue {
+  number: number;
+  html_url: string;
+  state: string;
+  state_reason: string | null;
+  labels: string[];
+}
+
+interface RawIssue {
+  number: number;
+  html_url: string;
+  state: string;
+  state_reason: string | null;
+  labels: Array<{ name: string } | string>;
+  pull_request?: unknown;
+}
+
+/**
+ * Lists issues in `GITHUB_REPO` matching `state` and updated since `sinceIso`,
+ * filtered to `discord-source` and with pull requests removed (the `/issues`
+ * endpoint also returns PRs).
+ */
+export async function listRecentIssues(
+  state: "open" | "closed",
+  sinceIso: string,
+  fetchImpl?: FetchLike,
+): Promise<RecentIssue[]> {
+  const params = new URLSearchParams({
+    state,
+    labels: "discord-source",
+    since: sinceIso,
+    per_page: "100",
+  });
+  const result = (await request(`/issues?${params.toString()}`, { method: "GET" }, fetchImpl)) as
+    | RawIssue[]
+    | undefined;
+  if (!Array.isArray(result)) return [];
+  return result
+    .filter((issue) => !issue.pull_request)
+    .map((issue) => ({
+      number: issue.number,
+      html_url: issue.html_url,
+      state: issue.state,
+      state_reason: issue.state_reason,
+      labels: issue.labels.map((label) => (typeof label === "string" ? label : label.name)),
+    }));
+}

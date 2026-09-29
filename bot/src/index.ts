@@ -2,7 +2,9 @@ import "dotenv/config";
 import {
   ActivityType,
   Client,
+  Events,
   GatewayIntentBits,
+  Partials,
   REST,
   Routes,
   SlashCommandBuilder,
@@ -15,12 +17,28 @@ import {
 import { handleRaid } from "./commands/raid.js";
 import { handleAnalyze } from "./commands/analyze.js";
 import { parseWCLUrl } from "./util/parse-url.js";
+import {
+  handleMessageCreate,
+  warnFeedbackMissingOnce,
+  isFeedbackConfigured,
+  type FeedbackMessage,
+} from "./feedback.js";
+import { scheduleClosureSweep, type ClosureClient } from "./closures.js";
+import { logEvent } from "./util/log.js";
 
 const token = process.env.DISCORD_TOKEN;
 const clientId = process.env.DISCORD_CLIENT_ID;
+// D-05: commands and passive link replies stay off until the developer's
+// explicit cutover (plan 05.1-09) — parseforge.gg's interactions route still
+// answers every interaction until then.
+const commandsEnabled = process.env.COMMANDS_ENABLED === "true";
 
-if (!token || !clientId) {
-  console.error("Missing DISCORD_TOKEN or DISCORD_CLIENT_ID in environment");
+if (!token) {
+  console.error("Missing DISCORD_TOKEN in environment");
+  process.exit(1);
+}
+if (commandsEnabled && !clientId) {
+  console.error("Missing DISCORD_CLIENT_ID in environment (required when COMMANDS_ENABLED=true)");
   process.exit(1);
 }
 
@@ -70,12 +88,20 @@ const client = new Client({
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.MessageContent,
+    GatewayIntentBits.GuildMessageReactions,
   ],
+  partials: [Partials.Message, Partials.Reaction, Partials.User],
 });
 
-client.once("ready", (c) => {
+client.once(Events.ClientReady, (c) => {
   console.log(`Logged in as ${c.user.tag}`);
   c.user.setActivity("parseforge.gg", { type: ActivityType.Playing });
+  logEvent("bot_ready", { guild_count: c.guilds.cache.size });
+
+  if (!isFeedbackConfigured()) {
+    warnFeedbackMissingOnce();
+  }
+  scheduleClosureSweep(c as unknown as ClosureClient);
 });
 
 // ─── Cooldowns (in-memory, best-effort) ──────────────────────────────
@@ -141,6 +167,17 @@ const WCL_URL_REGEX =
   /https?:\/\/(?:classic\.)?warcraftlogs\.com\/reports\/[a-zA-Z0-9]+/;
 
 client.on("messageCreate", async (message: Message) => {
+  // The feedback listener gets its own try/catch so a failure there can
+  // never stop the (separately gated) link-reply handler below, or crash
+  // the process on Node 20.
+  try {
+    await handleMessageCreate(message as unknown as FeedbackMessage);
+  } catch (err) {
+    console.error("Feedback listener failed:", err);
+  }
+
+  if (!commandsEnabled) return; // D-05: link replies stay off until cutover
+
   if (message.author.bot) return;
 
   const match = message.content.match(WCL_URL_REGEX);
@@ -180,7 +217,15 @@ client.on("messageCreate", async (message: Message) => {
 });
 
 async function main(): Promise<void> {
-  await registerCommands();
+  // D-05: registration (and thus the /raid, /analyze and future /help
+  // commands) stays off until the developer's explicit cutover — the
+  // gateway must not compete with parseforge.gg's still-live interactions
+  // route until then.
+  if (commandsEnabled) {
+    await registerCommands();
+  } else {
+    console.log("COMMANDS_ENABLED is not \"true\" — skipping slash command registration");
+  }
   await client.login(token);
 }
 
