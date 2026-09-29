@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { wclQuery } from "@/lib/wcl-client";
 import { cachedApiHandler, parseBody, isValidReportCode, badRequest } from "@/lib/api-utils";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkCallerRateLimit } from "@/lib/rate-limit";
 import {
   PLAYER_FULL_DATA_QUERY,
   PLAYER_FULL_DATA_QUERY_HEALING,
@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
   const body = parsed.body;
   const { reportCode, fightId, sourceId } = body;
 
-  const limited = await checkRateLimit(request, "analyze");
+  const limited = await checkCallerRateLimit(request, "analyze");
   if (limited) return limited;
 
   // Validate before building the cache key / querying WCL. Number.isInteger

@@ -142,6 +142,14 @@ export const RATE_LIMITS: Record<string, number> = {
   // Per Discord member (keyed by user id via isRateLimitedKey, not IP) — blunts
   // role-picker click spam before it spends the bot's own Discord rate limit.
   "discord-roles": 10,
+  // D-16: the ParseForge Discord bot's own authenticated lane (lib/rate-limit.ts
+  // checkCallerRateLimit) on /api/analyze, /api/raid-overview and /api/report.
+  // Per Discord member, via the bot's authenticated x-parseforge-bot-key header —
+  // replaces the per-IP bucket only for authenticated bot traffic.
+  "bot-member": 12,
+  // One ceiling across ALL bot traffic on those three routes combined, regardless
+  // of which member is calling — bounds total spend even if member ids are spoofed.
+  "bot-aggregate": 120,
 };
 
 // Cap on fights per /api/cla request. Each selected fight fans out to multiple
