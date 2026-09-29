@@ -149,4 +149,126 @@ describe("checkCallerRateLimit", () => {
     expect(result).toBeNull();
     expect(limitCalls).toContainEqual({ prefix: "rl:analyze", key: "203.0.113.9" });
   });
+
+  it("Test 5: a 31-character BOT_INTERNAL_API_KEY falls through to the per-IP bucket (fail closed, just under the 32-char floor)", async () => {
+    const shortKey = "a".repeat(31);
+    vi.stubEnv("BOT_INTERNAL_API_KEY", shortKey);
+    const { checkCallerRateLimit, BOT_KEY_HEADER } = await loadRateLimit();
+    const request = makeRequest({ [BOT_KEY_HEADER]: shortKey, "x-forwarded-for": "203.0.113.9" });
+
+    const result = await checkCallerRateLimit(request, "analyze");
+
+    expect(result).toBeNull();
+    expect(limitCalls).toContainEqual({ prefix: "rl:analyze", key: "203.0.113.9" });
+  });
+
+  it("Test 6: a same-length but different-content header falls through to the per-IP bucket, never throws", async () => {
+    vi.stubEnv("BOT_INTERNAL_API_KEY", BOT_KEY);
+    const { checkCallerRateLimit, BOT_KEY_HEADER } = await loadRateLimit();
+    const wrongKey = "b".repeat(BOT_KEY.length);
+    const request = makeRequest({ [BOT_KEY_HEADER]: wrongKey, "x-forwarded-for": "203.0.113.9" });
+
+    await expect(checkCallerRateLimit(request, "analyze")).resolves.toBeNull();
+    expect(limitCalls).toContainEqual({ prefix: "rl:analyze", key: "203.0.113.9" });
+  });
+
+  it("Test 7: a different-length header falls through to the per-IP bucket, never throws", async () => {
+    vi.stubEnv("BOT_INTERNAL_API_KEY", BOT_KEY);
+    const { checkCallerRateLimit, BOT_KEY_HEADER } = await loadRateLimit();
+    const request = makeRequest({
+      [BOT_KEY_HEADER]: BOT_KEY + "x",
+      "x-forwarded-for": "203.0.113.9",
+    });
+
+    await expect(checkCallerRateLimit(request, "analyze")).resolves.toBeNull();
+    expect(limitCalls).toContainEqual({ prefix: "rl:analyze", key: "203.0.113.9" });
+  });
+
+  it("Test 8: a valid key with no x-discord-user-id returns 400 and makes no limiter call", async () => {
+    vi.stubEnv("BOT_INTERNAL_API_KEY", BOT_KEY);
+    const { checkCallerRateLimit, BOT_KEY_HEADER } = await loadRateLimit();
+    const request = makeRequest({ [BOT_KEY_HEADER]: BOT_KEY });
+
+    const result = await checkCallerRateLimit(request, "analyze");
+
+    expect(result).not.toBeNull();
+    expect(result!.status).toBe(400);
+    expect(await result!.json()).toEqual({ error: "Missing or invalid caller id." });
+    expect(limitCalls).toHaveLength(0);
+  });
+
+  it.each(["abc", "123", "1".repeat(21)])(
+    "Test 9: a valid key with an invalid caller id (%s) returns 400 and makes no limiter call",
+    async (badId) => {
+      vi.stubEnv("BOT_INTERNAL_API_KEY", BOT_KEY);
+      const { checkCallerRateLimit, BOT_KEY_HEADER, BOT_CALLER_HEADER } = await loadRateLimit();
+      const request = makeRequest({ [BOT_KEY_HEADER]: BOT_KEY, [BOT_CALLER_HEADER]: badId });
+
+      const result = await checkCallerRateLimit(request, "analyze");
+
+      expect(result).not.toBeNull();
+      expect(result!.status).toBe(400);
+      expect(limitCalls).toHaveLength(0);
+    },
+  );
+
+  it("Test 10: bot-aggregate over its limit returns 429 even when bot-member would allow", async () => {
+    vi.stubEnv("BOT_INTERNAL_API_KEY", BOT_KEY);
+    setLimitResult("rl:bot-aggregate", { success: false });
+    setLimitResult("rl:bot-member", { success: true });
+    const { checkCallerRateLimit, BOT_KEY_HEADER, BOT_CALLER_HEADER } = await loadRateLimit();
+    const request = makeRequest({ [BOT_KEY_HEADER]: BOT_KEY, [BOT_CALLER_HEADER]: CALLER_ID });
+
+    const result = await checkCallerRateLimit(request, "analyze");
+
+    expect(result).not.toBeNull();
+    expect(result!.status).toBe(429);
+  });
+
+  it("Test 11: a limiter that throws in the bot path fails open (returns null), matching isRateLimitedKey's contract", async () => {
+    vi.stubEnv("BOT_INTERNAL_API_KEY", BOT_KEY);
+    setLimitResult("rl:bot-member", "throw");
+    const { checkCallerRateLimit, BOT_KEY_HEADER, BOT_CALLER_HEADER } = await loadRateLimit();
+    const request = makeRequest({ [BOT_KEY_HEADER]: BOT_KEY, [BOT_CALLER_HEADER]: CALLER_ID });
+
+    await expect(checkCallerRateLimit(request, "analyze")).resolves.toBeNull();
+  });
+
+  it("Test 12: never logs or echoes the secret, header value, or Discord id — including on the 429 response body", async () => {
+    vi.stubEnv("BOT_INTERNAL_API_KEY", BOT_KEY);
+    setLimitResult("rl:bot-member", { success: false }); // exercise the 429 body path too
+    const { checkCallerRateLimit, BOT_KEY_HEADER, BOT_CALLER_HEADER } = await loadRateLimit();
+    const request = makeRequest({ [BOT_KEY_HEADER]: BOT_KEY, [BOT_CALLER_HEADER]: CALLER_ID });
+
+    const result = await checkCallerRateLimit(request, "analyze");
+    const bodyText = result ? JSON.stringify(await result.json()) : "";
+
+    expect(bodyText).not.toContain(BOT_KEY);
+    expect(bodyText).not.toContain(CALLER_ID);
+    for (const call of logEventMock.mock.calls) {
+      const serialized = JSON.stringify(call);
+      expect(serialized).not.toContain(BOT_KEY);
+      expect(serialized).not.toContain(CALLER_ID);
+    }
+  });
+
+  it("Test 13: works identically for the raid-overview and report buckets — never keyed by IP for an authenticated request", async () => {
+    vi.stubEnv("BOT_INTERNAL_API_KEY", BOT_KEY);
+    const { checkCallerRateLimit, BOT_KEY_HEADER, BOT_CALLER_HEADER } = await loadRateLimit();
+    const request = makeRequest({
+      [BOT_KEY_HEADER]: BOT_KEY,
+      [BOT_CALLER_HEADER]: CALLER_ID,
+      "x-forwarded-for": "203.0.113.5",
+    });
+
+    const raidResult = await checkCallerRateLimit(request, "raid-overview");
+    const reportResult = await checkCallerRateLimit(request, "report");
+
+    expect(raidResult).toBeNull();
+    expect(reportResult).toBeNull();
+    expect(limitCalls.some((c) => c.prefix === "rl:raid-overview")).toBe(false);
+    expect(limitCalls.some((c) => c.prefix === "rl:report")).toBe(false);
+    expect(limitCalls.filter((c) => c.prefix === "rl:bot-aggregate")).toHaveLength(2);
+    expect(limitCalls.filter((c) => c.prefix === "rl:bot-member")).toHaveLength(2);
+  });
 });
