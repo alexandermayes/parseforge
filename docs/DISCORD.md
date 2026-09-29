@@ -49,7 +49,8 @@ The bot's permissions are scoped, not Administrator: View Channels, Send Message
 Message History, Manage Messages, Pin Messages, Manage Channels, Manage Roles, Manage Server, Create
 Invite, Send Messages in Threads, Create Public/Private Threads (OAuth2 scope `bot` +
 `applications.commands`). Its token lives only in `bot/.env` (gitignored, mode 600) — never printed
-or committed.
+or committed. **Added for Phase 5.1:** Manage Threads (retitle members' forum threads on closure)
+and Add Reactions (the ✅ acknowledgement) — see `## The ParseForge bot` below.
 
 The `#welcome` and `#feedback` pinned messages were posted by this bot account (shows Discord's "APP"
 tag next to its name), not the developer's own account.
@@ -132,6 +133,85 @@ Live picker message ids in `#welcome`: `1554222135575052399`, `15542221372863325
 `1554222138611998793`. `docs/OPS-01-SHIP-GATE.md`'s "Addendum — Role picker (D-12)" carries the
 deploy record and post-deploy evidence; `docs/DISCORD-SEED.md`'s `### Copy: role picker` carries
 the exact posted copy.
+
+## The ParseForge bot
+
+Added in Phase 5.1 (D-01..D-16 in `.planning/phases/05.1-parseforge-discord-bot-lootlist-parity/05.1-CONTEXT.md`).
+This reverses Phase 5's D-12: one always-on gateway bot now handles feedback → GitHub issues,
+closure follow-ups, and (in later 05.1 plans) the daily digest, `/help` and the role picker. It is
+the same **ParseForge** Discord application (id `1481197331482153031`) that already holds the
+webhook and the (still-live, until plan 05.1-08's cutover) interactions route.
+
+### Where it runs
+
+Railway service `parseforge-bot`, built from the unchanged `bot/Dockerfile` (the hardened non-root
+image) using `bot/railway.json`'s config-as-code: `DOCKERFILE` builder, `ON_FAILURE` restart
+policy with 10 max retries (D-06). Every Railway deploy is a production deploy and runs only after
+the developer's explicit go-ahead in that session, the same as a Vercel deploy. Never run the bot
+locally with the production `DISCORD_TOKEN` while the Railway service is up — two gateway
+connections on the same token double-handle every event (duplicate replies, duplicate feedback
+filings).
+
+### Variables
+
+Names only — see `bot/.env.example` for the full list and never a value in this file:
+`DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `DISCORD_GUILD_ID`, `PARSEFORGE_API_URL`, `KV_REST_API_URL`,
+`KV_REST_API_TOKEN`, `GITHUB_TOKEN`, `GITHUB_REPO`, `FEEDBACK_CHANNEL_ID`, `OPS_CHANNEL_ID`,
+`COMMANDS_ENABLED`, and, used starting with later 05.1 plans, `ANTHROPIC_API_KEY`, `CLAUDE_MODEL`,
+`HELP_DAILY_CAP`, `ANALYSIS_DAILY_CAP`. `BOT_INTERNAL_API_KEY` (from plan 05.1-09) is the one
+secret this bot shares with Vercel — it authenticates the bot's own calls to parseforge.gg's API
+so they get their own rate-limit lane instead of sharing the bot's one Railway IP with every other
+caller (`lib/rate-limit.ts`).
+
+### Channels
+
+- `#ops` — new, private to the `Developer` role and the bot only (D-04). Carries the digest,
+  `/help` drafts and fix nudges once those plans ship.
+- `feedback` — a new **forum** channel (D-11), private to the `Developer` role and the bot until
+  plan 05.1-08 opens it to everyone. Each post is its own thread; the bot replies with the issue
+  link and later the fix, retitling `(FIXED) …` / `(SHIPPED) …` on close and back on reopen. The
+  old text channel named `#feedback` (see `## Channels` above) is untouched by this plan.
+
+### Permissions
+
+The bot's role keeps the existing scoped list in `## Setup automation` above, plus two added for
+Phase 5.1: **Manage Threads** (to rename members' forum threads on closure) and **Add Reactions**
+(the ✅ acknowledgement on a filed post). The application also needs the privileged **Message
+Content** intent turned on in the Developer Portal (Bot → Privileged Gateway Intents) so the
+gateway can read `#feedback` post text — `node scripts/discord-bot.mjs preflight` reports its
+current state.
+
+### Data the bot keeps
+
+Every key the bot writes lives in the existing Upstash Redis under the `pf:bot:` prefix (D-07);
+`bot/src/util/store.ts` is the only file that constructs the Redis client, and a source-gate test
+(plan 05.1-01) fails the build if any other bot file touches a raw key or the site's own
+`pf:recent_reports` / cache / announce / rate-limit keys. Held under `pf:bot:`:
+
+- the message↔issue↔thread feedback record (D-09)
+- a 7-day claim-once lock per message, so a retried or duplicated event never files twice
+- the reverse GitHub-issue-number → thread lookup the closure sweep reads
+- the private reporter Discord user id per filed issue (D-10) — kept **90 days at most**, and
+  deleted once the fix nudge for that issue is sent (plan 05.1-04); this is the only personal data
+  the bot stores anywhere
+
+The bot never reads or writes `pf:recent_reports` or any key the sitemap pipeline or
+`usingSharedCache` gate depends on.
+
+### Measurement (OPS-01)
+
+A Discord bot has no browser and no search-indexed pages, so PostHog and GSC don't apply here —
+adding PostHog would mean a new dependency and a new consent surface for zero benefit, and GSC
+measures crawled pages, which a bot has none of. Instead: one flat, low-cardinality JSON log line
+per event on Railway's own log stream, filtered by `"metric":` (the same convention as
+`lib/observability.ts`). Current metric names (plan 05.1-01): `feedback_filed`,
+`feedback_skipped`, `feedback_error`, `closure_announced`, `thread_rename_failed`,
+`config_missing`, `bot_ready`. parseforge.gg-side changes in this phase (none yet) keep the normal
+PostHog/GSC checks unchanged.
+
+### Tracer evidence (Phase 5.1)
+
+Filled by plan 05.1-03 Task 3.
 
 ## The webhook
 

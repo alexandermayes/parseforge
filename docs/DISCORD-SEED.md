@@ -152,6 +152,31 @@ Once posted, run `node scripts/discord-bot.mjs post --channel changelog --file <
 (after the permission fix) — this exact command already dry-run-confirmed the target channel and
 text above; only the permission gap blocks it.
 
+### Copy: #feedback forum guidelines
+
+Added for plan 05.1-03 (D-11). This is the private `feedback` forum's Post Guidelines — Discord
+shows it to a member before they start a new post. Signed as Zev, in the same voice as the
+`#feedback` opener above. The transparency line matters: this forum is where the ParseForge
+Discord bot's feedback loop files a real, public GitHub issue for every post, so members need to
+know that before they type anything personal.
+
+```
+Post one topic per post, with a short title.
+
+What to post:
+- **Something broken.** What you clicked, what happened, what you expected instead.
+- **A number that looks wrong.** The report link, the character, and what you expected.
+- **A feature you want**, or anything that confused you.
+
+Report links and screenshots are welcome. Tag your post Bug or Feature.
+
+Every post here becomes a public issue on ParseForge's GitHub, with your post's text and a link
+back to this thread — but never your Discord name. When it's fixed or shipped, I'll reply in the
+thread and the title gets a (FIXED) or (SHIPPED) in front.
+
+— Zev
+```
+
 ### Copy: role picker
 
 Posted 2026-09-28 by the ParseForge bot in `#welcome` — three messages, each a group heading as

@@ -5894,3 +5894,74 @@ ParseForge app posted the update (message `1554222955083464776`) after the devel
 harness's, lifted by that instruction. Only the human tap-test backstop remains pending.
 
 No webhook URL and no bot-token-shaped string appear anywhere in this addendum.
+
+---
+
+## Part 8 — Phase 5.1 evidence (ParseForge Discord bot)
+
+Captured 2026-09-29, Git HEAD `4d7a566413b6b9bd1f73a179ae38ecb8c1bf98cd` (05.1-01's final commit —
+this task, plan 05.1-03 Task 1, touches `bot/railway.json`, `bot/.env.example`,
+`scripts/discord-bot.mjs`, `docs/DISCORD.md`, `docs/DISCORD-SEED.md` and this file only). Task 2
+(the go-ahead) and Task 3 (the Railway deploy and production tracer) have not yet run — their
+sections below are deliberately empty.
+
+### What shipped
+
+| Plan | What it puts in production once Task 3 deploys | Requirement ids |
+|---|---|---|
+| 05.1-01 | The feedback→GitHub→closure loop (`bot/src/feedback.ts`, `bot/src/closures.ts`, `bot/src/util/store.ts`/`github.ts`/`sanitize.ts`/`log.ts`) — a claim-once, name-free filer and a 10-minute closure sweep, proven against fakes only; all bot state under a source-gated `pf:bot:` Redis prefix | OPS-01 |
+| 05.1-02 | `lib/rate-limit.ts`'s authenticated bot rate-limit lane (`checkCallerRateLimit`) — not deployed by that plan; wired in once `BOT_INTERNAL_API_KEY` ships (plan 05.1-09) | — |
+| 05.1-03 | This plan: `bot/railway.json` (D-06 restart policy), the `preflight`/`bot-channels`/`thread-status` script subcommands, the forum guidelines copy, this Part 8, and (Tasks 2–3) the two private channels, the Railway deploy, and the first production-proven feedback→issue→closure loop | OPS-01 |
+
+OPS-01 is not marked complete in `REQUIREMENTS.md` as of this capture — Task 3's production proof
+is this plan's own completion evidence, consistent with 05.1-01's summary deferring it here.
+
+### Local gate
+
+Run individually against Git HEAD `4d7a566413b6b9bd1f73a179ae38ecb8c1bf98cd` plus this task's
+uncommitted working-tree changes, `node` 20 / `npm` (`export PATH="$HOME/.local/node20/bin:$PATH"`
+per CLAUDE.md), 2026-09-29T19:00Z:
+
+| # | Command | Exit | Summary line (verbatim) |
+|---|---|---|---|
+| 1 | `npm --prefix bot test` | 0 | `Test Files  3 passed (3)` / `Tests  16 passed (16)` |
+| 2 | `(cd bot && npx tsc --noEmit)` | 0 | (no output — clean) |
+| 3 | `npm --prefix bot run build` | 0 | (no output — clean, `tsc` only) |
+| 4 | `npx eslint bot/src bot/vitest.config.ts` | 0 | (no output — clean) |
+| 5 | `npx tsc --noEmit` (root) | 0 | (no output — clean) |
+
+Matches plan 05.1-01's own recorded gate (16/16 tests, clean typecheck/build/lint) — this task
+changed no file under `bot/src`, only `bot/railway.json`, `bot/.env.example` and
+`scripts/discord-bot.mjs` (outside `bot/src`), so an unchanged bot test/build result is expected,
+not a coincidence.
+
+### Instrumentation (OPS-01 for a Discord bot)
+
+**Decision (this plan):** one flat, low-cardinality JSON log line per event on Railway's own log
+stream, filtered by `"metric":` — the same convention `lib/observability.ts` already establishes
+for parseforge.gg. No PostHog: a Discord bot has no browser to load the SDK into and adding it
+would open a new consent surface for zero benefit. No GSC: a bot has no crawled pages. Current
+metric names (from plan 05.1-01): `feedback_filed`, `feedback_skipped`, `feedback_error`,
+`closure_announced`, `thread_rename_failed`, `config_missing`, `bot_ready`. Recorded in full in
+`docs/DISCORD.md` `### Measurement (OPS-01)`. parseforge.gg-side OPS-01 checks (PostHog/GSC) are
+unchanged by this plan — it ships no site file.
+
+### SEO invariants
+
+This plan changes no file under `app/`, `lib/` or `next.config.ts` — `git status --porcelain --
+app lib next.config.ts` was empty before every task commit in this plan (Task 1's own `<verify>`
+re-asserts this). The sitemap's `recordRecentReport`/`getRecentReports`/`usingSharedCache`
+pipeline is untouched; the bot's Redis client (`bot/src/util/store.ts`) is a distinct process on a
+distinct host and, per its source-gate test, never references those keys.
+
+### Deploy record
+
+Filled by plan 05.1-03 Task 3.
+
+### Post-deploy evidence
+
+Filled by plan 05.1-03 Task 3.
+
+### Sign-off
+
+Filled by plan 05.1-10.

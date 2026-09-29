@@ -76,6 +76,36 @@
 //     lib/discord-interactions.ts's pickerCustomId). With --execute, posts
 //     them in channel order and prints each new message id.
 //
+//   preflight
+//     Read-only. Built for plan 05.1-03's production tracer. Prints
+//     message_content_intent (on/off, from GET /applications/@me's flags
+//     bit 18), interactions_endpoint_url (or "none"), the bot's effective
+//     guild permissions — manage_threads, add_reactions, send_in_threads,
+//     manage_channels, manage_roles, each yes/no, from the union of the
+//     bot's own roles and @everyone — and one line each for the ops,
+//     feedback_forum and feedback_text channels: id or "missing", plus
+//     whether @everyone can view (ops, feedback_forum) or send
+//     (feedback_text). Resolves by name AND channel type (forum = 15) so
+//     the two channels named "feedback" are told apart.
+//
+//   bot-channels [--execute]
+//     Refuses (exit 1) if a text channel #ops or a forum channel named
+//     feedback already exists. Otherwise prints the two planned
+//     channel-creation payloads and, with --execute, creates #ops (text;
+//     @everyone denied View Channel; the Developer role and the bot's own
+//     member allowed to view/post/react) and the feedback forum (forum;
+//     @everyone denied View Channel; Developer and the bot allowed to
+//     view/post-in-threads/react; topic set to the fenced block under
+//     "### Copy: #feedback forum guidelines" in docs/DISCORD-SEED.md;
+//     available_tags Bug 🐛 and Feature 💡). Prints both new channel ids.
+//
+//   thread-status --id ID
+//     Read-only. Prints a forum thread's name, its archived flag and
+//     message_count, how many of its latest 20 messages were authored by
+//     the bot user, and the first 120 characters of the newest
+//     bot-authored message. Never prints a member's message text or any
+//     user id.
+//
 // Usage:
 //   node scripts/discord-bot.mjs scan-announcements --codes-out /tmp/codes.txt
 //   node scripts/discord-bot.mjs purge-announcements --keep-after 2026-09-28T05:16:39Z
@@ -86,6 +116,10 @@
 //   node scripts/discord-bot.mjs commands retire --execute
 //   node scripts/discord-bot.mjs set-interactions-endpoint --url https://parseforge.gg/api/discord/interactions --execute
 //   node scripts/discord-bot.mjs role-picker --execute
+//   node scripts/discord-bot.mjs preflight
+//   node scripts/discord-bot.mjs bot-channels
+//   node scripts/discord-bot.mjs bot-channels --execute
+//   node scripts/discord-bot.mjs thread-status --id 1400000000000000000
 //
 // Exit codes:
 //   0  -> command completed (read-only report, or a write that succeeded)
@@ -107,8 +141,36 @@ const APPLICATION_ID = "1481197331482153031";
 const GUILD_ID = "1552413469301678122";
 const ANNOUNCEMENTS_CHANNEL_NAME = "announcements";
 const WELCOME_CHANNEL_NAME = "welcome";
+const OPS_CHANNEL_NAME = "ops";
+const FEEDBACK_CHANNEL_NAME = "feedback";
 const REQUEST_TIMEOUT_MS = 15000;
 const MAX_429_RETRIES = 5;
+
+// Plan 05.1-03's <interfaces> block. Developer role id (used to gate #ops and the
+// feedback forum to Zev only) and the two Discord channel type constants this plan
+// tells apart by type, not just name.
+const DEVELOPER_ROLE_ID = "1553974788224192533";
+const CHANNEL_TYPE_TEXT = 0;
+const CHANNEL_TYPE_FORUM = 15;
+
+// Discord permission bits this plan reads or writes (BigInt — some exceed 2^32).
+// Values confirmed against plan 05.1-03's <interfaces> block and Discord's own bit
+// ordering (1 << n for each named permission).
+const PERM = {
+  VIEW_CHANNEL: 1024n,
+  SEND_MESSAGES: 2048n,
+  MANAGE_CHANNELS: 16n,
+  EMBED_LINKS: 16384n,
+  READ_MESSAGE_HISTORY: 65536n,
+  ADD_REACTIONS: 64n,
+  MANAGE_ROLES: 268435456n,
+  MANAGE_THREADS: 17179869184n,
+  SEND_MESSAGES_IN_THREADS: 274877906944n,
+};
+
+// ApplicationFlags bits (GET /applications/@me's `flags`): GATEWAY_MESSAGE_CONTENT is
+// bit 18, the limited variant is bit 19 (plan 05.1-03's <interfaces> block).
+const APP_FLAG_MESSAGE_CONTENT = 1 << 18;
 
 // D-11 (b): the only four #announcements cards this purge must never touch.
 const KNOWN_CODES = ["ZjKgNYxVcAqR8pGJ", "CyhwP713Dqf8RWvZ", "yGR3dVTwr71Hc68D", "n6zb8WYBcf1LGKNa"];
@@ -661,6 +723,221 @@ async function cmdRolePicker(token, args) {
   console.log(`Posted ${postedIds.length} message(s): ${postedIds.join(", ")}`);
 }
 
+/**
+ * Reads the fenced block under "### Copy: #feedback forum guidelines" in
+ * docs/DISCORD-SEED.md — the text bot-channels sets as the new forum's topic.
+ */
+function readForumGuidelines() {
+  const seedPath = path.join(REPO_ROOT, "docs", "DISCORD-SEED.md");
+  const content = readFileSync(seedPath, "utf8");
+  const heading = "### Copy: #feedback forum guidelines";
+  const headingIdx = content.indexOf(heading);
+  if (headingIdx === -1) {
+    console.error(`docs/DISCORD-SEED.md is missing "${heading}"`);
+    process.exit(2);
+  }
+  const afterHeading = content.slice(headingIdx + heading.length);
+  const fenceStart = afterHeading.indexOf("```");
+  const fenceEnd = fenceStart === -1 ? -1 : afterHeading.indexOf("```", fenceStart + 3);
+  if (fenceStart === -1 || fenceEnd === -1) {
+    console.error(`Could not find a fenced code block under "${heading}" in docs/DISCORD-SEED.md`);
+    process.exit(2);
+  }
+  return afterHeading.slice(fenceStart + 3, fenceEnd).trim();
+}
+
+/**
+ * Whether @everyone can exercise `capability` ("view" or "send") in `channel`,
+ * from that channel's own permission_overwrites only (no category inheritance —
+ * this plan's channels are created with no parent category). No overwrite for
+ * @everyone means the guild default (not denied) applies.
+ */
+function everyoneCan(channel, capability) {
+  const bit = capability === "view" ? PERM.VIEW_CHANNEL : PERM.SEND_MESSAGES;
+  const overwrite = (channel.permission_overwrites ?? []).find((o) => o.id === GUILD_ID);
+  if (!overwrite) return true;
+  const deny = BigInt(overwrite.deny ?? "0");
+  if ((deny & bit) !== 0n) return false;
+  return true;
+}
+
+function printChannelPreflightLine(label, channel, capability) {
+  if (!channel) {
+    console.log(`${label}: missing`);
+    return;
+  }
+  const verb = capability === "view" ? "view" : "send";
+  console.log(`${label}: ${channel.id} (@everyone can ${verb}: ${everyoneCan(channel, capability) ? "yes" : "no"})`);
+}
+
+/**
+ * Read-only. Prints the Message Content intent, the interactions endpoint,
+ * the bot's effective guild permissions, and the state of the ops/feedback
+ * channels — the exact snapshot plan 05.1-03's Task 2 checkpoint needs
+ * before the developer decides whether to go live.
+ */
+async function cmdPreflight(token) {
+  const app = await discordRequest(token, "GET", "/applications/@me");
+  const flags = typeof app.flags === "number" ? app.flags : 0;
+  const messageContentOn = (flags & APP_FLAG_MESSAGE_CONTENT) !== 0;
+  console.log(`message_content_intent: ${messageContentOn ? "on" : "off"}`);
+  console.log(`interactions_endpoint_url: ${app.interactions_endpoint_url ?? "none"}`);
+
+  const me = await discordRequest(token, "GET", "/users/@me");
+  const member = await discordRequest(token, "GET", `/guilds/${GUILD_ID}/members/${me.id}`);
+  const roles = await discordRequest(token, "GET", `/guilds/${GUILD_ID}/roles`);
+  const everyoneRole = roles.find((r) => r.id === GUILD_ID);
+  const botRoles = member.roles.map((id) => roles.find((r) => r.id === id)).filter(Boolean);
+
+  let unionPerms = 0n;
+  if (everyoneRole) unionPerms |= BigInt(everyoneRole.permissions);
+  for (const r of botRoles) unionPerms |= BigInt(r.permissions);
+  const has = (bit) => (unionPerms & bit) !== 0n;
+
+  console.log(`manage_threads: ${has(PERM.MANAGE_THREADS) ? "yes" : "no"}`);
+  console.log(`add_reactions: ${has(PERM.ADD_REACTIONS) ? "yes" : "no"}`);
+  console.log(`send_in_threads: ${has(PERM.SEND_MESSAGES_IN_THREADS) ? "yes" : "no"}`);
+  console.log(`manage_channels: ${has(PERM.MANAGE_CHANNELS) ? "yes" : "no"}`);
+  console.log(`manage_roles: ${has(PERM.MANAGE_ROLES) ? "yes" : "no"}`);
+
+  const channels = await discordRequest(token, "GET", `/guilds/${GUILD_ID}/channels`);
+  const opsChannel = channels.find((c) => c.name === OPS_CHANNEL_NAME && c.type === CHANNEL_TYPE_TEXT);
+  const feedbackForum = channels.find((c) => c.name === FEEDBACK_CHANNEL_NAME && c.type === CHANNEL_TYPE_FORUM);
+  const feedbackText = channels.find((c) => c.name === FEEDBACK_CHANNEL_NAME && c.type === CHANNEL_TYPE_TEXT);
+
+  printChannelPreflightLine("ops", opsChannel, "view");
+  printChannelPreflightLine("feedback_forum", feedbackForum, "view");
+  printChannelPreflightLine("feedback_text", feedbackText, "send");
+}
+
+/**
+ * Creates the two private channels D-03/D-04/D-11 need: #ops (text) and the
+ * feedback forum. Refuses if either already exists. Read-only without
+ * --execute (prints both planned payloads).
+ */
+async function cmdBotChannels(token, args) {
+  const execute = args.includes("--execute");
+  const channels = await discordRequest(token, "GET", `/guilds/${GUILD_ID}/channels`);
+  const existingOps = channels.find((c) => c.name === OPS_CHANNEL_NAME && c.type === CHANNEL_TYPE_TEXT);
+  const existingForum = channels.find((c) => c.name === FEEDBACK_CHANNEL_NAME && c.type === CHANNEL_TYPE_FORUM);
+  if (existingOps || existingForum) {
+    const parts = [];
+    if (existingOps) parts.push(`#ops already exists (id=${existingOps.id})`);
+    if (existingForum) parts.push(`forum "feedback" already exists (id=${existingForum.id})`);
+    console.error(`Refusing to create: ${parts.join("; ")}`);
+    process.exit(1);
+  }
+
+  const me = await discordRequest(token, "GET", "/users/@me");
+  const guidelines = readForumGuidelines();
+
+  const opsPayload = {
+    name: OPS_CHANNEL_NAME,
+    type: CHANNEL_TYPE_TEXT,
+    permission_overwrites: [
+      { id: GUILD_ID, type: 0, allow: "0", deny: String(PERM.VIEW_CHANNEL) },
+      {
+        id: DEVELOPER_ROLE_ID,
+        type: 0,
+        allow: String(PERM.VIEW_CHANNEL | PERM.SEND_MESSAGES | PERM.READ_MESSAGE_HISTORY | PERM.ADD_REACTIONS),
+        deny: "0",
+      },
+      {
+        id: me.id,
+        type: 1,
+        allow: String(
+          PERM.VIEW_CHANNEL | PERM.SEND_MESSAGES | PERM.EMBED_LINKS | PERM.READ_MESSAGE_HISTORY | PERM.ADD_REACTIONS,
+        ),
+        deny: "0",
+      },
+    ],
+  };
+
+  const forumPayload = {
+    name: FEEDBACK_CHANNEL_NAME,
+    type: CHANNEL_TYPE_FORUM,
+    topic: guidelines,
+    available_tags: [
+      { name: "Bug", emoji_name: "🐛" },
+      { name: "Feature", emoji_name: "💡" },
+    ],
+    permission_overwrites: [
+      { id: GUILD_ID, type: 0, allow: "0", deny: String(PERM.VIEW_CHANNEL) },
+      {
+        id: DEVELOPER_ROLE_ID,
+        type: 0,
+        allow: String(
+          PERM.VIEW_CHANNEL |
+            PERM.SEND_MESSAGES |
+            PERM.SEND_MESSAGES_IN_THREADS |
+            PERM.READ_MESSAGE_HISTORY |
+            PERM.ADD_REACTIONS,
+        ),
+        deny: "0",
+      },
+      {
+        id: me.id,
+        type: 1,
+        allow: String(
+          PERM.VIEW_CHANNEL |
+            PERM.SEND_MESSAGES_IN_THREADS |
+            PERM.EMBED_LINKS |
+            PERM.READ_MESSAGE_HISTORY |
+            PERM.ADD_REACTIONS,
+        ),
+        deny: "0",
+      },
+    ],
+  };
+
+  console.log("Planned #ops payload:");
+  console.log(JSON.stringify(opsPayload, null, 2));
+  console.log("Planned feedback forum payload:");
+  console.log(JSON.stringify(forumPayload, null, 2));
+
+  if (!execute) {
+    console.log("Dry run only — nothing created. Pass --execute to create.");
+    return;
+  }
+
+  const createdOps = await discordRequest(token, "POST", `/guilds/${GUILD_ID}/channels`, opsPayload);
+  console.log(`Created #ops: ${createdOps.id}`);
+  const createdForum = await discordRequest(token, "POST", `/guilds/${GUILD_ID}/channels`, forumPayload);
+  console.log(`Created feedback forum: ${createdForum.id}`);
+}
+
+/**
+ * Read-only. Prints a forum thread's name/archived/message_count plus how
+ * many of its latest 20 messages the bot itself authored and an excerpt of
+ * the newest one — never a member's message text or any user id.
+ */
+async function cmdThreadStatus(token, args) {
+  const idIdx = args.indexOf("--id");
+  if (idIdx === -1 || !args[idIdx + 1]) {
+    console.error("thread-status requires --id ID");
+    process.exit(2);
+  }
+  const threadId = args[idIdx + 1];
+
+  const channel = await discordRequest(token, "GET", `/channels/${threadId}`);
+  console.log(`name: ${channel.name}`);
+  console.log(`archived: ${Boolean(channel.thread_metadata?.archived)}`);
+  console.log(`message_count: ${channel.message_count ?? "unknown"}`);
+
+  const me = await discordRequest(token, "GET", "/users/@me");
+  const messages = await discordRequest(token, "GET", `/channels/${threadId}/messages?limit=20`);
+  const botMessages = (messages ?? []).filter((m) => m.author?.id === me.id);
+  console.log(`bot_authored_in_latest_20: ${botMessages.length}`);
+  if (botMessages.length > 0) {
+    // Discord returns messages newest-first, so botMessages[0] is the newest
+    // bot-authored message among the latest 20.
+    const excerpt = (botMessages[0].content ?? "").slice(0, 120);
+    console.log(`newest_bot_message_excerpt: ${excerpt}`);
+  } else {
+    console.log("newest_bot_message_excerpt: none");
+  }
+}
+
 async function main() {
   const [, , command, ...args] = process.argv;
   const token = loadToken();
@@ -693,9 +970,18 @@ async function main() {
     case "role-picker":
       await cmdRolePicker(token, args);
       break;
+    case "preflight":
+      await cmdPreflight(token);
+      break;
+    case "bot-channels":
+      await cmdBotChannels(token, args);
+      break;
+    case "thread-status":
+      await cmdThreadStatus(token, args);
+      break;
     default:
       console.error(
-        "Usage: node scripts/discord-bot.mjs <roles|scan-announcements|purge-announcements|post|commands|set-interactions-endpoint|role-picker> [options]",
+        "Usage: node scripts/discord-bot.mjs <roles|scan-announcements|purge-announcements|post|commands|set-interactions-endpoint|role-picker|preflight|bot-channels|thread-status> [options]",
       );
       process.exit(2);
   }
