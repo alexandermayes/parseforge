@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 05
 current_phase_name: Community & Cross-Promotion
 status: verifying
-stopped_at: Phase 05.1 planned (10 plans, 9 waves) — ready to execute
-last_updated: "2026-09-29T00:48:07.337Z"
+stopped_at: Completed 05.1-02-PLAN.md
+last_updated: "2026-09-29T01:06:44.450Z"
 last_activity: 2026-09-28
 last_activity_desc: Phase 05 gap closure verified — human_needed (3 items)
-state_head: 297cb98f879ae60933f4bf2022c52ccb1a6251da
+state_head: 761510e60d65e2df06349734fb8cfb32fae8a330
 progress:
   total_phases: 10
   completed_phases: 4
   total_plans: 63
-  completed_plans: 53
+  completed_plans: 54
   percent: 40
 ---
 
@@ -33,7 +33,7 @@ Plan: 10 of 10
 Status: Verification human_needed — 05-UAT.md tests 18-20 pending (PostHog/GSC figures, role-picker tap test, #announcements purge before 2026-10-09T21:48Z)
 Last activity: 2026-09-28 — gap closure 05-05..05-10 executed, deployed (fd8e9ba, 8165d97), code-reviewed (0 critical / 7 warning), verified
 
-Progress: [████░░░░░░] 44% (4/8 phases incl. 2.1; 36/36 planned plans complete)
+Progress: [████░░░░░░] 40% (4/8 phases incl. 2.1; 36/36 planned plans complete)
 
 ## Performance Metrics
 
@@ -115,6 +115,7 @@ Progress: [████░░░░░░] 44% (4/8 phases incl. 2.1; 36/36 plan
 | Phase 05 P09 | 25min | 2 tasks | 5 files |
 | Phase 05 P08 | ~50min | 3 tasks | 5 files |
 | Phase 05 P10 | ~20min (continuation) | 2 tasks | 4 files |
+| Phase 05.1 P02 | 12min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -191,6 +192,7 @@ Recent decisions affecting current work:
 - [Phase 05]: [Phase 05]: 05-10: Retired /raid and /analyze rather than porting them (Claude's discretion under D-12) -- the gateway bot has been offline since its token reset and both commands already fail for anyone who tries them; restore path is re-registering from bot/src/index.ts.
 - [Phase 05]: [Phase 05]: 05-10: Deployed the role picker to production (dpl_4tCBF3LquhZkqkSrwscmuZ3YTUi2, commit 8165d97) on the developer's verbatim in-session go-ahead ("deply role picker", typo included, recorded honestly rather than normalized); Interactions Endpoint URL now points parseforge.gg at /api/discord/interactions, /raid and /analyze are unregistered, and the picker is live in #welcome (message ids 1554222135575052399, 1554222137286332577, 1554222138611998793).
 - [Phase 05]: [Phase 05]: 05-10: The #changelog post announcing the role picker and the human phone tap-test backstop are both recorded pending, not passed -- the #changelog write was blocked by this session's own harness (External System Writes) before any Discord-side attempt, and the tap-test needs a real member's device. Neither blocks the mechanism itself, which is proven live by automated probes and re-list/re-post-detection checks.
+- [Phase 05]: [Phase 05.1 / 05.1-02]: Shipped lib/rate-limit.ts's checkCallerRateLimit/isAuthenticatedBotRequest (D-16) — the bot's authenticated calls to /api/analyze, /api/raid-overview and /api/report/{code} are limited per Discord member (bot-member, 12/60s) plus one all-bot ceiling (bot-aggregate, 120/60s) instead of by its one shared Railway IP; every unauthenticated or mismatched request still takes the unchanged per-IP path. 15/15 tests, root gate green, no deploy (BOT_INTERNAL_API_KEY is a name-only .env.example placeholder; plan 05.1-09 provisions and deploys it).
 
 ### Pending Todos
 
@@ -253,6 +255,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-09-28T22:50:19.004Z
-Stopped at: Phase 05.1 context gathered
-Resume file: .planning/phases/05.1-parseforge-discord-bot-lootlist-parity/05.1-CONTEXT.md
+Last session: 2026-09-29T01:05:36.993Z
+Stopped at: Completed 05.1-02-PLAN.md
+Resume file: None
