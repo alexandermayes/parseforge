@@ -5956,7 +5956,23 @@ distinct host and, per its source-gate test, never references those keys.
 
 ### Deploy record
 
-Filled by plan 05.1-03 Task 3.
+**Go-ahead (Task 2):** the developer typed the approving words verbatim — `deploy feedback
+tracer` — at `2026-09-29T18:57:25Z`, after the checkpoint's context (the D-10 fixture body from
+plan 05.1-01's SUMMARY, and Task 1's `preflight` readings — Message Content intent off, Manage
+Threads missing) was presented. This authorized: creating any missing labels, running
+`bot-channels --execute`, the Railway deploy, and filing/closing the first real test issue.
+
+**Labels (Task 2):** `bug` and `enhancement` already existed on `alexandermayes/parseforge`
+(GitHub defaults). Created: `user-feedback` (`0e8a16`, "Reported via the ParseForge Discord") and
+`discord-source` (`5865f2`, "Filed automatically from a Discord feedback post").
+
+**Channels (Task 2):** `node scripts/discord-bot.mjs bot-channels --execute` created `#ops`
+(id `1554569516355297321`) and the `feedback` forum (id `1554569518049923153`). Re-run
+`preflight` confirmed both ids present and `@everyone` cannot view either. Ids written to
+`docs/DISCORD.md` `### Channels`.
+
+**Railway deployment id, deployed commit, and variable names confirmed set:** filled by plan
+05.1-03 Task 3.
 
 ### Post-deploy evidence
 

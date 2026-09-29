@@ -165,12 +165,17 @@ caller (`lib/rate-limit.ts`).
 
 ### Channels
 
-- `#ops` — new, private to the `Developer` role and the bot only (D-04). Carries the digest,
-  `/help` drafts and fix nudges once those plans ship.
-- `feedback` — a new **forum** channel (D-11), private to the `Developer` role and the bot until
-  plan 05.1-08 opens it to everyone. Each post is its own thread; the bot replies with the issue
-  link and later the fix, retitling `(FIXED) …` / `(SHIPPED) …` on close and back on reopen. The
-  old text channel named `#feedback` (see `## Channels` above) is untouched by this plan.
+- `#ops` — id `1554569516355297321`, new, private to the `Developer` role and the bot only
+  (D-04). Carries the digest, `/help` drafts and fix nudges once those plans ship. Created by
+  plan 05.1-03 Task 2 (`bot-channels --execute`); confirmed by `preflight` as not viewable by
+  `@everyone`.
+- `feedback` — id `1554569518049923153`, a new **forum** channel (D-11), private to the
+  `Developer` role and the bot until plan 05.1-08 opens it to everyone. Each post is its own
+  thread; the bot replies with the issue link and later the fix, retitling `(FIXED) …` /
+  `(SHIPPED) …` on close and back on reopen. The old text channel named `#feedback` (id
+  `1552413587094376620`, see `## Channels` above) is untouched by this plan. Created by plan
+  05.1-03 Task 2 (`bot-channels --execute`); confirmed by `preflight` as not viewable by
+  `@everyone`.
 
 ### Permissions
 
