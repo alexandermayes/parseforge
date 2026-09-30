@@ -169,8 +169,11 @@ const PERM = {
 };
 
 // ApplicationFlags bits (GET /applications/@me's `flags`): GATEWAY_MESSAGE_CONTENT is
-// bit 18, the limited variant is bit 19 (plan 05.1-03's <interfaces> block).
+// bit 18, the limited variant is bit 19 (plan 05.1-03's <interfaces> block). An unverified
+// app (under 100 servers, like ParseForge) only ever gets the limited bit when the toggle is
+// on, so either bit means the gateway will accept the MessageContent intent.
 const APP_FLAG_MESSAGE_CONTENT = 1 << 18;
+const APP_FLAG_MESSAGE_CONTENT_LIMITED = 1 << 19;
 
 // D-11 (b): the only four #announcements cards this purge must never touch.
 const KNOWN_CODES = ["ZjKgNYxVcAqR8pGJ", "CyhwP713Dqf8RWvZ", "yGR3dVTwr71Hc68D", "n6zb8WYBcf1LGKNa"];
@@ -779,8 +782,13 @@ function printChannelPreflightLine(label, channel, capability) {
 async function cmdPreflight(token) {
   const app = await discordRequest(token, "GET", "/applications/@me");
   const flags = typeof app.flags === "number" ? app.flags : 0;
-  const messageContentOn = (flags & APP_FLAG_MESSAGE_CONTENT) !== 0;
-  console.log(`message_content_intent: ${messageContentOn ? "on" : "off"}`);
+  const messageContent =
+    (flags & APP_FLAG_MESSAGE_CONTENT) !== 0
+      ? "on"
+      : (flags & APP_FLAG_MESSAGE_CONTENT_LIMITED) !== 0
+        ? "on (limited — unverified app)"
+        : "off";
+  console.log(`message_content_intent: ${messageContent}`);
   console.log(`interactions_endpoint_url: ${app.interactions_endpoint_url ?? "none"}`);
 
   const me = await discordRequest(token, "GET", "/users/@me");
