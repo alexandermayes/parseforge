@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 05
 current_phase_name: Community & Cross-Promotion
 status: verifying
-stopped_at: Completed 05.1-01-PLAN.md
-last_updated: "2026-09-29T18:51:30.028Z"
+stopped_at: Completed 05.1-03-PLAN.md
+last_updated: "2026-10-01T20:09:46.183Z"
 last_activity: 2026-09-28
 last_activity_desc: Phase 05 gap closure verified — human_needed (3 items)
-state_head: 622816bb16e953a15ca4f1f97e1f0212b4281d66
+state_head: baf4ce1996514aab6841dda56aa95e12454232a3
 progress:
   total_phases: 10
   completed_phases: 4
   total_plans: 63
-  completed_plans: 55
+  completed_plans: 56
   percent: 40
 ---
 
@@ -117,6 +117,7 @@ Progress: [████░░░░░░] 40% (4/8 phases incl. 2.1; 36/36 plan
 | Phase 05 P10 | ~20min (continuation) | 2 tasks | 4 files |
 | Phase 05.1 P02 | 12min | 2 tasks | 7 files |
 | Phase 05.1 P01 | 70min | 3 tasks | 14 files |
+| Phase 05.1 P03 | ~15min (continuation) | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -195,6 +196,9 @@ Recent decisions affecting current work:
 - [Phase 05]: [Phase 05]: 05-10: The #changelog post announcing the role picker and the human phone tap-test backstop are both recorded pending, not passed -- the #changelog write was blocked by this session's own harness (External System Writes) before any Discord-side attempt, and the tap-test needs a real member's device. Neither blocks the mechanism itself, which is proven live by automated probes and re-list/re-post-detection checks.
 - [Phase 05]: [Phase 05.1 / 05.1-02]: Shipped lib/rate-limit.ts's checkCallerRateLimit/isAuthenticatedBotRequest (D-16) — the bot's authenticated calls to /api/analyze, /api/raid-overview and /api/report/{code} are limited per Discord member (bot-member, 12/60s) plus one all-bot ceiling (bot-aggregate, 120/60s) instead of by its one shared Railway IP; every unauthenticated or mismatched request still takes the unchanged per-IP path. 15/15 tests, root gate green, no deploy (BOT_INTERNAL_API_KEY is a name-only .env.example placeholder; plan 05.1-09 provisions and deploys it).
 - [Phase 05]: [Phase 05.1 / 05.1-01] Shipped the phase tracer end to end against fakes: fileFeedback (claim-once, name-free D-09/D-10 filing) and runClosureSweep/scheduleClosureSweep (idempotent D-11 thread reply+rename) live in bot/src, with a pf:bot:-prefixed store (D-07) as the sole Upstash client constructor and a source gate proving no bot file touches the site's sitemap/cache/announce/rate-limit keys or reaches outside bot/. 16/16 tests, bot tsc/build/lint clean, root tsc clean, no file outside bot/ touched. Approved dependency versions confirmed byte-for-byte: discord.js 14.27.0, @upstash/redis 1.39.0, @anthropic-ai/sdk 0.129.0, vitest 4.1.11.
+- [Phase 05.1]: Reused the pre-existing Railway service parseforge-bot (project wholesome-stillness) instead of creating a new one; disconnected its GitHub source and cleared Root Directory so bot/railway.json DOCKERFILE builder takes over and every future deploy stays CLI-only/manual (D-06).
+- [Phase 05.1]: Fixed scripts/discord-bot.mjs preflight to treat either ApplicationFlags bit 18 (full Message Content intent) or bit 19 (limited, unverified app) as on -- an unverified Discord app only ever receives the limited bit, so the original check silently read the intent as off even after the developer enabled it in the Developer Portal.
+- [Phase 05.1]: The developer, not Claude, ran every railway up/link command this session -- the harness denies Claude own Railway deploy commands, consistent with the plan prohibition against working around a harness block instead of asking the developer to run the exact command.
 
 ### Pending Todos
 
@@ -231,6 +235,7 @@ Manual follow-ups (not todos): (1) AdSense → Privacy & messaging → European 
 - [Phase 4 dependency] R0-1 approval email deferred by developer on 2026-09-21 (not sent) — 04-07's production ad deploy checkpoint stays gated until a real 'sent' row with verbatim text lands in .planning/research/rpglogs-approval-request-2026-09-19.md's Thread table. Remaining: read WCL client name from warcraftlogs.com/api/clients, fill draft, send from info@lootlistplus.com to advertising@archon.gg.
 - 04-05: AdSense ads.txt status for parseforge.gg not confirmed by developer; the Phase 1 Privacy & messaging site-settings paste of https://parseforge.gg/privacy also not confirmed — STATE.md follow-up (1) stays open. Resolve before 04-07's production ad launch.
 - [Phase 04, 04-06 carry-forward to 04-07] AdSense account approval status still "Getting ready" (not approved); ads.txt "Not found" (expected pre-deploy); production deploy of env vars not yet shipped. 04-07's production ad launch checkpoint stays gated on account approval plus the RPGLogs approval reply (R0-1, deferred by developer per 04-01).
+- Phase 05.1 plan 03: a GitHub fine-grained PAT and the Upstash REST token were typed into a scratch text file during Railway variable setup and surfaced into the Claude session transcript; no value was read, printed, or committed by Claude. Follow-up: regenerate the GitHub PAT (cheap, Railway-only); Upstash REST token rotation is the developer own call since it is shared with Vercel/parseforge.gg production. Also: migrate bot/railway.json to .railway/railway.ts before 2026-12-01 (Railway deprecation warning); the Task 3 human-check (phone/Discord-client confirmation of the tracer) is still outstanding.
 
 ### Quick Tasks Completed
 
@@ -257,6 +262,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-09-29T18:51:29.797Z
-Stopped at: Completed 05.1-01-PLAN.md
+Last session: 2026-10-01T20:09:41.963Z
+Stopped at: Completed 05.1-03-PLAN.md
 Resume file: None
