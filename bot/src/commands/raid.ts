@@ -18,11 +18,13 @@ export async function handleRaid(
     return;
   }
 
+  const callerId = interaction.user.id;
+
   try {
     let fightId = parsed.fightId;
 
     if (fightId === undefined) {
-      const meta = await fetchReportMeta(parsed.code);
+      const meta = await fetchReportMeta(parsed.code, callerId);
       if (meta.fights.length === 0) {
         await interaction.editReply("No boss encounters found in this report.");
         return;
@@ -30,7 +32,7 @@ export async function handleRaid(
       fightId = meta.fights[0].id;
     }
 
-    const result = await fetchRaidOverview(parsed.code, fightId);
+    const result = await fetchRaidOverview(parsed.code, fightId, callerId);
     const reply = buildRaidEmbed(result, parsed.code, fightId);
     await interaction.editReply(reply);
   } catch (err) {

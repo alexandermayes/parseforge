@@ -14,8 +14,7 @@ import {
   type Interaction,
   type Message,
 } from "discord.js";
-import { handleRaid } from "./commands/raid.js";
-import { handleAnalyze } from "./commands/analyze.js";
+import { handleChatInput } from "./commands/dispatch.js";
 import { parseWCLUrl } from "./util/parse-url.js";
 import {
   handleMessageCreate,
@@ -112,13 +111,12 @@ client.once(Events.ClientReady, (c) => {
 });
 
 // ─── Cooldowns (in-memory, best-effort) ──────────────────────────────
-// These blunt spam/amplification, not authoritative rate limits — a bot restart
-// resets them, which is fine. Per-channel for passive link replies; per-user for
-// slash commands so one user can't hammer the API through /raid or /analyze.
+// Blunts spam on passive link replies, not an authoritative rate limit — a
+// bot restart resets it, which is fine. Slash-command spend guarding (D-16)
+// now lives in util/limits.ts (Redis-backed, durable), checked inside
+// handleChatInput.
 const CHANNEL_COOLDOWN_MS = 30_000;
-const USER_COMMAND_COOLDOWN_MS = 10_000;
 const channelCooldowns = new Map<string, number>();
-const userCooldowns = new Map<string, number>();
 
 /** True if `key` is still cooling down; otherwise stamps `now` and returns false. */
 function onCooldown(map: Map<string, number>, key: string, windowMs: number): boolean {
@@ -145,40 +143,11 @@ client.on("interactionCreate", async (interaction: Interaction) => {
 
   if (!interaction.isChatInputCommand()) return;
 
-  // Per-user cooldown — a single user can't hammer the API through commands.
-  if (onCooldown(userCooldowns, interaction.user.id, USER_COMMAND_COOLDOWN_MS)) {
-    await interaction
-      .reply({ content: "Give it a few seconds between commands and try again.", ephemeral: true })
-      .catch(() => {});
-    return;
-  }
-
-  // A handler that rejects (e.g. a Discord permission/API error) would otherwise
-  // surface as an unhandled rejection and crash the process on Node 20.
-  try {
-    switch (interaction.commandName) {
-      case "raid":
-        await handleRaid(interaction);
-        break;
-      case "analyze":
-        await handleAnalyze(interaction);
-        break;
-      default:
-        if (interaction.replied || interaction.deferred) {
-          await interaction.editReply("Unknown command.");
-        } else {
-          await interaction.reply({ content: "Unknown command.", ephemeral: true });
-        }
-    }
-  } catch (err) {
-    console.error(`Command "${interaction.commandName}" failed:`, err);
-    const msg = "Something went wrong handling that command.";
-    if (interaction.replied || interaction.deferred) {
-      await interaction.editReply(msg).catch(() => {});
-    } else {
-      await interaction.reply({ content: msg, ephemeral: true }).catch(() => {});
-    }
-  }
+  // handleChatInput runs the D-16 spend guard first, dispatches by command
+  // name, and already carries its own try/catch for handler failures — a
+  // rejecting handler would otherwise surface as an unhandled rejection and
+  // crash the process on Node 20.
+  await handleChatInput(interaction);
 });
 
 // Passive WCL URL detection — when someone pastes a WarcraftLogs link in chat,
