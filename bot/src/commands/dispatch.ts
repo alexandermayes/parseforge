@@ -2,6 +2,7 @@ import type { ChatInputCommandInteraction } from "discord.js";
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "discord.js";
 import { handleAnalyze } from "./analyze.js";
 import { handleRaid } from "./raid.js";
+import { handleHelp, type HelpInteraction } from "../help.js";
 import { checkCommandAllowed } from "../util/limits.js";
 import { getStore, type BotStore } from "../util/store.js";
 import { parseWCLUrl } from "../util/parse-url.js";
@@ -45,6 +46,9 @@ export async function handleChatInput(
         break;
       case "raid":
         await handleRaid(interaction);
+        break;
+      case "help":
+        await handleHelp(interaction as unknown as HelpInteraction, { store });
         break;
       default:
         if (interaction.replied || interaction.deferred) {

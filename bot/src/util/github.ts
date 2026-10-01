@@ -223,6 +223,58 @@ export async function listIssueComments(
   }));
 }
 
+export interface SearchedIssue {
+  number: number;
+  title: string;
+  state: string;
+  state_reason: string | null;
+  html_url: string;
+}
+
+interface RawSearchedIssue {
+  number: number;
+  title: string;
+  state: string;
+  state_reason: string | null;
+  html_url: string;
+  pull_request?: unknown;
+}
+
+/**
+ * Searches `GITHUB_REPO`'s `discord-source`-labelled issues for `terms` via
+ * the Search API, at most 5 results (`/help`'s GitHub-issue context). Soft
+ * -fails to `[]` on any failure — not configured, network error, non-2xx —
+ * so a GitHub hiccup just means "answer from articles alone".
+ */
+export async function searchIssues(
+  terms: string,
+  fetchImpl: FetchLike = fetch,
+): Promise<SearchedIssue[]> {
+  const repo = process.env.GITHUB_REPO;
+  if (!repo || !terms.trim()) return [];
+  const q = encodeURIComponent(`repo:${repo} is:issue label:discord-source ${terms}`);
+  try {
+    const res = await fetchImpl(`${GITHUB_API_BASE}/search/issues?q=${q}&per_page=5`, {
+      headers: headers(),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!res.ok) return [];
+    const json = (await res.json()) as { items?: RawSearchedIssue[] };
+    const items = Array.isArray(json.items) ? json.items : [];
+    return items
+      .filter((issue) => !issue.pull_request)
+      .map((issue) => ({
+        number: issue.number,
+        title: issue.title,
+        state: issue.state,
+        state_reason: issue.state_reason,
+        html_url: issue.html_url,
+      }));
+  } catch {
+    return [];
+  }
+}
+
 export interface RecentIssue {
   number: number;
   html_url: string;

@@ -34,7 +34,7 @@ function isHaikuModel(model: string): boolean {
   return model.startsWith("claude-haiku-");
 }
 
-export type ClaudePurpose = "title" | "duplicate_check";
+export type ClaudePurpose = "title" | "duplicate_check" | "help";
 export type ClaudeEffort = "low" | "medium" | "high" | "xhigh" | "max";
 export type ClaudeCallOutcome = "ok" | "refusal" | "max_tokens" | "error" | "not_configured";
 
@@ -43,6 +43,8 @@ export interface AskClaudeInput {
   prompt: string;
   maxTokens: number;
   effort?: ClaudeEffort;
+  /** Optional system prompt (plan 05.1-07's /help: frames ParseForge + the marker format). */
+  system?: string;
 }
 
 interface ClaudeContentBlock {
@@ -121,6 +123,7 @@ export async function askClaude(
       response = await client.messages.create({
         model,
         max_tokens: input.maxTokens,
+        ...(input.system ? { system: input.system } : {}),
         messages: [{ role: "user", content: input.prompt }],
       });
     } else {
@@ -130,6 +133,7 @@ export async function askClaude(
         betas: [FALLBACK_BETA_HEADER],
         fallbacks: "default",
         output_config: { effort },
+        ...(input.system ? { system: input.system } : {}),
         messages: [{ role: "user", content: input.prompt }],
       });
     }

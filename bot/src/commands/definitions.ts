@@ -26,4 +26,14 @@ export const COMMAND_DEFINITIONS = [
         )
         .setRequired(true),
     ),
+  new SlashCommandBuilder()
+    .setName("help")
+    .setDescription("Ask a question about using ParseForge")
+    .addStringOption((opt) =>
+      opt
+        .setName("question")
+        .setDescription("What do you want to know about ParseForge?")
+        .setRequired(true)
+        .setMaxLength(500),
+    ),
 ];
