@@ -168,6 +168,36 @@ export async function replaceIssueLabels(
   );
 }
 
+export interface IssueComment {
+  body: string;
+  author_association: string;
+  created_at: string;
+}
+
+interface RawIssueComment {
+  body: string | null;
+  author_association: string;
+  created_at: string;
+}
+
+/** Lists up to 30 comments on an issue, oldest-first (GitHub's default order). */
+export async function listIssueComments(
+  issueNumber: number,
+  fetchImpl?: FetchLike,
+): Promise<IssueComment[]> {
+  const result = (await request(
+    `/issues/${issueNumber}/comments?per_page=30`,
+    { method: "GET" },
+    fetchImpl,
+  )) as RawIssueComment[] | undefined;
+  if (!Array.isArray(result)) return [];
+  return result.map((c) => ({
+    body: c.body ?? "",
+    author_association: c.author_association,
+    created_at: c.created_at,
+  }));
+}
+
 export interface RecentIssue {
   number: number;
   html_url: string;
