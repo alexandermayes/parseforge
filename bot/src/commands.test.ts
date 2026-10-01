@@ -9,9 +9,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("./util/log.js", () => ({ logEvent: vi.fn() }));
 
 import { logEvent } from "./util/log.js";
-import { handleChatInput } from "./commands/dispatch.js";
+import { handleChatInput, handleLinkMessage, type LinkMessageLike } from "./commands/dispatch.js";
 import { createStore, type KvClient } from "./util/store.js";
-import type { AnalysisResult } from "./types.js";
+import type { AnalysisResult, RaidOverviewResult, ReportMeta } from "./types.js";
 
 const ENV_KEYS = ["BOT_INTERNAL_API_KEY", "PARSEFORGE_API_URL"] as const;
 const savedEnv: Partial<Record<string, string>> = {};
@@ -270,5 +270,164 @@ describe("handleChatInput — /analyze spend guard + bot lane (Task 1 tracer)", 
       "limit_hit",
       expect.objectContaining({ bucket: "analysis", scope: "daily_cap" }),
     );
+  });
+});
+
+// ─── Task 2: /raid, fight-link replies ─────────────────────────────────
+
+const FIXTURE_RAID: RaidOverviewResult = {
+  encounterName: "Gruul",
+  fightDuration: 120000,
+  players: [],
+};
+
+const FIXTURE_REPORT_META: ReportMeta = {
+  title: "Gruul's Lair",
+  owner: "Zevling",
+  zone: "Gruul's Lair",
+  fights: [{ id: 1, name: "Gruul", kill: true, difficulty: 0, bossPercentage: 0, duration: 120000 }],
+  players: [],
+};
+
+describe("handleChatInput — /raid", () => {
+  it("runs through the guard, posts the raid embed publicly, and carries bot headers", async () => {
+    const store = createStore(new FakeKv());
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      const headers = init?.headers as Record<string, string>;
+      expect(headers["x-parseforge-bot-key"]).toBe("test-bot-internal-key");
+      expect(headers["x-discord-user-id"]).toBe(MEMBER_ID);
+      if (url === "https://parseforge.gg/api/raid-overview") {
+        return new Response(JSON.stringify(FIXTURE_RAID), { status: 200 });
+      }
+      throw new Error(`unexpected fetch to ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const interaction = createFakeInteraction({
+      commandName: "raid",
+      userId: MEMBER_ID,
+      url: "https://classic.warcraftlogs.com/reports/ABC1234567#fight=5",
+    });
+
+    await handleChatInput(interaction as never, { store, now: () => new Date() });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(interaction.editReply).toHaveBeenCalledTimes(1);
+    expect(interaction.editReply.mock.calls[0][0]).toHaveProperty("embeds");
+  });
+
+  it("without a fight id, calls /api/report/{code} first (both calls carry bot headers) and uses the first fight", async () => {
+    const store = createStore(new FakeKv());
+    const calls: string[] = [];
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push(url);
+      const headers = init?.headers as Record<string, string>;
+      expect(headers["x-parseforge-bot-key"]).toBe("test-bot-internal-key");
+      expect(headers["x-discord-user-id"]).toBe(MEMBER_ID);
+      if (url === "https://parseforge.gg/api/report/ABC1234567") {
+        return new Response(JSON.stringify(FIXTURE_REPORT_META), { status: 200 });
+      }
+      if (url === "https://parseforge.gg/api/raid-overview") {
+        const body = JSON.parse(String(init?.body)) as { fightId: number };
+        expect(body.fightId).toBe(FIXTURE_REPORT_META.fights[0].id);
+        return new Response(JSON.stringify(FIXTURE_RAID), { status: 200 });
+      }
+      throw new Error(`unexpected fetch to ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const interaction = createFakeInteraction({
+      commandName: "raid",
+      userId: MEMBER_ID,
+      url: "ABC1234567",
+    });
+
+    await handleChatInput(interaction as never, { store, now: () => new Date() });
+
+    expect(calls).toEqual([
+      "https://parseforge.gg/api/report/ABC1234567",
+      "https://parseforge.gg/api/raid-overview",
+    ]);
+    expect(interaction.editReply).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ─── Task 2: passive fight-link replies (D-01/D-13) ────────────────────
+
+function createFakeLinkMessage(opts: {
+  content: string;
+  channelId?: string;
+  bot?: boolean;
+}): LinkMessageLike & { reply: ReturnType<typeof vi.fn> } {
+  return {
+    author: { bot: opts.bot ?? false },
+    content: opts.content,
+    channelId: opts.channelId ?? "channel-1",
+    reply: vi.fn(async () => undefined),
+  };
+}
+
+describe("handleLinkMessage — passive fight-link replies", () => {
+  it("replies with a Link button for a fight-specific link, and logs link_reply sent", async () => {
+    const message = createFakeLinkMessage({
+      content: "check this out https://classic.warcraftlogs.com/reports/ABC1234567#fight=5&source=12",
+    });
+    const cooldowns = new Map<string, number>();
+
+    await handleLinkMessage(message, true, { cooldowns });
+
+    expect(message.reply).toHaveBeenCalledTimes(1);
+    const replyArg = message.reply.mock.calls[0][0] as {
+      components: unknown[];
+      allowedMentions: { repliedUser: boolean };
+    };
+    expect(replyArg.components).toHaveLength(1);
+    expect(replyArg.allowedMentions).toEqual({ repliedUser: false });
+    expect(logEvent).toHaveBeenCalledWith("link_reply", { outcome: "sent" });
+  });
+
+  it("gets nothing for a second link in the same channel within 30 seconds", async () => {
+    const cooldowns = new Map<string, number>();
+    let now = 1_000_000;
+    const clock = () => now;
+
+    const first = createFakeLinkMessage({
+      content: "https://classic.warcraftlogs.com/reports/ABC1234567#fight=5",
+    });
+    await handleLinkMessage(first, true, { cooldowns, now: clock });
+    expect(first.reply).toHaveBeenCalledTimes(1);
+
+    now += 10_000; // 10s later, still inside the 30s cooldown
+    const second = createFakeLinkMessage({
+      content: "https://classic.warcraftlogs.com/reports/DEF1234567#fight=3",
+    });
+    await handleLinkMessage(second, true, { cooldowns, now: clock });
+    expect(second.reply).not.toHaveBeenCalled();
+    expect(logEvent).toHaveBeenCalledWith("link_reply", { outcome: "cooldown" });
+  });
+
+  it("gets nothing for a bare report link (no fight id)", async () => {
+    const message = createFakeLinkMessage({
+      content: "https://classic.warcraftlogs.com/reports/ABC1234567",
+    });
+    await handleLinkMessage(message, true, { cooldowns: new Map() });
+    expect(message.reply).not.toHaveBeenCalled();
+  });
+
+  it("gets nothing from a bot author", async () => {
+    const message = createFakeLinkMessage({
+      content: "https://classic.warcraftlogs.com/reports/ABC1234567#fight=5",
+      bot: true,
+    });
+    await handleLinkMessage(message, true, { cooldowns: new Map() });
+    expect(message.reply).not.toHaveBeenCalled();
+  });
+
+  it("gets nothing when commandsEnabled is false", async () => {
+    const message = createFakeLinkMessage({
+      content: "https://classic.warcraftlogs.com/reports/ABC1234567#fight=5",
+    });
+    await handleLinkMessage(message, false, { cooldowns: new Map() });
+    expect(message.reply).not.toHaveBeenCalled();
   });
 });
