@@ -348,7 +348,7 @@ Plans:
 
 **Wave 3** *(blocked on 05.1-03 — D-03)*
 
-- [ ] 05.1-04-PLAN.md — Zev's 🐛/💡 from any channel (Developer only, relabel), Feature tag, Claude titles and duplicate hints, reopen, the private `#ops` Bug Hunter nudge with reporter retention, daily digest and start-up backfill
+- [x] 05.1-04-PLAN.md — Zev's 🐛/💡 from any channel (Developer only, relabel), Feature tag, Claude titles and duplicate hints, reopen, the private `#ops` Bug Hunter nudge with reporter retention, daily digest and start-up backfill
 
 **Wave 4** *(blocked on 05.1-04)*
 

@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 05
 current_phase_name: Community & Cross-Promotion
 status: verifying
-stopped_at: Completed 05.1-03-PLAN.md
-last_updated: "2026-10-01T20:09:46.183Z"
+stopped_at: Completed 05.1-04-PLAN.md
+last_updated: "2026-10-01T20:41:20.817Z"
 last_activity: 2026-09-28
 last_activity_desc: Phase 05 gap closure verified — human_needed (3 items)
-state_head: baf4ce1996514aab6841dda56aa95e12454232a3
+state_head: b517e26c2fb5bbba16ab5db6193e349dd0a4a9f1
 progress:
   total_phases: 10
   completed_phases: 4
   total_plans: 63
-  completed_plans: 56
+  completed_plans: 57
   percent: 40
 ---
 
@@ -118,6 +118,7 @@ Progress: [████░░░░░░] 40% (4/8 phases incl. 2.1; 36/36 plan
 | Phase 05.1 P02 | 12min | 2 tasks | 7 files |
 | Phase 05.1 P01 | 70min | 3 tasks | 14 files |
 | Phase 05.1 P03 | ~15min (continuation) | 3 tasks | 6 files |
+| Phase 05.1-parseforge-discord-bot-lootlist-parity P04 | 40min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -199,6 +200,7 @@ Recent decisions affecting current work:
 - [Phase 05.1]: Reused the pre-existing Railway service parseforge-bot (project wholesome-stillness) instead of creating a new one; disconnected its GitHub source and cleared Root Directory so bot/railway.json DOCKERFILE builder takes over and every future deploy stays CLI-only/manual (D-06).
 - [Phase 05.1]: Fixed scripts/discord-bot.mjs preflight to treat either ApplicationFlags bit 18 (full Message Content intent) or bit 19 (limited, unverified app) as on -- an unverified Discord app only ever receives the limited bit, so the original check silently read the intent as off even after the developer enabled it in the Developer Portal.
 - [Phase 05.1]: The developer, not Claude, ran every railway up/link command this session -- the harness denies Claude own Railway deploy commands, consistent with the plan prohibition against working around a harness block instead of asking the developer to run the exact command.
+- [Phase 05.1]: [Phase 05.1 / 05.1-04]: Shipped the feedback half of LootList+ parity — Zev's reaction intake (DEVELOPER_ROLE_ID-gated), Claude (claude-opus-5) titles/duplicate hints, the forum Feature tag, the full closure/reopen lifecycle with a private non-pinging #ops Bug Hunter nudge, and the daily digest + 48h duplicate-proof backfill. fileFeedback now writes both a flat and a per-source pf:bot:feedback:filed key (no store.ts changes) so the digest can split counts by source via BotStore's existing sortedCount. 46/46 bot tests pass; no deploy (ships in plan 05.1-08). — D-01/D-09/D-10/D-11/D-12 all built and unit-tested against fakes on top of the plan 05.1-03 production tracer.
 
 ### Pending Todos
 
@@ -262,6 +264,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-01T20:09:41.963Z
-Stopped at: Completed 05.1-03-PLAN.md
+Last session: 2026-10-01T20:41:19.816Z
+Stopped at: Completed 05.1-04-PLAN.md
 Resume file: None
