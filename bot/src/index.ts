@@ -29,6 +29,7 @@ import {
 import { scheduleClosureSweep, type ClosureClient } from "./closures.js";
 import { scheduleBootBackfill, scheduleDigest, type DigestClient } from "./digest.js";
 import { logEvent } from "./util/log.js";
+import { handleRoleButton, type RoleButtonInteraction } from "./roles.js";
 
 const token = process.env.DISCORD_TOKEN;
 const clientId = process.env.DISCORD_CLIENT_ID;
@@ -129,6 +130,19 @@ function onCooldown(map: Map<string, number>, key: string, windowMs: number): bo
 }
 
 client.on("interactionCreate", async (interaction: Interaction) => {
+  // D-05: the #welcome picker buttons answer here, independent of (and
+  // before) the chat-input command path below. handleRoleButton never
+  // throws, but it gets its own try/catch regardless, matching every other
+  // event handler in this file's crash-hardening contract on Node 20.
+  if (interaction.isButton()) {
+    try {
+      await handleRoleButton(interaction as unknown as RoleButtonInteraction);
+    } catch (err) {
+      console.error("Role button handler failed:", err);
+    }
+    return;
+  }
+
   if (!interaction.isChatInputCommand()) return;
 
   // Per-user cooldown — a single user can't hammer the API through commands.
