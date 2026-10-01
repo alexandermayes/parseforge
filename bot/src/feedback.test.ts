@@ -10,9 +10,12 @@ import { logEvent } from "./util/log.js";
 import {
   fileFeedback,
   handleMessageCreate,
+  handleReactionAdd,
   type FeedbackMessage,
 } from "./feedback.js";
-import { GitHubError } from "./util/github.js";
+import type { AskClaudeInput } from "./util/anthropic.js";
+import { DEVELOPER_ROLE_ID, PARSEFORGE_GUILD_ID } from "./util/constants.js";
+import { GitHubError, type OpenIssue } from "./util/github.js";
 import { createStore, type KvClient } from "./util/store.js";
 
 const FEEDBACK_CHANNEL_ID = "channel-feedback-1";
@@ -382,5 +385,292 @@ describe("feedback hardening (D-09/D-10)", () => {
       .mocked(logEvent)
       .mock.calls.filter(([event]) => event === "config_missing");
     expect(configMissingCalls).toHaveLength(1);
+  });
+});
+
+// ─── Task 1: reaction intake, Claude titles, duplicate hints, Feature tag ──
+
+describe("reaction intake, Claude titles, duplicate hints, forum Feature tag (Task 1)", () => {
+  const DEVELOPER_USER_ID = "dev-user-1";
+
+  function createFakeGuild(memberRoles: Record<string, boolean>) {
+    return {
+      id: PARSEFORGE_GUILD_ID,
+      members: {
+        fetch: async (userId: string) => {
+          if (!(userId in memberRoles)) return null;
+          const hasRole = memberRoles[userId];
+          return {
+            roles: { cache: { has: (roleId: string) => roleId === DEVELOPER_ROLE_ID && hasRole } },
+          };
+        },
+      },
+    };
+  }
+
+  function createFakeLogReviewMessage(
+    guild: ReturnType<typeof createFakeGuild>,
+    content: string,
+  ) {
+    const sentMessages: string[] = [];
+    const channel = {
+      id: "log-review-channel",
+      name: "log-review",
+      isThread: () => false,
+      async send(input: { content: string }) {
+        sentMessages.push(input.content);
+        return {};
+      },
+    };
+    const message = {
+      id: "msg-log-review-1",
+      content,
+      attachments: { size: 0 },
+      guild,
+      channel,
+      author: { id: "reporter-xyz", bot: false },
+      createdAt: new Date("2026-09-30T00:00:00.000Z"),
+      async react() {
+        // not exercised by these tests
+      },
+    };
+    return { message, sentMessages };
+  }
+
+  it("files exactly one titled, labelled issue from Zev's 🐛 reaction on a plain message", async () => {
+    const store = createStore(new FakeKv());
+    const guild = createFakeGuild({ [DEVELOPER_USER_ID]: true });
+    const { message, sentMessages } = createFakeLogReviewMessage(
+      guild,
+      "the healer tab shows zero HPS for everyone",
+    );
+
+    const createdIssues: Array<{ title: string; body: string; labels: string[] }> = [];
+    const titleCalls: AskClaudeInput[] = [];
+    const askClaude = async (input: AskClaudeInput) => {
+      titleCalls.push(input);
+      return "Healer tab shows zero HPS";
+    };
+
+    const reaction = { emoji: { name: "🐛" }, message, async fetch() {} };
+    const user = { id: DEVELOPER_USER_ID, bot: false };
+
+    await handleReactionAdd(reaction, user, {
+      store,
+      createIssue: fakeCreateIssueFactory(createdIssues),
+      askClaude,
+      listOpenIssues: async () => [],
+    });
+
+    expect(titleCalls).toHaveLength(1);
+    expect(titleCalls[0].purpose).toBe("title");
+    expect(titleCalls[0].prompt).toContain("zero HPS");
+
+    expect(createdIssues).toHaveLength(1);
+    expect(createdIssues[0].title).toBe("Healer tab shows zero HPS");
+    expect(createdIssues[0].labels).toEqual(["bug", "user-feedback", "discord-source"]);
+
+    const record = await store.getFeedback(message.id);
+    expect(record?.source).toBe("reaction");
+    expect(record?.kind).toBe("bug");
+
+    expect(sentMessages).toHaveLength(1);
+    expect(sentMessages[0]).toContain("github.com/alexandermayes/parseforge/issues/");
+  });
+
+  it("a second 🐛 reaction files nothing; a 💡 reaction afterwards relabels to feature and files nothing", async () => {
+    const store = createStore(new FakeKv());
+    const guild = createFakeGuild({ [DEVELOPER_USER_ID]: true });
+    const { message } = createFakeLogReviewMessage(guild, "report text");
+
+    const createdIssues: Array<{ title: string; body: string; labels: string[] }> = [];
+    const askClaude = async () => "Some title";
+    const deps = {
+      store,
+      createIssue: fakeCreateIssueFactory(createdIssues),
+      askClaude,
+      listOpenIssues: async () => [],
+    };
+
+    const user = { id: DEVELOPER_USER_ID, bot: false };
+    const bugReaction = { emoji: { name: "🐛" }, message, async fetch() {} };
+
+    await handleReactionAdd(bugReaction, user, deps);
+    expect(createdIssues).toHaveLength(1);
+
+    // Second 🐛 on the same message — same kind, strictly a no-op.
+    await handleReactionAdd(bugReaction, user, deps);
+    expect(createdIssues).toHaveLength(1);
+
+    const relabelCalls: Array<{ issueNumber: number; labels: string[] }> = [];
+    const featureReaction = { emoji: { name: "💡" }, message, async fetch() {} };
+    await handleReactionAdd(featureReaction, user, {
+      ...deps,
+      replaceIssueLabels: async (issueNumber: number, labels: string[]) => {
+        relabelCalls.push({ issueNumber, labels });
+      },
+    });
+
+    expect(relabelCalls).toHaveLength(1);
+    expect(relabelCalls[0].labels).toEqual(["enhancement", "user-feedback", "discord-source"]);
+    expect(createdIssues).toHaveLength(1); // no second issue created by the relabel
+
+    const record = await store.getFeedback(message.id);
+    expect(record?.kind).toBe("feature");
+
+    const relabelLogs = vi
+      .mocked(logEvent)
+      .mock.calls.filter(([event]) => event === "feedback_relabeled");
+    expect(relabelLogs).toHaveLength(1);
+  });
+
+  it("a reactor without the Developer role (even an owner/admin) files and relabels nothing, and logs feedback_skipped with no user id", async () => {
+    const store = createStore(new FakeKv());
+    const guild = createFakeGuild({ "owner-id": false }); // member exists, lacks the role
+    const { message } = createFakeLogReviewMessage(guild, "report text");
+
+    const createdIssues: Array<{ title: string; body: string; labels: string[] }> = [];
+    const reaction = { emoji: { name: "🐛" }, message, async fetch() {} };
+
+    await handleReactionAdd(reaction, { id: "owner-id", bot: false }, {
+      store,
+      createIssue: fakeCreateIssueFactory(createdIssues),
+      askClaude: async () => "title",
+      listOpenIssues: async () => [],
+    });
+
+    expect(createdIssues).toHaveLength(0);
+    expect(await store.getFeedback(message.id)).toBeNull();
+
+    const skipCalls = vi
+      .mocked(logEvent)
+      .mock.calls.filter(([event]) => event === "feedback_skipped");
+    const relevant = skipCalls.find(
+      ([, props]) => (props as Record<string, unknown> | undefined)?.reason === "reactor_not_allowed",
+    );
+    expect(relevant).toBeDefined();
+    expect(JSON.stringify(relevant)).not.toContain("owner-id");
+  });
+
+  it("a reaction by a bot, another emoji, or outside the guild does nothing", async () => {
+    const store = createStore(new FakeKv());
+    const guild = createFakeGuild({ [DEVELOPER_USER_ID]: true });
+    const { message } = createFakeLogReviewMessage(guild, "report text");
+
+    const createdIssues: Array<{ title: string; body: string; labels: string[] }> = [];
+    const deps = {
+      store,
+      createIssue: fakeCreateIssueFactory(createdIssues),
+      askClaude: async () => "title",
+      listOpenIssues: async () => [],
+    };
+
+    await handleReactionAdd(
+      { emoji: { name: "🐛" }, message, async fetch() {} },
+      { id: DEVELOPER_USER_ID, bot: true },
+      deps,
+    );
+    await handleReactionAdd(
+      { emoji: { name: "😀" }, message, async fetch() {} },
+      { id: DEVELOPER_USER_ID, bot: false },
+      deps,
+    );
+    const outsideGuildMessage = { ...message, guild: { id: "other-guild-id", members: guild.members } };
+    await handleReactionAdd(
+      { emoji: { name: "🐛" }, message: outsideGuildMessage, async fetch() {} },
+      { id: DEVELOPER_USER_ID, bot: false },
+      deps,
+    );
+
+    expect(createdIssues).toHaveLength(0);
+  });
+
+  it("a forum starter whose thread carries the Feature tag is filed with enhancement labels", async () => {
+    const store = createStore(new FakeKv());
+    const { thread } = createFakeThread("New export option", FEEDBACK_CHANNEL_ID, "thread-feature-1");
+    (thread as unknown as { appliedTags: string[] }).appliedTags = ["tag-feature-id"];
+    (thread as unknown as { parent: { availableTags: Array<{ id: string; name: string }> } }).parent = {
+      availableTags: [{ id: "tag-feature-id", name: "Feature" }],
+    };
+    const message = createFakeStarterMessage(thread, { id: "reporter-2", bot: false }, "");
+
+    const createdIssues: Array<{ title: string; body: string; labels: string[] }> = [];
+    await handleMessageCreate(message as unknown as FeedbackMessage, {
+      store,
+      createIssue: fakeCreateIssueFactory(createdIssues),
+      listOpenIssues: async () => [],
+    });
+
+    expect(createdIssues).toHaveLength(1);
+    expect(createdIssues[0].labels).toEqual(["enhancement", "user-feedback", "discord-source"]);
+  });
+
+  it("falls back to the first 80 sanitised characters when the Claude call returns null", async () => {
+    const store = createStore(new FakeKv());
+    const guild = createFakeGuild({ [DEVELOPER_USER_ID]: true });
+    const longText = "x".repeat(200);
+    const { message } = createFakeLogReviewMessage(guild, longText);
+
+    const createdIssues: Array<{ title: string; body: string; labels: string[] }> = [];
+    await handleReactionAdd(
+      { emoji: { name: "🐛" }, message, async fetch() {} },
+      { id: DEVELOPER_USER_ID, bot: false },
+      {
+        store,
+        createIssue: fakeCreateIssueFactory(createdIssues),
+        askClaude: async () => null,
+        listOpenIssues: async () => [],
+      },
+    );
+
+    expect(createdIssues).toHaveLength(1);
+    expect(createdIssues[0].title).toBe(`${"x".repeat(79)}…`);
+  });
+
+  it("adds a duplicate-hint reply and posts one GitHub comment when the duplicate check names #7", async () => {
+    const store = createStore(new FakeKv());
+    const guild = createFakeGuild({ [DEVELOPER_USER_ID]: true });
+    const { message, sentMessages } = createFakeLogReviewMessage(guild, "report text");
+
+    const createdIssues: Array<{ title: string; body: string; labels: string[] }> = [];
+    const commentCalls: Array<{ issueNumber: number; body: string }> = [];
+    const existingOpenIssues: OpenIssue[] = [
+      {
+        number: 7,
+        html_url: "https://github.com/alexandermayes/parseforge/issues/7",
+        title: "Existing bug",
+        body: "## Description\nexisting\n\n## Details",
+      },
+    ];
+    const askClaude = async (input: AskClaudeInput) =>
+      input.purpose === "duplicate_check" ? "7" : "A new title";
+
+    await handleReactionAdd(
+      { emoji: { name: "🐛" }, message, async fetch() {} },
+      { id: DEVELOPER_USER_ID, bot: false },
+      {
+        store,
+        createIssue: fakeCreateIssueFactory(createdIssues),
+        askClaude,
+        listOpenIssues: async () => existingOpenIssues,
+        addIssueComment: async (issueNumber: number, body: string) => {
+          commentCalls.push({ issueNumber, body });
+        },
+      },
+    );
+
+    expect(createdIssues).toHaveLength(1);
+    expect(commentCalls).toHaveLength(1);
+    expect(commentCalls[0].issueNumber).toBe(42); // the NEW issue, not #7
+    expect(commentCalls[0].body).toContain("Possible duplicate of #7");
+
+    expect(sentMessages).toHaveLength(1);
+    expect(sentMessages[0]).toContain("Possibly the same as #7");
+    expect(sentMessages[0]).toContain("Existing bug");
+
+    for (const forbidden of ["reporter-xyz", DEVELOPER_USER_ID]) {
+      expect(sentMessages[0]).not.toContain(forbidden);
+      expect(commentCalls[0].body).not.toContain(forbidden);
+    }
   });
 });

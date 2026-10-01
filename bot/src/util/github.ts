@@ -91,6 +91,83 @@ export async function createIssue(
   return { number: issue.number, html_url: issue.html_url };
 }
 
+export interface OpenIssue {
+  number: number;
+  html_url: string;
+  title: string;
+  body: string;
+}
+
+interface RawOpenIssue {
+  number: number;
+  html_url: string;
+  title: string;
+  body: string | null;
+  pull_request?: unknown;
+}
+
+/**
+ * Lists up to 50 open issues matching every label in `labels` (GitHub ANDs a
+ * comma-joined `labels` param), filtered to drop pull requests. Used by
+ * `findDuplicate` — never called directly to file anything.
+ */
+export async function listOpenIssues(
+  labels: string[],
+  fetchImpl?: FetchLike,
+): Promise<OpenIssue[]> {
+  const params = new URLSearchParams({
+    state: "open",
+    labels: labels.join(","),
+    per_page: "50",
+  });
+  const result = (await request(`/issues?${params.toString()}`, { method: "GET" }, fetchImpl)) as
+    | RawOpenIssue[]
+    | undefined;
+  if (!Array.isArray(result)) return [];
+  return result
+    .filter((issue) => !issue.pull_request)
+    .map((issue) => ({
+      number: issue.number,
+      html_url: issue.html_url,
+      title: issue.title,
+      body: issue.body ?? "",
+    }));
+}
+
+/** Posts a comment on an existing issue. */
+export async function addIssueComment(
+  issueNumber: number,
+  body: string,
+  fetchImpl?: FetchLike,
+): Promise<void> {
+  await request(
+    `/issues/${issueNumber}/comments`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ body }),
+    },
+    fetchImpl,
+  );
+}
+
+/** Replaces an issue's full label set (not additive — matches the labels param of this call). */
+export async function replaceIssueLabels(
+  issueNumber: number,
+  labels: string[],
+  fetchImpl?: FetchLike,
+): Promise<void> {
+  await request(
+    `/issues/${issueNumber}/labels`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ labels }),
+    },
+    fetchImpl,
+  );
+}
+
 export interface RecentIssue {
   number: number;
   html_url: string;

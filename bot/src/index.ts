@@ -19,9 +19,12 @@ import { handleAnalyze } from "./commands/analyze.js";
 import { parseWCLUrl } from "./util/parse-url.js";
 import {
   handleMessageCreate,
+  handleReactionAdd,
   warnFeedbackMissingOnce,
   isFeedbackConfigured,
   type FeedbackMessage,
+  type ReactionLike,
+  type ReactionUserLike,
 } from "./feedback.js";
 import { scheduleClosureSweep, type ClosureClient } from "./closures.js";
 import { logEvent } from "./util/log.js";
@@ -165,6 +168,19 @@ client.on("interactionCreate", async (interaction: Interaction) => {
 // offer a one-click "Analyze on ParseForge" button
 const WCL_URL_REGEX =
   /https?:\/\/(?:classic\.)?warcraftlogs\.com\/reports\/[a-zA-Z0-9]+/;
+
+client.on("messageReactionAdd", async (reaction, user) => {
+  // Its own try/catch so a failure here can never crash the gateway process
+  // on Node 20 (unhandled rejection).
+  try {
+    await handleReactionAdd(
+      reaction as unknown as ReactionLike,
+      user as unknown as ReactionUserLike,
+    );
+  } catch (err) {
+    console.error("Reaction feedback listener failed:", err);
+  }
+});
 
 client.on("messageCreate", async (message: Message) => {
   // The feedback listener gets its own try/catch so a failure there can
