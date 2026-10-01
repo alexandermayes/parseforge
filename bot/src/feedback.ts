@@ -136,6 +136,7 @@ const EMOJI_LABELS: Record<string, string[]> = {
 // D-10 (no reporter name ever reaches GitHub) holds structurally.
 
 const TITLE_MAX_CHARS = 120;
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 const GENERATED_TITLE_MAX_CHARS = 100;
 const TITLE_FALLBACK_MAX_CHARS = 80;
 const TITLE_INPUT_MAX_CHARS = 2000;
@@ -424,6 +425,18 @@ export async function fileFeedback(
   } catch {
     // Non-fatal — the bot may not have Add Reactions permission.
   }
+
+  // Record the filing for the daily digest (D-01). The flat key is the
+  // audit trail of every filing regardless of source; the per-source key
+  // lets the digest count each source's 24h total with sortedCount (a
+  // sorted set can only be counted by score, not filtered by member, so a
+  // single flat key can't yield a per-source split on its own).
+  const nowMs = Date.now();
+  const thirtyDaysAgo = nowMs - THIRTY_DAYS_MS;
+  await store.sortedAdd(["feedback", "filed"], nowMs, `${source}:${message.id}`);
+  await store.sortedTrimBefore(["feedback", "filed"], thirtyDaysAgo);
+  await store.sortedAdd(["feedback", "filed", source], nowMs, message.id);
+  await store.sortedTrimBefore(["feedback", "filed", source], thirtyDaysAgo);
 
   logEvent("feedback_filed", { source, kind, deduped: false });
   return { issueNumber: issue.number, deduped: false };

@@ -26,6 +26,31 @@ export function isGithubConfigured(): boolean {
   return Boolean(process.env.GITHUB_TOKEN && process.env.GITHUB_REPO);
 }
 
+/**
+ * Counts open issues carrying `label` via the Search API's cheap
+ * `total_count` — never paginates the full result set. Returns null on any
+ * failure (not configured, network error, non-2xx).
+ */
+export async function countOpenIssues(
+  label: string,
+  fetchImpl: FetchLike = fetch,
+): Promise<number | null> {
+  const repo = process.env.GITHUB_REPO;
+  if (!repo) return null;
+  const q = encodeURIComponent(`repo:${repo} is:issue is:open label:${label}`);
+  try {
+    const res = await fetchImpl(`${GITHUB_API_BASE}/search/issues?q=${q}&per_page=1`, {
+      headers: headers(),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { total_count?: number };
+    return typeof json.total_count === "number" ? json.total_count : null;
+  } catch {
+    return null;
+  }
+}
+
 function headers(): Record<string, string> {
   const token = process.env.GITHUB_TOKEN ?? "";
   return {

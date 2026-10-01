@@ -27,6 +27,7 @@ import {
   type ReactionUserLike,
 } from "./feedback.js";
 import { scheduleClosureSweep, type ClosureClient } from "./closures.js";
+import { scheduleBootBackfill, scheduleDigest, type DigestClient } from "./digest.js";
 import { logEvent } from "./util/log.js";
 
 const token = process.env.DISCORD_TOKEN;
@@ -105,6 +106,8 @@ client.once(Events.ClientReady, (c) => {
     warnFeedbackMissingOnce();
   }
   scheduleClosureSweep(c as unknown as ClosureClient);
+  scheduleDigest(c as unknown as DigestClient);
+  scheduleBootBackfill(c as unknown as DigestClient);
 });
 
 // ─── Cooldowns (in-memory, best-effort) ──────────────────────────────
