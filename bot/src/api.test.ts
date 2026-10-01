@@ -27,7 +27,7 @@ describe("api.ts — bot-lane headers", () => {
   it("sends x-parseforge-bot-key and x-discord-user-id when BOT_INTERNAL_API_KEY is set", async () => {
     process.env.BOT_INTERNAL_API_KEY = TEST_KEY;
     let capturedHeaders: Record<string, string> | undefined;
-    const fetchImpl: FetchLike = (async (_url, init) => {
+    const fetchImpl: FetchLike = (async (_url: unknown, init?: RequestInit) => {
       capturedHeaders = init?.headers as Record<string, string>;
       return new Response(
         JSON.stringify({ title: "x", owner: "y", zone: "z", fights: [], players: [] }),
@@ -43,7 +43,7 @@ describe("api.ts — bot-lane headers", () => {
 
   it("sends neither header when BOT_INTERNAL_API_KEY is unset", async () => {
     let capturedHeaders: Record<string, string> | undefined;
-    const fetchImpl: FetchLike = (async (_url, init) => {
+    const fetchImpl: FetchLike = (async (_url: unknown, init?: RequestInit) => {
       capturedHeaders = init?.headers as Record<string, string>;
       return new Response(
         JSON.stringify({ title: "x", owner: "y", zone: "z", fights: [], players: [] }),

@@ -7,15 +7,11 @@ import {
   Partials,
   REST,
   Routes,
-  SlashCommandBuilder,
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
   type Interaction,
   type Message,
 } from "discord.js";
-import { handleChatInput } from "./commands/dispatch.js";
-import { parseWCLUrl } from "./util/parse-url.js";
+import { handleChatInput, handleLinkMessage, type LinkMessageLike } from "./commands/dispatch.js";
+import { COMMAND_DEFINITIONS } from "./commands/definitions.js";
 import {
   handleMessageCreate,
   handleReactionAdd,
@@ -46,29 +42,6 @@ if (commandsEnabled && !clientId) {
   process.exit(1);
 }
 
-const commands = [
-  new SlashCommandBuilder()
-    .setName("raid")
-    .setDescription("Show a raid overview from WarcraftLogs")
-    .addStringOption((opt) =>
-      opt
-        .setName("url")
-        .setDescription("WarcraftLogs report URL or code")
-        .setRequired(true),
-    ),
-  new SlashCommandBuilder()
-    .setName("analyze")
-    .setDescription("Analyze a player from WarcraftLogs")
-    .addStringOption((opt) =>
-      opt
-        .setName("url")
-        .setDescription(
-          "WarcraftLogs URL with #fight=X&source=Y for player analysis",
-        )
-        .setRequired(true),
-    ),
-];
-
 async function registerCommands(): Promise<void> {
   const rest = new REST().setToken(token!);
   const guildId = process.env.DISCORD_GUILD_ID;
@@ -78,10 +51,11 @@ async function registerCommands(): Promise<void> {
     : Routes.applicationCommands(clientId!);
 
   const data = await rest.put(route, {
-    body: commands.map((c) => c.toJSON()),
+    body: COMMAND_DEFINITIONS.map((c) => c.toJSON()),
   });
 
   const count = Array.isArray(data) ? data.length : 0;
+  logEvent("commands_registered", { count });
   console.log(
     `Registered ${count} commands${guildId ? ` in guild ${guildId}` : " globally"}`,
   );
@@ -110,22 +84,12 @@ client.once(Events.ClientReady, (c) => {
   scheduleBootBackfill(c as unknown as DigestClient);
 });
 
-// ─── Cooldowns (in-memory, best-effort) ──────────────────────────────
-// Blunts spam on passive link replies, not an authoritative rate limit — a
-// bot restart resets it, which is fine. Slash-command spend guarding (D-16)
-// now lives in util/limits.ts (Redis-backed, durable), checked inside
-// handleChatInput.
-const CHANNEL_COOLDOWN_MS = 30_000;
+// ─── Link-reply cooldown (in-memory, best-effort) ──────────────────────
+// Blunts spam on passive fight-link replies, not an authoritative rate
+// limit — a bot restart resets it, which is fine. Slash-command spend
+// guarding (D-16) now lives in util/limits.ts (Redis-backed, durable),
+// checked inside handleChatInput.
 const channelCooldowns = new Map<string, number>();
-
-/** True if `key` is still cooling down; otherwise stamps `now` and returns false. */
-function onCooldown(map: Map<string, number>, key: string, windowMs: number): boolean {
-  const now = Date.now();
-  const last = map.get(key);
-  if (last !== undefined && now - last < windowMs) return true;
-  map.set(key, now);
-  return false;
-}
 
 client.on("interactionCreate", async (interaction: Interaction) => {
   // D-05: the #welcome picker buttons answer here, independent of (and
@@ -150,11 +114,6 @@ client.on("interactionCreate", async (interaction: Interaction) => {
   await handleChatInput(interaction);
 });
 
-// Passive WCL URL detection — when someone pastes a WarcraftLogs link in chat,
-// offer a one-click "Analyze on ParseForge" button
-const WCL_URL_REGEX =
-  /https?:\/\/(?:classic\.)?warcraftlogs\.com\/reports\/[a-zA-Z0-9]+/;
-
 client.on("messageReactionAdd", async (reaction, user) => {
   // Its own try/catch so a failure here can never crash the gateway process
   // on Node 20 (unhandled rejection).
@@ -178,43 +137,15 @@ client.on("messageCreate", async (message: Message) => {
     console.error("Feedback listener failed:", err);
   }
 
-  if (!commandsEnabled) return; // D-05: link replies stay off until cutover
-
-  if (message.author.bot) return;
-
-  const match = message.content.match(WCL_URL_REGEX);
-  if (!match) return;
-
-  const parsed = parseWCLUrl(match[0]);
-  if (!parsed) return;
-
-  // Only auto-reply to links that point at a specific fight — a bare report link
-  // pasted in chat shouldn't trigger the bot.
-  if (parsed.fightId === undefined) return;
-
-  // Per-channel cooldown so a flurry of pasted links doesn't spam a channel.
-  if (onCooldown(channelCooldowns, message.channelId, CHANNEL_COOLDOWN_MS)) return;
-
-  const pfUrl = new URL(`https://parseforge.gg/analyze/${parsed.code}`);
-  pfUrl.searchParams.set("fight", String(parsed.fightId));
-  if (parsed.sourceId !== undefined) pfUrl.searchParams.set("source", String(parsed.sourceId));
-
-  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder()
-      .setLabel("Analyze on ParseForge")
-      .setStyle(ButtonStyle.Link)
-      .setURL(pfUrl.toString()),
-  );
-
-  // Catch reply failures (e.g. missing Send Messages permission) so they don't
-  // bubble up as an unhandled rejection and crash the bot on Node 20.
+  // handleLinkMessage never throws (it catches its own Discord reply
+  // failures), but it gets its own try/catch regardless, matching every
+  // other event handler in this file's crash-hardening contract on Node 20.
   try {
-    await message.reply({
-      components: [row],
-      allowedMentions: { repliedUser: false },
+    await handleLinkMessage(message as unknown as LinkMessageLike, commandsEnabled, {
+      cooldowns: channelCooldowns,
     });
   } catch (err) {
-    console.warn(`Failed to reply in channel ${message.channelId}:`, err);
+    console.warn("Link reply handler failed:", err);
   }
 });
 
