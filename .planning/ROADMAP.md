@@ -356,7 +356,7 @@ Plans:
 
 **Wave 5** *(blocked on 05.1-05 and 05.1-02)*
 
-- [ ] 05.1-06-PLAN.md — `/analyze`, `/raid` and fight-link replies restored behind a Redis cooldown and a fail-closed daily cap, in the bot lane
+- [x] 05.1-06-PLAN.md — `/analyze`, `/raid` and fight-link replies restored behind a Redis cooldown and a fail-closed daily cap, in the bot lane
 
 **Wave 6** *(blocked on 05.1-06)*
 
