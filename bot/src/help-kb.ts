@@ -4,6 +4,9 @@
 // `help:published`/`help:pending` are the only sets `/help` itself ever
 // reads from (a draft or an archived article is never searchable).
 
+import { createHash } from "node:crypto";
+import { HELP_SEED_ARTICLES } from "./generated/help-seed.js";
+import { logEvent } from "./util/log.js";
 import { getStore, type BotStore } from "./util/store.js";
 
 export type HelpArticleStatus = "published" | "pending_review" | "archived";
@@ -25,8 +28,18 @@ export interface HelpArticleRecord {
   origin_question?: string;
 }
 
+export interface HelpSeedArticle {
+  slug: string;
+  title: string;
+  description: string;
+  content: string;
+  sourceUrl: string;
+}
+
 export interface HelpKbDeps {
   store?: BotStore | null;
+  /** Testability override for `seedHelpArticles` — defaults to the real generated seed. */
+  seeds?: readonly HelpSeedArticle[];
 }
 
 const PUBLISHED_SET_LIMIT = 60;
@@ -83,4 +96,69 @@ export async function listPublishedArticles(deps: HelpKbDeps = {}): Promise<Help
     if (record && record.status === "published") records.push(record);
   }
   return records;
+}
+
+function contentHash(title: string, content: string): string {
+  return createHash("sha256").update(`${title}\n${content}`).digest("hex");
+}
+
+export interface SeedHelpArticlesResult {
+  upserted: number;
+  archived: number;
+}
+
+/**
+ * Upserts every seed article (id `seed-{slug}`) as `published`, skipping any
+ * whose content hash hasn't changed since the last run, and archives any
+ * previously-seeded id no longer present in the seed list — idempotent, run
+ * on every bot start (`index.ts`). Drafts (`auto`-sourced, `pending_review`)
+ * are never touched; this only ever writes `seed-*` ids.
+ */
+export async function seedHelpArticles(deps: HelpKbDeps = {}): Promise<SeedHelpArticlesResult> {
+  const store = resolveStore(deps);
+  if (!store) return { upserted: 0, archived: 0 };
+
+  const seeds = deps.seeds ?? HELP_SEED_ARTICLES;
+  const existingPublished = await store.setMembers(["help", "published"]);
+  const seedIds = new Set(seeds.map((seed) => `seed-${seed.slug}`));
+  const now = new Date().toISOString();
+
+  let upserted = 0;
+  for (const seed of seeds) {
+    const id = `seed-${seed.slug}`;
+    const hash = contentHash(seed.title, seed.content);
+    const existing = await store.getHash<Record<string, string>>(["help", "article", id]);
+    if (existing && existing.content_hash === hash) {
+      // Unchanged — still make sure it's in the published set (defensive: a
+      // prior run could have crashed between the hash write and the set add).
+      if (!existingPublished.includes(id)) await store.setAdd(["help", "published"], id);
+      continue;
+    }
+    await store.setHash(["help", "article", id], {
+      title: seed.title,
+      description: seed.description,
+      content: seed.content,
+      status: "published",
+      slug: seed.slug,
+      source: "seed",
+      source_url: seed.sourceUrl,
+      content_hash: hash,
+      created_at: existing?.created_at || now,
+      updated_at: now,
+    });
+    await store.setAdd(["help", "published"], id);
+    upserted += 1;
+  }
+
+  let archived = 0;
+  for (const id of existingPublished) {
+    if (id.startsWith("seed-") && !seedIds.has(id)) {
+      await store.setHash(["help", "article", id], { status: "archived", updated_at: now });
+      await store.setRemove(["help", "published"], id);
+      archived += 1;
+    }
+  }
+
+  logEvent("help_seeded", { upserted, archived });
+  return { upserted, archived };
 }

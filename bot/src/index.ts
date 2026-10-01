@@ -25,6 +25,8 @@ import { scheduleClosureSweep, type ClosureClient } from "./closures.js";
 import { scheduleBootBackfill, scheduleDigest, type DigestClient } from "./digest.js";
 import { logEvent } from "./util/log.js";
 import { handleRoleButton, type RoleButtonInteraction } from "./roles.js";
+import { seedHelpArticles } from "./help-kb.js";
+import { isStoreConfigured } from "./util/store.js";
 
 const token = process.env.DISCORD_TOKEN;
 const clientId = process.env.DISCORD_CLIENT_ID;
@@ -82,6 +84,15 @@ client.once(Events.ClientReady, (c) => {
   scheduleClosureSweep(c as unknown as ClosureClient);
   scheduleDigest(c as unknown as DigestClient);
   scheduleBootBackfill(c as unknown as DigestClient);
+
+  // D-15: refresh the /help knowledge base from ParseForge's own content on
+  // every start. Its own try/catch so a seeding hiccup can never block the
+  // rest of ready-time wiring above or crash the process on Node 20.
+  if (isStoreConfigured()) {
+    seedHelpArticles().catch((err) => {
+      console.error("Help KB seeding failed:", err);
+    });
+  }
 });
 
 // ─── Link-reply cooldown (in-memory, best-effort) ──────────────────────
