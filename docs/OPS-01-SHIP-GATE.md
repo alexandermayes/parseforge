@@ -5912,9 +5912,17 @@ sections below are deliberately empty.
 | 05.1-01 | The feedback→GitHub→closure loop (`bot/src/feedback.ts`, `bot/src/closures.ts`, `bot/src/util/store.ts`/`github.ts`/`sanitize.ts`/`log.ts`) — a claim-once, name-free filer and a 10-minute closure sweep, proven against fakes only; all bot state under a source-gated `pf:bot:` Redis prefix | OPS-01 |
 | 05.1-02 | `lib/rate-limit.ts`'s authenticated bot rate-limit lane (`checkCallerRateLimit`) — not deployed by that plan; wired in once `BOT_INTERNAL_API_KEY` ships (plan 05.1-09) | — |
 | 05.1-03 | This plan: `bot/railway.json` (D-06 restart policy), the `preflight`/`bot-channels`/`thread-status` script subcommands, the forum guidelines copy, this Part 8, and (Tasks 2–3) the two private channels, the Railway deploy, and the first production-proven feedback→issue→closure loop | OPS-01 |
+| 05.1-04 | Zev's 🐛/💡 reaction intake (`Developer`-role-gated, any channel), Claude (`claude-opus-5`) issue titles and duplicate hints, the forum's Feature 💡 tag, the full closure/reopen lifecycle with a private, non-pinging `#ops` Bug Hunter nudge, and the daily digest + 48h duplicate-proof backfill — built and unit-tested against fakes; not deployed by that plan | OPS-01 |
+| 05.1-05 | The `#welcome` role picker moved into this gateway bot — `bot/src/generated/discord-roles.ts` (generated from `lib/discord-roles.json`), `bot/src/roles.ts`'s `handleRoleButton` answering the same live `pf-role:` custom ids with a 10-toggle/60s per-member rate limit that fails OPEN — built and unit-tested against fakes; not deployed by that plan (`COMMANDS_ENABLED` stays unset) | OPS-01 |
+| 05.1-06 | `bot/src/util/limits.ts`'s `checkCommandAllowed` (the D-16 spend guard: 10s per-member cooldown, then the shared `/analyze`+`/raid` 200/day cap and `/help`'s own 100/day cap, fails closed), `/analyze`/`/raid`/passive fight-link replies restored as public replies through the plan 05.1-02 authenticated bot lane (`x-parseforge-bot-key`/`x-discord-user-id`, 30s timeout) — built and unit-tested against fakes; not deployed by that plan | OPS-01 |
+| 05.1-07 | `/help` end to end: `bot/src/help.ts` (Claude-answered, redirects gameplay/parse questions, hands off to Zev rather than guessing), the knowledge base generated from the site's own guides/FAQ/Discord copy into `bot/src/generated/help-seed.ts` and seeded into Redis (`bot/src/help-kb.ts`), and the Zev-reviewed draft-growth loop in `#ops` (`bot/src/help-review.ts`) — built and unit-tested against fakes; not deployed by that plan | OPS-01 |
+| 05.1-08 | This plan: the `feedback-forum --open` / `archive-channel` script subcommands, `docs/DISCORD.md`'s `### Limits (D-16)` and updated channel table, this Part 8's `#### Local gate — deploy 2`, and (Tasks 2–3) the developer's go-ahead, the Railway deploy of plans 05.1-04 to 05.1-07, opening `#feedback` to the server (or not, per the developer's choice), and the archive of the old channel | OPS-01 |
 
 OPS-01 is not marked complete in `REQUIREMENTS.md` as of this capture — Task 3's production proof
-is this plan's own completion evidence, consistent with 05.1-01's summary deferring it here.
+is this plan's own completion evidence, consistent with 05.1-01's summary deferring it here. The
+same holds for plan 05.1-08: Tasks 2–3 below (`#### Deploy record — deploy 2` /
+`#### Post-deploy evidence — deploy 2`) are the completion evidence for everything plans 05.1-04 to
+05.1-07 built against fakes only.
 
 ### Local gate
 
@@ -5934,6 +5942,32 @@ Matches plan 05.1-01's own recorded gate (16/16 tests, clean typecheck/build/lin
 changed no file under `bot/src`, only `bot/railway.json`, `bot/.env.example` and
 `scripts/discord-bot.mjs` (outside `bot/src`), so an unchanged bot test/build result is expected,
 not a coincidence.
+
+#### Local gate — deploy 2
+
+Run against Git HEAD `17dc60ee01b73c1743ac744aa515319b3e32ba7a` (05.1-07's final commit) plus
+plan 05.1-08 Task 1's uncommitted working-tree changes (`scripts/discord-bot.mjs`,
+`docs/DISCORD.md`, `docs/DISCORD-SEED.md`, this file), `node` 20 / `npm`
+(`export PATH="$HOME/.local/node20/bin:$PATH"` per CLAUDE.md), 2026-10-01T22:04:41Z — this is the
+full gate for everything plans 05.1-04 to 05.1-07 built against fakes only, now proving the tree
+builds and tests clean before Task 2's go-ahead and Task 3's deploy:
+
+| # | Command | Exit | Summary line (verbatim) |
+|---|---|---|---|
+| 1 | `npm --prefix bot test` | 0 | `Test Files  11 passed (11)` / `Tests  130 passed (130)` |
+| 2 | `(cd bot && npx tsc --noEmit)` | 0 | (no output — clean) |
+| 3 | `npm --prefix bot run build` | 0 | (no output — clean, `tsc` only) |
+| 4 | `npx eslint bot/src scripts` | 0 | (no output — clean) |
+| 5 | `npx tsc --noEmit` (root) | 0 | (no output — clean) |
+| 6 | `npm run lint` (root) | 0 | `✖ 1 problem (0 errors, 1 warning)` — pre-existing `CastTimeline.tsx` `<img>` warning, not new (CLAUDE.md lint debt) |
+| 7 | `npm test` (root) | 0 | `Test Files  29 passed (29)` / `Tests  518 passed (518)` |
+| 8 | `node scripts/build-bot-data.mjs --check` | 0 | `bot-data: in sync` |
+| 9 | `node --check scripts/discord-bot.mjs` | 0 | (no output — clean) |
+| 10 | `git status --porcelain` | — | Only `docs/DISCORD-SEED.md`, `docs/DISCORD.md`, `docs/OPS-01-SHIP-GATE.md`, `scripts/discord-bot.mjs` changed (this task's own work, committed by its own task commit); no other uncommitted source change, outside `.planning/` and the pre-existing untracked tool directories (`.codex/`, `.gsd/`, `.impeccable/`, `AGENTS.md`) |
+
+Bot test count rose from 16 (05.1-03's own recorded gate) to 130, and root tests from 518 already
+present (unchanged) — matching plans 05.1-04 through 05.1-07's own SUMMARYs, confirming nothing
+regressed between those plans' own gates and this re-run on the combined tree.
 
 ### Instrumentation (OPS-01 for a Discord bot)
 

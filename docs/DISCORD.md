@@ -12,9 +12,11 @@ report auto-posts, and somewhere durable to leave feedback that isn't a DM.
 |---|---|---|
 | `#welcome` | Where the permanent invite lands. Holds one pinned message: what ParseForge is, the channels, and the rules (copy in `docs/DISCORD-SEED.md`). | read and react, not post |
 | `#log-review` | Post a report link and ask why a parse came in low; other raiders and Zev answer. Pinned guide on how to ask. 30-second slowmode. | read and post |
-| `#feedback` | The replacement for personal-DM feedback (D-08), opened by a pinned note signed by Zev. The invite link below is the feedback mechanism; there is no in-app form. | read and post |
+| `#feedback` | **A public forum since plan 05.1-08 (D-11).** Each post is its own titled thread that becomes a public, name-free GitHub issue (`docs/DISCORD-SEED.md`'s "### Copy: #feedback forum guidelines" shows this before anyone posts); the bot replies with the issue link and later the fix, retitling the thread `(FIXED) …`/`(SHIPPED) …` on close and back on reopen, and tags Bug 🐛/Feature 💡. | read and post |
+| `#feedback-archive` | The old `#feedback` **text** channel (D-11), kept — never deleted — as a read-only archive once the forum opens: history and Zev's pinned note stay readable, nothing new can be posted. Topic points members to the forum. | read, not post |
 | `#announcements` | Where SHARE-04's auto-posted report cards land, written only by the incoming webhook. | read and react, not post |
 | `#changelog` | Zev posts what shipped on ParseForge and which reports it fixed. | read and react, not post |
+| `#ops` | Private (D-04) — `Developer` role and the bot only, not `@everyone`. Carries the daily feedback digest, `/help` draft reviews, and fix nudges (see `## The ParseForge bot` below). | cannot view |
 
 Three channels since 2026-09-27 (D-03 revision in `05-CONTEXT.md`, G-05-16): `#welcome` was added as a
 read-only landing channel so a newcomer's first screen is the welcome and the ground rules rather than
@@ -30,6 +32,12 @@ stays deliberately absent until the server is big enough that a chat room will n
 
 **Status:** applied 2026-09-28 at plan 05-07's checkpoint; the full checklist is recorded in
 `docs/DISCORD-SEED.md`. See `## Setup automation` below for who actually performed the steps.
+
+**Plan 05.1-08 addition (D-04/D-11):** the public server still shows the same five channels above
+(`#welcome`, `#log-review`, `#feedback` now a forum, `#announcements`, `#changelog`) plus the new
+read-only `#feedback-archive` — the old `#feedback` text channel, kept rather than deleted.
+`#ops` stays private to the `Developer` role and the bot, exactly as D-04 specified when it was
+created in plan 05.1-03.
 
 ## Moderation
 
@@ -201,9 +209,39 @@ Every key the bot writes lives in the existing Upstash Redis under the `pf:bot:`
 - the private reporter Discord user id per filed issue (D-10) — kept **90 days at most**, and
   deleted once the fix nudge for that issue is sent (plan 05.1-04); this is the only personal data
   the bot stores anywhere
+- the `/help` knowledge base (D-07/D-15, plan 05.1-07), under `pf:bot:help:*`
+  (`bot/src/help-kb.ts`): each article's title/content/status (`published`/`pending_review`/
+  `archived`) and, for a drafted article, the sanitised origin question — never the asker's
+  Discord id. Only published articles are searchable from `/help`.
+- the D-16 spend guard's counters (`bot/src/util/limits.ts`): a per-member cooldown key
+  (`pf:bot:cooldown:command:{userId}`, 10-second TTL) and a daily cap counter per bucket
+  (`pf:bot:cap:{bucket}:{YYYY-MM-DD}`, one each for `analysis` — shared by `/analyze`/`/raid` —
+  and `help`, 26-hour TTL). Both key off the member's own Discord id in Redis, but no log line
+  anywhere records which member asked a question or ran a command — `limit_hit` logs only
+  `bucket`/`scope`, `command_run` logs only `command`/`outcome`.
 
 The bot never reads or writes `pf:recent_reports` or any key the sitemap pipeline or
 `usingSharedCache` gate depends on.
+
+### Limits (D-16)
+
+Every command and surface below fails closed on a Redis error — a metered action never runs
+unmetered, it's refused with a plain-language message instead. Daily caps reset at 00:00 UTC
+(`utcDayKey`, `bot/src/util/limits.ts`).
+
+- **Every slash command:** a cooldown of 10 seconds per member, checked before any daily cap so
+  a spam burst never spends it (`COMMAND_COOLDOWN_MS`).
+- **`/analyze` + `/raid`** (one shared bucket): 200 per UTC day by default. Override:
+  `ANALYSIS_DAILY_CAP`.
+- **`/help`:** 100 per UTC day by default. Override: `HELP_DAILY_CAP`.
+- **Passive fight-link replies:** a 30-second per-channel cooldown, in-memory
+  (`CHANNEL_COOLDOWN_MS`, `bot/src/commands/dispatch.ts`).
+- **Role-picker button taps:** 10 toggles per member per minute; fails OPEN on a Redis error (the
+  same contract as the site's own picker rate limit, `bot/src/roles.ts`).
+- **parseforge.gg's authenticated bot lane** (`lib/rate-limit.ts`, keyed by
+  `BOT_INTERNAL_API_KEY` + the calling member's Discord id): 12 requests per member and 120
+  overall per minute — so the bot's own traffic never shares the unauthenticated per-IP buckets
+  with the rest of the site.
 
 ### Measurement (OPS-01)
 
@@ -211,10 +249,13 @@ A Discord bot has no browser and no search-indexed pages, so PostHog and GSC don
 adding PostHog would mean a new dependency and a new consent surface for zero benefit, and GSC
 measures crawled pages, which a bot has none of. Instead: one flat, low-cardinality JSON log line
 per event on Railway's own log stream, filtered by `"metric":` (the same convention as
-`lib/observability.ts`). Current metric names (plan 05.1-01): `feedback_filed`,
-`feedback_skipped`, `feedback_error`, `closure_announced`, `thread_rename_failed`,
-`config_missing`, `bot_ready`. parseforge.gg-side changes in this phase (none yet) keep the normal
-PostHog/GSC checks unchanged.
+`lib/observability.ts`). Metric names shipped through plan 05.1-07: `feedback_filed`,
+`feedback_skipped`, `feedback_error`, `feedback_relabeled`, `closure_announced`,
+`closure_reopened`, `closure_sweep_error`, `thread_rename_failed`, `fix_nudge_sent`, `digest_run`,
+`backfill_run`, `config_missing`, `bot_ready`, `commands_registered`, `command_run`, `limit_hit`,
+`link_reply`, `role_toggle`, `claude_call`, `help_answered`, `help_deferred`,
+`help_draft_queued`, `help_review`, `help_seeded`. parseforge.gg-side changes in this phase (none
+yet) keep the normal PostHog/GSC checks unchanged.
 
 ### Tracer evidence (Phase 5.1)
 

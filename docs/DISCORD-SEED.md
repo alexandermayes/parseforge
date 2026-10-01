@@ -177,6 +177,16 @@ thread and the title gets a (FIXED) or (SHIPPED) in front.
 — Zev
 ```
 
+### Copy: #feedback-archive topic
+
+Added for plan 05.1-08 (D-11). Set as the old `#feedback` text channel's topic once
+`archive-channel` renames it to `#feedback-archive` — a channel topic, not a signed note, so it
+doesn't need Zev's signature the way the pinned posts above do.
+
+```
+This is the old #feedback channel, kept read-only so its history stays readable. Post new feedback in the #feedback forum.
+```
+
 ### Copy: role picker
 
 Posted 2026-09-28 by the ParseForge bot in `#welcome` — three messages, each a group heading as

@@ -86,7 +86,38 @@
 //     feedback_forum and feedback_text channels: id or "missing", plus
 //     whether @everyone can view (ops, feedback_forum) or send
 //     (feedback_text). Resolves by name AND channel type (forum = 15) so
-//     the two channels named "feedback" are told apart.
+//     the two channels named "feedback" are told apart. Plan 05.1-08 added
+//     two more lines: feedback_forum also reports public: yes|no (view AND
+//     send both allowed for @everyone), and feedback_archive reports the
+//     id (or "missing") and read-only: yes|no for a text channel literally
+//     named "feedback-archive".
+//
+//   feedback-forum --id ID --open [--execute]
+//     Plan 05.1-08 (D-11). Refuses (exit 1) unless ID resolves to a type-15
+//     (forum) channel. Prints the planned PATCH: topic re-read from
+//     "### Copy: #feedback forum guidelines" in docs/DISCORD-SEED.md,
+//     available_tags (the forum's existing tags kept by id, Bug 🐛 /
+//     Feature 💡 added only if missing by name), the full replacement
+//     permission_overwrites list (the @everyone overwrite changed to allow
+//     VIEW_CHANNEL, SEND_MESSAGES, SEND_MESSAGES_IN_THREADS,
+//     READ_MESSAGE_HISTORY and ADD_REACTIONS; every other existing
+//     overwrite — Developer role, the bot's own member overwrite — kept
+//     unchanged), and position (set to the old #feedback TEXT channel's
+//     current position, so the forum takes its place in the channel list).
+//     With --execute, PATCHes the forum. There is no subcommand that
+//     deletes a channel.
+//
+//   archive-channel --id ID --name NAME [--execute]
+//     Plan 05.1-08 (D-11). Refuses (exit 1) unless ID resolves to a type-0
+//     (text) channel. Prints the planned PATCH: name NAME, topic re-read
+//     from "### Copy: #feedback-archive topic" in docs/DISCORD-SEED.md, and
+//     the full replacement permission_overwrites list (the @everyone
+//     overwrite changed to allow VIEW_CHANNEL and READ_MESSAGE_HISTORY and
+//     deny SEND_MESSAGES, SEND_MESSAGES_IN_THREADS, CREATE_PUBLIC_THREADS
+//     and ADD_REACTIONS; every other existing overwrite kept unchanged).
+//     With --execute, PATCHes the channel. Deliberately has no delete
+//     subcommand — archiving, never deleting, is the only path this script
+//     offers for the old #feedback channel.
 //
 //   bot-channels [--execute]
 //     Refuses (exit 1) if a text channel #ops or a forum channel named
@@ -120,6 +151,10 @@
 //   node scripts/discord-bot.mjs bot-channels
 //   node scripts/discord-bot.mjs bot-channels --execute
 //   node scripts/discord-bot.mjs thread-status --id 1400000000000000000
+//   node scripts/discord-bot.mjs feedback-forum --id 1554569518049923153 --open
+//   node scripts/discord-bot.mjs feedback-forum --id 1554569518049923153 --open --execute
+//   node scripts/discord-bot.mjs archive-channel --id 1552413587094376620 --name feedback-archive
+//   node scripts/discord-bot.mjs archive-channel --id 1552413587094376620 --name feedback-archive --execute
 //
 // Exit codes:
 //   0  -> command completed (read-only report, or a write that succeeded)
@@ -143,6 +178,7 @@ const ANNOUNCEMENTS_CHANNEL_NAME = "announcements";
 const WELCOME_CHANNEL_NAME = "welcome";
 const OPS_CHANNEL_NAME = "ops";
 const FEEDBACK_CHANNEL_NAME = "feedback";
+const FEEDBACK_ARCHIVE_CHANNEL_NAME = "feedback-archive";
 const REQUEST_TIMEOUT_MS = 15000;
 const MAX_429_RETRIES = 5;
 
@@ -166,6 +202,7 @@ const PERM = {
   MANAGE_ROLES: 268435456n,
   MANAGE_THREADS: 17179869184n,
   SEND_MESSAGES_IN_THREADS: 274877906944n,
+  CREATE_PUBLIC_THREADS: 34359738368n,
 };
 
 // ApplicationFlags bits (GET /applications/@me's `flags`): GATEWAY_MESSAGE_CONTENT is
@@ -727,13 +764,13 @@ async function cmdRolePicker(token, args) {
 }
 
 /**
- * Reads the fenced block under "### Copy: #feedback forum guidelines" in
- * docs/DISCORD-SEED.md — the text bot-channels sets as the new forum's topic.
+ * Reads the first fenced code block under `heading` in docs/DISCORD-SEED.md.
+ * Shared by readForumGuidelines (forum topic) and readArchiveTopic
+ * (the #feedback-archive topic, plan 05.1-08).
  */
-function readForumGuidelines() {
+function readSeedCopyBlock(heading) {
   const seedPath = path.join(REPO_ROOT, "docs", "DISCORD-SEED.md");
   const content = readFileSync(seedPath, "utf8");
-  const heading = "### Copy: #feedback forum guidelines";
   const headingIdx = content.indexOf(heading);
   if (headingIdx === -1) {
     console.error(`docs/DISCORD-SEED.md is missing "${heading}"`);
@@ -747,6 +784,25 @@ function readForumGuidelines() {
     process.exit(2);
   }
   return afterHeading.slice(fenceStart + 3, fenceEnd).trim();
+}
+
+/**
+ * Reads the fenced block under "### Copy: #feedback forum guidelines" in
+ * docs/DISCORD-SEED.md — the text bot-channels sets as the new forum's topic,
+ * and feedback-forum --open re-reads it so the live topic never drifts from
+ * this file.
+ */
+function readForumGuidelines() {
+  return readSeedCopyBlock("### Copy: #feedback forum guidelines");
+}
+
+/**
+ * Reads the fenced block under "### Copy: #feedback-archive topic" in
+ * docs/DISCORD-SEED.md — the text archive-channel sets as the old #feedback
+ * channel's topic once it becomes the read-only archive (plan 05.1-08, D-11).
+ */
+function readArchiveTopic() {
+  return readSeedCopyBlock("### Copy: #feedback-archive topic");
 }
 
 /**
@@ -812,10 +868,31 @@ async function cmdPreflight(token) {
   const opsChannel = channels.find((c) => c.name === OPS_CHANNEL_NAME && c.type === CHANNEL_TYPE_TEXT);
   const feedbackForum = channels.find((c) => c.name === FEEDBACK_CHANNEL_NAME && c.type === CHANNEL_TYPE_FORUM);
   const feedbackText = channels.find((c) => c.name === FEEDBACK_CHANNEL_NAME && c.type === CHANNEL_TYPE_TEXT);
+  const feedbackArchive = channels.find(
+    (c) => c.name === FEEDBACK_ARCHIVE_CHANNEL_NAME && c.type === CHANNEL_TYPE_TEXT,
+  );
 
   printChannelPreflightLine("ops", opsChannel, "view");
-  printChannelPreflightLine("feedback_forum", feedbackForum, "view");
+  if (feedbackForum) {
+    const canView = everyoneCan(feedbackForum, "view");
+    const canSend = everyoneCan(feedbackForum, "send");
+    console.log(
+      `feedback_forum: ${feedbackForum.id} (@everyone can view: ${canView ? "yes" : "no"}) public: ${
+        canView && canSend ? "yes" : "no"
+      }`,
+    );
+  } else {
+    console.log("feedback_forum: missing");
+  }
   printChannelPreflightLine("feedback_text", feedbackText, "send");
+  if (feedbackArchive) {
+    // Plan 05.1-08 (D-11): "read-only" means @everyone cannot send — the
+    // archive otherwise stays viewable with its full history and pinned note.
+    const readOnly = !everyoneCan(feedbackArchive, "send");
+    console.log(`feedback_archive: ${feedbackArchive.id} (read-only: ${readOnly ? "yes" : "no"})`);
+  } else {
+    console.log("feedback_archive: missing");
+  }
 }
 
 /**
@@ -915,6 +992,140 @@ async function cmdBotChannels(token, args) {
 }
 
 /**
+ * Builds the replacement permission_overwrites array for a channel, keeping
+ * every existing overwrite EXCEPT @everyone's, which is replaced wholesale
+ * with the given allow/deny pair. Discord's PATCH replaces the whole list,
+ * so every kept overwrite (Developer role, the bot's own member overwrite)
+ * must be sent back unchanged alongside the new @everyone entry.
+ */
+function replaceEveryoneOverwrite(existingOverwrites, allow, deny) {
+  const kept = (existingOverwrites ?? []).filter((o) => o.id !== GUILD_ID);
+  return [{ id: GUILD_ID, type: 0, allow: String(allow), deny: String(deny) }, ...kept];
+}
+
+/**
+ * Merges a forum's existing available_tags (kept by id, never dropped) with
+ * Bug 🐛 / Feature 💡, added only if a same-named tag isn't already present.
+ * Discord's PATCH replaces the whole available_tags array, so every existing
+ * tag must be sent back alongside any newly added ones.
+ */
+function mergeForumTags(existingTags) {
+  const tags = [...(existingTags ?? [])];
+  const hasByName = (name) => tags.some((t) => t.name.toLowerCase() === name.toLowerCase());
+  if (!hasByName("Bug")) tags.push({ name: "Bug", emoji_name: "🐛" });
+  if (!hasByName("Feature")) tags.push({ name: "Feature", emoji_name: "💡" });
+  return tags;
+}
+
+/**
+ * Plan 05.1-08 (D-11): opens the private feedback forum to @everyone. Refuses
+ * (exit 1) unless --id resolves to a type-15 (forum) channel. The forum's
+ * topic is re-read from docs/DISCORD-SEED.md on every run, so the live topic
+ * can never drift from the guidelines file. Position is set to the OLD
+ * #feedback text channel's current position, so the forum takes its place in
+ * the visible channel list; the old text channel itself is never touched by
+ * this subcommand (archive-channel is the only thing that changes it).
+ */
+async function cmdFeedbackForum(token, args) {
+  const idIdx = args.indexOf("--id");
+  if (idIdx === -1 || !args[idIdx + 1] || !args.includes("--open")) {
+    console.error("feedback-forum requires --id ID --open [--execute]");
+    process.exit(2);
+  }
+  const forumId = args[idIdx + 1];
+  const execute = args.includes("--execute");
+
+  const channel = await discordRequest(token, "GET", `/channels/${forumId}`);
+  if (channel.type !== CHANNEL_TYPE_FORUM) {
+    console.error(`Refusing: channel ${forumId} is type ${channel.type}, not a forum (type ${CHANNEL_TYPE_FORUM})`);
+    process.exit(1);
+  }
+
+  const guildChannels = await discordRequest(token, "GET", `/guilds/${GUILD_ID}/channels`);
+  const oldTextChannel = guildChannels.find(
+    (c) => c.name === FEEDBACK_CHANNEL_NAME && c.type === CHANNEL_TYPE_TEXT,
+  );
+
+  const topic = readForumGuidelines();
+  const available_tags = mergeForumTags(channel.available_tags);
+  const permission_overwrites = replaceEveryoneOverwrite(
+    channel.permission_overwrites,
+    PERM.VIEW_CHANNEL |
+      PERM.SEND_MESSAGES |
+      PERM.SEND_MESSAGES_IN_THREADS |
+      PERM.READ_MESSAGE_HISTORY |
+      PERM.ADD_REACTIONS,
+    0n,
+  );
+
+  const payload = { topic, available_tags, permission_overwrites };
+  if (oldTextChannel) payload.position = oldTextChannel.position;
+
+  console.log(`Target forum: #${channel.name} (${forumId})`);
+  console.log("Planned PATCH payload:");
+  console.log(JSON.stringify(payload, null, 2));
+  if (!oldTextChannel) {
+    console.log("Note: old #feedback text channel not found by name — position left unchanged.");
+  }
+
+  if (!execute) {
+    console.log("Dry run only — nothing changed. Pass --execute to open the forum.");
+    return;
+  }
+
+  await discordRequest(token, "PATCH", `/channels/${forumId}`, payload);
+  console.log(`Opened forum ${forumId} to @everyone.`);
+}
+
+/**
+ * Plan 05.1-08 (D-11): archives the old #feedback TEXT channel read-only —
+ * renames it, denies @everyone every posting permission while leaving
+ * VIEW_CHANNEL and READ_MESSAGE_HISTORY alone so its history and Zev's
+ * pinned note stay readable, and sets its topic from docs/DISCORD-SEED.md.
+ * Refuses (exit 1) unless --id resolves to a type-0 (text) channel.
+ * Deliberately has no delete subcommand — this is a one-way-safe operation,
+ * never a destructive one.
+ */
+async function cmdArchiveChannel(token, args) {
+  const idIdx = args.indexOf("--id");
+  const nameIdx = args.indexOf("--name");
+  if (idIdx === -1 || !args[idIdx + 1] || nameIdx === -1 || !args[nameIdx + 1]) {
+    console.error("archive-channel requires --id ID --name NAME [--execute]");
+    process.exit(2);
+  }
+  const channelId = args[idIdx + 1];
+  const newName = args[nameIdx + 1];
+  const execute = args.includes("--execute");
+
+  const channel = await discordRequest(token, "GET", `/channels/${channelId}`);
+  if (channel.type !== CHANNEL_TYPE_TEXT) {
+    console.error(`Refusing: channel ${channelId} is type ${channel.type}, not a text channel (type ${CHANNEL_TYPE_TEXT})`);
+    process.exit(1);
+  }
+
+  const topic = readArchiveTopic();
+  const permission_overwrites = replaceEveryoneOverwrite(
+    channel.permission_overwrites,
+    PERM.VIEW_CHANNEL | PERM.READ_MESSAGE_HISTORY,
+    PERM.SEND_MESSAGES | PERM.SEND_MESSAGES_IN_THREADS | PERM.CREATE_PUBLIC_THREADS | PERM.ADD_REACTIONS,
+  );
+
+  const payload = { name: newName, topic, permission_overwrites };
+
+  console.log(`Target channel: #${channel.name} (${channelId})`);
+  console.log("Planned PATCH payload:");
+  console.log(JSON.stringify(payload, null, 2));
+
+  if (!execute) {
+    console.log("Dry run only — nothing changed. Pass --execute to archive.");
+    return;
+  }
+
+  await discordRequest(token, "PATCH", `/channels/${channelId}`, payload);
+  console.log(`Archived channel ${channelId} as #${newName} (read-only for @everyone).`);
+}
+
+/**
  * Read-only. Prints a forum thread's name/archived/message_count plus how
  * many of its latest 20 messages the bot itself authored and an excerpt of
  * the newest one — never a member's message text or any user id.
@@ -987,9 +1198,15 @@ async function main() {
     case "thread-status":
       await cmdThreadStatus(token, args);
       break;
+    case "feedback-forum":
+      await cmdFeedbackForum(token, args);
+      break;
+    case "archive-channel":
+      await cmdArchiveChannel(token, args);
+      break;
     default:
       console.error(
-        "Usage: node scripts/discord-bot.mjs <roles|scan-announcements|purge-announcements|post|commands|set-interactions-endpoint|role-picker|preflight|bot-channels|thread-status> [options]",
+        "Usage: node scripts/discord-bot.mjs <roles|scan-announcements|purge-announcements|post|commands|set-interactions-endpoint|role-picker|preflight|bot-channels|thread-status|feedback-forum|archive-channel> [options]",
       );
       process.exit(2);
   }
