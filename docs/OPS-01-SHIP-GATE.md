@@ -5971,12 +5971,74 @@ Threads missing) was presented. This authorized: creating any missing labels, ru
 `preflight` confirmed both ids present and `@everyone` cannot view either. Ids written to
 `docs/DISCORD.md` `### Channels`.
 
-**Railway deployment id, deployed commit, and variable names confirmed set:** filled by plan
-05.1-03 Task 3.
+**Railway deployment id, deployed commit, and variable names confirmed set (Task 3):** authorized
+by the developer's "deploy feedback tracer" go-ahead recorded above. Two `railway up --detach`
+attempts, both run by the developer from `bot/` (the harness blocked Claude from running Railway
+deploy/link commands directly):
+
+1. `9affbc3a-b163-4628-bce2-01583a3b7fd6` at ~2026-09-30T06:29Z — FAILED at build: nixpacks tried
+   `build /app/bot` and found "No such file or directory". Cause: the Railway service predates this
+   plan (see below) and its dashboard Root Directory was still `bot` from an earlier GitHub-connected
+   setup, with the dashboard builder set to NIXPACKS instead of reading `bot/railway.json`.
+2. `22b571cc-52fd-434b-8bb0-fba3e64dc281` created `2026-09-30T06:35:21Z` — SUCCEEDED, Dockerfile
+   build. Deployed commit: `0300356` (working tree at `bot/` was identical to commit `f24f8e3`, no
+   uncommitted changes). Deploy log confirms `COMMANDS_ENABLED is not "true" — skipping slash command
+   registration`, `Logged in as ParseForge#5450`, and `metric="bot_ready" guild_count=1` at
+   `2026-09-30T06:35:51.306191547Z`.
+
+**Reused Railway service:** the service is `parseforge-bot` (id
+`d8d8fffc-875d-4eb2-b1e9-bb3ef59abdcf`) in project `wholesome-stillness` (id
+`a710568c-ccfe-4b5d-b0fa-687fc5cfe25c`, environment `production`) — it already existed from an
+earlier bot deploy (last prior deployment `2bfeab0a…`, 2026-05-13, status Completed = process
+exited, not running). Before this deploy the developer disconnected its GitHub source (deploys are
+now CLI-only/manual, D-06) and cleared Root Directory; `bot/railway.json` at the upload root then
+overrode the dashboard builder to DOCKERFILE with the `ON_FAILURE` / 10-retry policy.
+
+**Variables confirmed set on the service (names only, values never read):** `DISCORD_CLIENT_ID`,
+`DISCORD_GUILD_ID`, `DISCORD_TOKEN` (copied from `bot/.env`, not reset), `FEEDBACK_CHANNEL_ID`,
+`GITHUB_REPO`, `GITHUB_TOKEN` (new fine-grained PAT, `alexandermayes/parseforge` only, Issues
+read/write), `KV_REST_API_TOKEN`, `KV_REST_API_URL`, `OPS_CHANNEL_ID`, `PARSEFORGE_API_URL`.
+`COMMANDS_ENABLED` not set.
+
+**Who ran the deploy:** the developer, via `railway up --detach` from `bot/` — the harness denied
+Claude's own attempt to run a Railway deploy/link command, so every `railway up` in this record was
+typed by the developer.
+
+**Follow-up (not a blocker):** every Railway CLI command in this session printed a Config-as-Code
+deprecation warning — `railway.json` is deprecated in favour of `.railway/railway.ts` and existing
+files keep working only until 2026-12-01. Migrate `bot/railway.json` before that date.
 
 ### Post-deploy evidence
 
-Filled by plan 05.1-03 Task 3.
+**Test post → issue (Task 3):** the developer posted in the private `feedback` forum and typed
+"posted" at ~`2026-10-01T19:49Z`. Exactly one `discord-source` issue was filed:
+[#18](https://github.com/alexandermayes/parseforge/issues/18) "Tracer test — please ignore",
+created `2026-10-01T19:49:06Z`. Body verified name-free (`gh issue view 18 --json body`): contains
+"a Discord member", a single `https://discord.com/channels/` link, and no 17-20 digit run outside
+that link line.
+
+**Log line (filing):** `2026-10-01T19:49:15.057877443Z [INFO]  metric="feedback_filed"
+source="forum" kind="bug" deduped=false`
+
+**Closed:** `gh issue close 18 --repo alexandermayes/parseforge --reason completed --comment
+"Closing the Discord feedback-loop tracer test as fixed. — Zev"` at `2026-10-01T19:54:26Z`,
+authorized by the developer's "deploy feedback tracer" go-ahead (Task 2), which explicitly covered
+filing the test post as an issue and closing it.
+
+**`thread-status` before close:** `name: Tracer test — please ignore`, `message_count: 1`,
+`bot_authored_in_latest_20: 1` (the ✅ acknowledgement + "tracked as #18" reply).
+
+**`thread-status` after close (observed `2026-10-01T19:56:03Z`, first poll):** `name: (FIXED)
+Tracer test — please ignore`, `message_count: 3`, `bot_authored_in_latest_20: 3`.
+
+**Log line (closure):** `2026-10-01T19:55:57.054892048Z [INFO]  metric="closure_announced"
+kind="bug" reason="completed"`
+
+**Human-check (phone, real Discord client):** not performed by the developer this session —
+automated evidence above (gh + `thread-status` + Railway logs) stands in; see this plan's SUMMARY
+"Known Stubs"/"Issues Encountered" for the exact manual check (open the private feedback forum on a
+phone, confirm the ✅ reaction, the "tracked as #N" reply, the closure reply, and the `(FIXED)`
+title) that would additionally close the human-check row.
 
 ### Sign-off
 

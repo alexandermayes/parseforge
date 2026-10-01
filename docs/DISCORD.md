@@ -144,13 +144,15 @@ webhook and the (still-live, until plan 05.1-08's cutover) interactions route.
 
 ### Where it runs
 
-Railway service `parseforge-bot`, built from the unchanged `bot/Dockerfile` (the hardened non-root
-image) using `bot/railway.json`'s config-as-code: `DOCKERFILE` builder, `ON_FAILURE` restart
-policy with 10 max retries (D-06). Every Railway deploy is a production deploy and runs only after
-the developer's explicit go-ahead in that session, the same as a Vercel deploy. Never run the bot
-locally with the production `DISCORD_TOKEN` while the Railway service is up — two gateway
-connections on the same token double-handle every event (duplicate replies, duplicate feedback
-filings).
+Railway service `parseforge-bot` (project `wholesome-stillness`), built from the unchanged
+`bot/Dockerfile` (the hardened non-root image) using `bot/railway.json`'s config-as-code:
+`DOCKERFILE` builder, `ON_FAILURE` restart policy with 10 max retries (D-06). The service predates
+this phase; plan 05.1-03 disconnected its GitHub source and cleared its Root Directory so every
+deploy is now CLI-only — `railway up --detach` run from `bot/` — and manual. Every Railway deploy
+is a production deploy and runs only after the developer's explicit go-ahead in that session, the
+same as a Vercel deploy. Never run the bot locally with the production `DISCORD_TOKEN` while the
+Railway service is up — two gateway connections on the same token double-handle every event
+(duplicate replies, duplicate feedback filings).
 
 ### Variables
 
@@ -216,7 +218,12 @@ PostHog/GSC checks unchanged.
 
 ### Tracer evidence (Phase 5.1)
 
-Filled by plan 05.1-03 Task 3.
+Deployment `22b571cc-52fd-434b-8bb0-fba3e64dc281` (2026-09-30T06:35Z) proved the loop in
+production: a developer's forum post became name-free issue
+[#18](https://github.com/alexandermayes/parseforge/issues/18)
+(`metric="feedback_filed"` at 2026-10-01T19:49:15Z), and closing it retitled the thread
+`(FIXED) …` and posted the closure reply (`metric="closure_announced"` at 2026-10-01T19:55:57Z).
+Full record: `docs/OPS-01-SHIP-GATE.md` Part 8.
 
 ## The webhook
 
