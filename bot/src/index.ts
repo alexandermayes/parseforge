@@ -27,6 +27,11 @@ import { logEvent } from "./util/log.js";
 import { handleRoleButton, type RoleButtonInteraction } from "./roles.js";
 import { seedHelpArticles } from "./help-kb.js";
 import { isStoreConfigured } from "./util/store.js";
+import {
+  handleHelpReviewReaction,
+  type HelpReviewReactionLike,
+  type HelpReviewUserLike,
+} from "./help-review.js";
 
 const token = process.env.DISCORD_TOKEN;
 const clientId = process.env.DISCORD_CLIENT_ID;
@@ -135,6 +140,18 @@ client.on("messageReactionAdd", async (reaction, user) => {
     );
   } catch (err) {
     console.error("Reaction feedback listener failed:", err);
+  }
+
+  // A separate listener (and try/catch) for Zev's ✅/🗑️ on a drafted /help
+  // article in #ops (D-15) — distinct from the 🐛/💡 feedback intake above,
+  // never interferes with it (different emoji, different message mapping).
+  try {
+    await handleHelpReviewReaction(
+      reaction as unknown as HelpReviewReactionLike,
+      user as unknown as HelpReviewUserLike,
+    );
+  } catch (err) {
+    console.error("Help review listener failed:", err);
   }
 });
 

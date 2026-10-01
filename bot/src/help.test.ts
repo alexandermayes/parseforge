@@ -180,12 +180,16 @@ async function seedPublishedArticle(
   await kv.sadd("pf:bot:help:published", id);
 }
 
-function fakeOpsChannel(): { channel: HelpOpsChannel; sent: Array<{ content: string; allowedMentions?: { parse: string[] } }> } {
-  const sent: Array<{ content: string; allowedMentions?: { parse: string[] } }> = [];
+function fakeOpsChannel(): {
+  channel: HelpOpsChannel;
+  sent: Array<{ content?: string; allowedMentions?: { parse: string[] } }>;
+} {
+  const sent: Array<{ content?: string; allowedMentions?: { parse: string[] } }> = [];
+  let nextId = 1;
   const channel: HelpOpsChannel = {
     async send(input) {
       sent.push(input);
-      return {};
+      return { id: `ops-msg-${nextId++}`, react: vi.fn(async () => undefined) };
     },
   };
   return { channel, sent };

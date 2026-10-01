@@ -4,7 +4,7 @@
 // `help:published`/`help:pending` are the only sets `/help` itself ever
 // reads from (a draft or an archived article is never searchable).
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { HELP_SEED_ARTICLES } from "./generated/help-seed.js";
 import { logEvent } from "./util/log.js";
 import { getStore, type BotStore } from "./util/store.js";
@@ -161,4 +161,116 @@ export async function seedHelpArticles(deps: HelpKbDeps = {}): Promise<SeedHelpA
 
   logEvent("help_seeded", { upserted, archived });
   return { upserted, archived };
+}
+
+// ─── Draft growth — queue, review, publish/archive (D-15) ──────────────
+
+function slugify(text: string): string {
+  const s = (text || "article")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+  return s || "article";
+}
+
+export interface HelpDraftInput {
+  title: string;
+  description: string;
+  content: string;
+}
+
+/**
+ * Stores a novel-coverage answer as a `pending_review` article (id
+ * `draft-{uuid}`), carrying the sanitised origin question (the caller
+ * sanitises and caps it — D-10) but never an asker id. Returns the new id.
+ */
+export async function queueDraftArticle(
+  sanitizedQuestion: string,
+  draft: HelpDraftInput,
+  deps: HelpKbDeps = {},
+): Promise<string> {
+  const store = resolveStore(deps);
+  const id = `draft-${randomUUID()}`;
+  if (!store) return id;
+
+  const now = new Date().toISOString();
+  await store.setHash(["help", "article", id], {
+    title: draft.title,
+    description: draft.description,
+    content: draft.content,
+    status: "pending_review",
+    slug: "",
+    source: "auto",
+    source_url: "",
+    content_hash: contentHash(draft.title, draft.content),
+    created_at: now,
+    updated_at: now,
+    origin_question: sanitizedQuestion,
+  });
+  await store.setAdd(["help", "pending"], id);
+  return id;
+}
+
+/** Maps an `#ops` review message id to the draft article it reviews. */
+export async function setReviewMessage(
+  articleId: string,
+  _channelId: string,
+  messageId: string,
+  deps: HelpKbDeps = {},
+): Promise<void> {
+  const store = resolveStore(deps);
+  if (!store) return;
+  await store.setString(["help", "review", messageId], articleId);
+}
+
+/** Reads back the draft article id a review message maps to, or null. */
+export async function articleIdForReviewMessage(
+  messageId: string,
+  deps: HelpKbDeps = {},
+): Promise<string | null> {
+  const store = resolveStore(deps);
+  if (!store) return null;
+  return store.getString(["help", "review", messageId]);
+}
+
+/**
+ * Publishes a `pending_review` article: assigns its slug
+ * (`slugify(title)-{idPrefix}`, LootList+ parity), moves it from the
+ * pending set to the published set. No-op (`false`) when the article is
+ * missing or not pending.
+ */
+export async function publishArticle(id: string, deps: HelpKbDeps = {}): Promise<boolean> {
+  const store = resolveStore(deps);
+  if (!store) return false;
+
+  const hash = await store.getHash<Record<string, string>>(["help", "article", id]);
+  if (!hash || hash.status !== "pending_review") return false;
+
+  const idPrefix = id.replace(/^(draft|seed)-/, "").slice(0, 8);
+  const slug = `${slugify(hash.title ?? "")}-${idPrefix}`;
+  await store.setHash(["help", "article", id], {
+    status: "published",
+    slug,
+    updated_at: new Date().toISOString(),
+  });
+  await store.setRemove(["help", "pending"], id);
+  await store.setAdd(["help", "published"], id);
+  return true;
+}
+
+/** Archives a `pending_review` article (discard). No-op when not pending. */
+export async function archiveArticle(id: string, deps: HelpKbDeps = {}): Promise<boolean> {
+  const store = resolveStore(deps);
+  if (!store) return false;
+
+  const hash = await store.getHash<Record<string, string>>(["help", "article", id]);
+  if (!hash || hash.status !== "pending_review") return false;
+
+  await store.setHash(["help", "article", id], {
+    status: "archived",
+    updated_at: new Date().toISOString(),
+  });
+  await store.setRemove(["help", "pending"], id);
+  return true;
 }

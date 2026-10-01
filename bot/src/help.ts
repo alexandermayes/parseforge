@@ -22,6 +22,8 @@ import { logEvent } from "./util/log.js";
 import { sanitizeForPublic } from "./util/sanitize.js";
 import {
   listPublishedArticles,
+  queueDraftArticle,
+  setReviewMessage,
   type HelpArticleRecord,
   type HelpKbDeps,
 } from "./help-kb.js";
@@ -282,8 +284,17 @@ export async function answerQuestion(
 
 // ─── Slash-command entry point ──────────────────────────────────────────
 
+export interface HelpOpsMessage {
+  id: string;
+  react(emoji: string): Promise<unknown>;
+}
+
 export interface HelpOpsChannel {
-  send(input: { content: string; allowedMentions?: { parse: string[] } }): Promise<unknown>;
+  send(input: {
+    content?: string;
+    embeds?: EmbedBuilder[];
+    allowedMentions?: { parse: string[] };
+  }): Promise<HelpOpsMessage>;
 }
 
 export interface HelpInteraction {
@@ -337,6 +348,63 @@ async function postHandoffToOps(
   }
 }
 
+const REVIEW_PREVIEW_MAX_CHARS = 1500;
+const REVIEW_QUESTION_FIELD_MAX_CHARS = 1024;
+
+function buildReviewEmbed(sanitizedQuestion: string, draft: HelpDraft): EmbedBuilder {
+  const preview =
+    draft.content.length > REVIEW_PREVIEW_MAX_CHARS
+      ? `${draft.content.slice(0, REVIEW_PREVIEW_MAX_CHARS - 1)}…`
+      : draft.content;
+  return new EmbedBuilder()
+    .setColor(0x5865f2)
+    .setTitle("🆕 New help article — pending review")
+    .setDescription(`**${draft.title}**\n${draft.description || ""}\n\n${preview}`)
+    .addFields({
+      name: "Asked in Discord",
+      value: sanitizedQuestion.slice(0, REVIEW_QUESTION_FIELD_MAX_CHARS) || "(empty)",
+    })
+    .setFooter({ text: "React ✅ to publish · 🗑️ to discard" });
+}
+
+/**
+ * Queues a novel-coverage answer's draft for Zev's review (D-15): stores it
+ * `pending_review`, posts the review embed to `OPS_CHANNEL_ID`, reacts ✅
+ * then 🗑️, and records the review message. Every step soft-fails — growing
+ * the KB never blocks the member's own reply, which has already been sent.
+ */
+async function queueDraftForReview(
+  interaction: HelpInteraction,
+  question: string,
+  draft: HelpDraft,
+  deps: HandleHelpDeps,
+): Promise<void> {
+  const opsChannelId = process.env.OPS_CHANNEL_ID;
+  if (!opsChannelId) {
+    logEvent("config_missing", { capability: "ops" });
+    return;
+  }
+  try {
+    const sanitizedQuestion = sanitizeForPublic(question).slice(0, QUESTION_PREVIEW_MAX_CHARS);
+    const articleId = await queueDraftArticle(sanitizedQuestion, draft, deps);
+
+    const opsChannel = await interaction.client.channels.fetch(opsChannelId).catch(() => null);
+    if (!opsChannel) return;
+
+    const msg = await opsChannel.send({ embeds: [buildReviewEmbed(sanitizedQuestion, draft)] });
+    try {
+      await msg.react("✅");
+      await msg.react("🗑️");
+    } catch {
+      // Non-fatal — the bot may lack Add Reactions.
+    }
+    await setReviewMessage(articleId, opsChannelId, msg.id, deps);
+    logEvent("help_draft_queued", {});
+  } catch {
+    // Soft-fail — see docblock.
+  }
+}
+
 /**
  * `/help question:<text>`. Defers publicly, answers from published articles
  * or gives the fixed redirect/handoff copy, and — for a handoff — posts the
@@ -369,6 +437,7 @@ export async function handleHelp(
   await interaction.editReply({ embeds: [buildAnsweredEmbed(decision.text)] });
   logEvent("help_answered", { coverage: decision.coverage });
 
-  // A novel answer's draft is queued for Zev's #ops review by Task 3 (adds
-  // help-kb.ts's queueDraftArticle + the review embed here).
+  if (decision.draft) {
+    await queueDraftForReview(interaction, question, decision.draft, deps);
+  }
 }

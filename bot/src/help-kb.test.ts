@@ -3,22 +3,50 @@
 // `seedHelpArticles`'s idempotent upsert/archive into Redis. Never hits
 // real Upstash — every store is an in-memory fake.
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AskClaudeInput } from "./util/anthropic.js";
 
 vi.mock("./util/log.js", () => ({ logEvent: vi.fn() }));
+vi.mock("./util/anthropic.js", () => ({
+  askClaude: vi.fn<(input: AskClaudeInput) => Promise<string | null>>(),
+}));
+vi.mock("./util/github.js", () => ({ searchIssues: vi.fn(async () => []) }));
 
 import { logEvent } from "./util/log.js";
+import { askClaude } from "./util/anthropic.js";
 import { HELP_SEED_ARTICLES } from "./generated/help-seed.js";
 import {
+  archiveArticle,
+  articleIdForReviewMessage,
   getArticle,
   listPublishedArticles,
+  publishArticle,
+  queueDraftArticle,
   seedHelpArticles,
+  setReviewMessage,
   type HelpSeedArticle,
 } from "./help-kb.js";
+import { handleHelp, type HelpInteraction, type HelpOpsChannel, type HelpOpsMessage } from "./help.js";
+import { handleHelpReviewReaction, type HelpReviewReactionLike, type HelpReviewUserLike } from "./help-review.js";
+import { DEVELOPER_ROLE_ID } from "./util/constants.js";
 import { createStore, type KvClient } from "./util/store.js";
 
+const mockAskClaude = vi.mocked(askClaude);
+
+const ENV_KEYS = ["OPS_CHANNEL_ID"] as const;
+const savedEnv: Partial<Record<string, string>> = {};
+
 beforeEach(() => {
+  for (const key of ENV_KEYS) savedEnv[key] = process.env[key];
   vi.mocked(logEvent).mockClear();
+  mockAskClaude.mockReset();
+});
+
+afterEach(() => {
+  for (const key of ENV_KEYS) {
+    if (savedEnv[key] === undefined) delete process.env[key];
+    else process.env[key] = savedEnv[key];
+  }
 });
 
 // ─── Minimal in-memory KvClient fake with working set primitives —
@@ -257,5 +285,321 @@ describe("listPublishedArticles", () => {
 
     const result = await listPublishedArticles({ store });
     expect(result).toEqual([]);
+  });
+});
+
+// ─── Task 3: draft growth — queue, review, publish/archive (D-15) ──────
+
+function fakeOpsChannel(): {
+  channel: HelpOpsChannel;
+  sent: Array<{ embeds?: unknown[]; content?: string }>;
+  reactions: string[][];
+} {
+  const sent: Array<{ embeds?: unknown[]; content?: string }> = [];
+  const reactions: string[][] = [];
+  let nextId = 1;
+  const channel: HelpOpsChannel = {
+    async send(input) {
+      sent.push(input);
+      const msgReactions: string[] = [];
+      reactions.push(msgReactions);
+      const msg: HelpOpsMessage = {
+        id: `ops-msg-${nextId++}`,
+        async react(emoji: string) {
+          msgReactions.push(emoji);
+          return {};
+        },
+      };
+      return msg;
+    },
+  };
+  return { channel, sent, reactions };
+}
+
+function createFakeHelpInteraction(opts: {
+  question: string;
+  opsChannel?: HelpOpsChannel | null;
+}): HelpInteraction & { editReply: ReturnType<typeof vi.fn> } {
+  const interaction = {
+    options: { getString: () => opts.question },
+    guildId: "guild-1",
+    channelId: "channel-1",
+    deferReply: vi.fn<(opts?: { ephemeral?: boolean }) => Promise<void>>().mockResolvedValue(undefined),
+    editReply: vi.fn<(opts?: unknown) => Promise<void>>().mockResolvedValue(undefined),
+    fetchReply: vi.fn(async () => ({ id: "reply-message-1" })),
+    client: {
+      channels: {
+        fetch: async (id: string) =>
+          id === process.env.OPS_CHANNEL_ID ? (opts.opsChannel ?? null) : null,
+      },
+    },
+  };
+  return interaction as unknown as HelpInteraction & { editReply: ReturnType<typeof vi.fn> };
+}
+
+describe("queueDraftArticle", () => {
+  it("stores a pending_review draft under the pending set, with the sanitised question but no asker id", async () => {
+    const store = makeStore();
+    const id = await queueDraftArticle(
+      "What does the Healer tab show?",
+      { title: "Reading the Healer tab", description: "", content: "x".repeat(250) },
+      { store },
+    );
+
+    expect(id).toMatch(/^draft-/);
+    const article = await getArticle(id, { store });
+    expect(article?.status).toBe("pending_review");
+    expect(article?.source).toBe("auto");
+    expect(article?.origin_question).toBe("What does the Healer tab show?");
+
+    const pendingSet = await store.setMembers(["help", "pending"]);
+    expect(pendingSet).toContain(id);
+
+    const published = await listPublishedArticles({ store });
+    expect(published.map((a) => a.id)).not.toContain(id);
+  });
+});
+
+describe("archiveArticle", () => {
+  it("archives a pending draft directly and removes it from the pending set", async () => {
+    const store = makeStore();
+    const id = await queueDraftArticle(
+      "A question nobody will approve",
+      { title: "Untitled draft", description: "", content: "x".repeat(220) },
+      { store },
+    );
+
+    const ok = await archiveArticle(id, { store });
+    expect(ok).toBe(true);
+    expect((await getArticle(id, { store }))?.status).toBe("archived");
+    expect(await store.setMembers(["help", "pending"])).not.toContain(id);
+  });
+
+  it("returns false for an already-published article (no-op)", async () => {
+    const store = makeStore();
+    const id = await queueDraftArticle(
+      "Another question",
+      { title: "Another draft", description: "", content: "x".repeat(220) },
+      { store },
+    );
+    await publishArticle(id, { store });
+
+    const ok = await archiveArticle(id, { store });
+    expect(ok).toBe(false);
+    expect((await getArticle(id, { store }))?.status).toBe("published");
+  });
+});
+
+describe("handleHelp — queues a novel answer's draft for #ops review (Task 3)", () => {
+  it("posts one embed to OPS_CHANNEL_ID, adds both reactions, and maps the review message to the draft", async () => {
+    process.env.OPS_CHANNEL_ID = "ops-channel-1";
+    const store = makeStore();
+    mockAskClaude.mockResolvedValueOnce(
+      [
+        "COVERAGE: novel",
+        "===ANSWER===",
+        "The Healer tab shows HPS percentiles for healers.",
+        "===ARTICLE_TITLE===",
+        "Reading the Healer tab",
+        "===ARTICLE_DESCRIPTION===",
+        "What the Healer tab shows",
+        "===ARTICLE_CONTENT===",
+        "# Healer tab\n\nShows HPS percentiles.",
+      ].join("\n"),
+    );
+
+    const { channel, sent, reactions } = fakeOpsChannel();
+    const interaction = createFakeHelpInteraction({
+      question: "What does the Healer tab show?",
+      opsChannel: channel,
+    });
+
+    await handleHelp(interaction, { store });
+
+    expect(sent).toHaveLength(1);
+    expect(reactions).toEqual([["✅", "🗑️"]]);
+    expect(logEvent).toHaveBeenCalledWith("help_draft_queued", {});
+
+    const articleId = await articleIdForReviewMessage("ops-msg-1", { store });
+    expect(articleId).not.toBeNull();
+    const article = await getArticle(articleId as string, { store });
+    expect(article?.status).toBe("pending_review");
+    expect(article?.title).toBe("Reading the Healer tab");
+
+    // No asker id anywhere in the stored draft or the logged events.
+    const loggedCalls = vi.mocked(logEvent).mock.calls as unknown as Array<
+      [string, Record<string, unknown>?]
+    >;
+    for (const [, props] of loggedCalls) {
+      expect(JSON.stringify(props ?? {})).not.toContain("guild-1");
+    }
+  });
+});
+
+function makeMember(hasDeveloperRole: boolean) {
+  return {
+    roles: { cache: { has: (roleId: string) => hasDeveloperRole && roleId === DEVELOPER_ROLE_ID } },
+  };
+}
+
+async function setUpPendingReview(store: ReturnType<typeof makeStore>) {
+  const articleId = await queueDraftArticle(
+    "How do I read the gear audit?",
+    { title: "Reading the gear audit", description: "", content: "x".repeat(250) },
+    { store },
+  );
+  await setReviewMessage(articleId, "ops-channel-1", "review-msg-1", { store });
+  return articleId;
+}
+
+function fakeReviewMessage(guildId: string | null, channelId: string) {
+  const edits: Array<{ embeds: unknown[] }> = [];
+  const message = {
+    id: "review-msg-1",
+    channelId,
+    guild: guildId ? { id: guildId, members: { fetch: vi.fn() } } : null,
+    embeds: [{ data: { title: "🆕 New help article — pending review", description: "x" } }],
+    async edit(opts: { embeds: unknown[] }) {
+      edits.push(opts);
+      return {};
+    },
+  };
+  return { message, edits };
+}
+
+describe("handleHelpReviewReaction (Task 3)", () => {
+  it("a Developer-role ✅ publishes the draft, assigns a slug, and edits the footer", async () => {
+    process.env.OPS_CHANNEL_ID = "ops-channel-1";
+    const store = makeStore();
+    const articleId = await setUpPendingReview(store);
+
+    const { message, edits } = fakeReviewMessage("guild-1", "ops-channel-1");
+    (message.guild!.members.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(makeMember(true));
+
+    await handleHelpReviewReaction(
+      { emoji: { name: "✅" }, message } as unknown as HelpReviewReactionLike,
+      { id: "developer-1" } as HelpReviewUserLike,
+      { store },
+    );
+
+    const article = await getArticle(articleId, { store });
+    expect(article?.status).toBe("published");
+    expect(article?.slug).toMatch(/^reading-the-gear-audit-/);
+    expect(logEvent).toHaveBeenCalledWith("help_review", { decision: "published" });
+    expect(edits).toHaveLength(1);
+    const footer = (edits[0].embeds[0] as { data: { footer?: { text: string } } }).data.footer?.text;
+    expect(footer).toBe("✅ Published by Zev — now searchable via /help.");
+
+    const published = await listPublishedArticles({ store });
+    expect(published.map((a) => a.id)).toContain(articleId);
+  });
+
+  it("a Developer-role 🗑️ archives the draft and edits the footer to the discard line", async () => {
+    process.env.OPS_CHANNEL_ID = "ops-channel-1";
+    const store = makeStore();
+    const articleId = await setUpPendingReview(store);
+
+    const { message, edits } = fakeReviewMessage("guild-1", "ops-channel-1");
+    (message.guild!.members.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(makeMember(true));
+
+    await handleHelpReviewReaction(
+      { emoji: { name: "🗑️" }, message } as unknown as HelpReviewReactionLike,
+      { id: "developer-1" } as HelpReviewUserLike,
+      { store },
+    );
+
+    const article = await getArticle(articleId, { store });
+    expect(article?.status).toBe("archived");
+    expect(edits[0].embeds).toBeDefined();
+    const footer = (edits[0].embeds[0] as { data: { footer?: { text: string } } }).data.footer?.text;
+    expect(footer).toBe("🗑️ Discarded by Zev.");
+  });
+
+  it("a later reaction on an already-decided message does nothing", async () => {
+    process.env.OPS_CHANNEL_ID = "ops-channel-1";
+    const store = makeStore();
+    const articleId = await setUpPendingReview(store);
+    await publishArticle(articleId, { store });
+
+    const { message, edits } = fakeReviewMessage("guild-1", "ops-channel-1");
+    (message.guild!.members.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(makeMember(true));
+
+    await handleHelpReviewReaction(
+      { emoji: { name: "🗑️" }, message } as unknown as HelpReviewReactionLike,
+      { id: "developer-1" } as HelpReviewUserLike,
+      { store },
+    );
+
+    expect(edits).toHaveLength(0);
+    const article = await getArticle(articleId, { store });
+    expect(article?.status).toBe("published"); // unchanged
+  });
+
+  it("a reactor without the Developer role changes nothing", async () => {
+    process.env.OPS_CHANNEL_ID = "ops-channel-1";
+    const store = makeStore();
+    const articleId = await setUpPendingReview(store);
+
+    const { message, edits } = fakeReviewMessage("guild-1", "ops-channel-1");
+    (message.guild!.members.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(makeMember(false));
+
+    await handleHelpReviewReaction(
+      { emoji: { name: "✅" }, message } as unknown as HelpReviewReactionLike,
+      { id: "member-1" } as HelpReviewUserLike,
+      { store },
+    );
+
+    expect(edits).toHaveLength(0);
+    const article = await getArticle(articleId, { store });
+    expect(article?.status).toBe("pending_review");
+  });
+
+  it("a bot reactor, another emoji, or a message outside OPS_CHANNEL_ID changes nothing", async () => {
+    process.env.OPS_CHANNEL_ID = "ops-channel-1";
+    const store = makeStore();
+    const articleId = await setUpPendingReview(store);
+
+    const { message: botMsg, edits: botEdits } = fakeReviewMessage("guild-1", "ops-channel-1");
+    await handleHelpReviewReaction(
+      { emoji: { name: "✅" }, message: botMsg } as unknown as HelpReviewReactionLike,
+      { id: "developer-1", bot: true } as HelpReviewUserLike,
+      { store },
+    );
+    expect(botEdits).toHaveLength(0);
+
+    const { message: otherEmojiMsg, edits: otherEmojiEdits } = fakeReviewMessage("guild-1", "ops-channel-1");
+    (otherEmojiMsg.guild!.members.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(makeMember(true));
+    await handleHelpReviewReaction(
+      { emoji: { name: "👍" }, message: otherEmojiMsg } as unknown as HelpReviewReactionLike,
+      { id: "developer-1" } as HelpReviewUserLike,
+      { store },
+    );
+    expect(otherEmojiEdits).toHaveLength(0);
+
+    const { message: wrongChannelMsg, edits: wrongChannelEdits } = fakeReviewMessage(
+      "guild-1",
+      "some-other-channel",
+    );
+    await handleHelpReviewReaction(
+      { emoji: { name: "✅" }, message: wrongChannelMsg } as unknown as HelpReviewReactionLike,
+      { id: "developer-1" } as HelpReviewUserLike,
+      { store },
+    );
+    expect(wrongChannelEdits).toHaveLength(0);
+
+    const article = await getArticle(articleId, { store });
+    expect(article?.status).toBe("pending_review");
+  });
+
+  it("a published draft is returned by listPublishedArticles; a pending one never is", async () => {
+    const store = makeStore();
+    const articleId = await setUpPendingReview(store);
+
+    let published = await listPublishedArticles({ store });
+    expect(published.map((a) => a.id)).not.toContain(articleId);
+
+    await publishArticle(articleId, { store });
+    published = await listPublishedArticles({ store });
+    expect(published.map((a) => a.id)).toContain(articleId);
   });
 });
