@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 05
 current_phase_name: Community & Cross-Promotion
 status: verifying
-stopped_at: Completed 05.1-04-PLAN.md
-last_updated: "2026-10-01T20:41:20.817Z"
+stopped_at: Completed 05.1-05-PLAN.md
+last_updated: "2026-10-01T20:57:11.764Z"
 last_activity: 2026-09-28
 last_activity_desc: Phase 05 gap closure verified — human_needed (3 items)
-state_head: b517e26c2fb5bbba16ab5db6193e349dd0a4a9f1
+state_head: a859cc7b83e83ea4e5d9ba8811bf481cd948a117
 progress:
   total_phases: 10
   completed_phases: 4
   total_plans: 63
-  completed_plans: 57
+  completed_plans: 58
   percent: 40
 ---
 
@@ -119,6 +119,7 @@ Progress: [████░░░░░░] 40% (4/8 phases incl. 2.1; 36/36 plan
 | Phase 05.1 P01 | 70min | 3 tasks | 14 files |
 | Phase 05.1 P03 | ~15min (continuation) | 3 tasks | 6 files |
 | Phase 05.1-parseforge-discord-bot-lootlist-parity P04 | 40min | 3 tasks | 9 files |
+| Phase 05.1 P05 | 20min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -201,6 +202,7 @@ Recent decisions affecting current work:
 - [Phase 05.1]: Fixed scripts/discord-bot.mjs preflight to treat either ApplicationFlags bit 18 (full Message Content intent) or bit 19 (limited, unverified app) as on -- an unverified Discord app only ever receives the limited bit, so the original check silently read the intent as off even after the developer enabled it in the Developer Portal.
 - [Phase 05.1]: The developer, not Claude, ran every railway up/link command this session -- the harness denies Claude own Railway deploy commands, consistent with the plan prohibition against working around a harness block instead of asking the developer to run the exact command.
 - [Phase 05.1]: [Phase 05.1 / 05.1-04]: Shipped the feedback half of LootList+ parity — Zev's reaction intake (DEVELOPER_ROLE_ID-gated), Claude (claude-opus-5) titles/duplicate hints, the forum Feature tag, the full closure/reopen lifecycle with a private non-pinging #ops Bug Hunter nudge, and the daily digest + 48h duplicate-proof backfill. fileFeedback now writes both a flat and a per-source pf:bot:feedback:filed key (no store.ts changes) so the digest can split counts by source via BotStore's existing sortedCount. 46/46 bot tests pass; no deploy (ships in plan 05.1-08). — D-01/D-09/D-10/D-11/D-12 all built and unit-tested against fakes on top of the plan 05.1-03 production tracer.
+- [Phase 05]: [Phase 05.1 / 05.1-05]: Moved the #welcome role picker into the gateway bot — scripts/build-bot-data.mjs generates bot/src/generated/discord-roles.ts from lib/discord-roles.json (the Docker build boundary: bot/Dockerfile only COPYs bot/src), bot/src/roles.ts's handleRoleButton answers the same pf-role: custom_ids with a 10-toggle/60s per-member rate limit (fails open) and never throws, and lib/bot-data.test.ts makes the root npm test suite fail the instant the generated copy drifts from lib/discord-roles.json. 78/78 bot tests, 518/518 root tests, no deploy — plan 05.1-09 does the cutover.
 
 ### Pending Todos
 
@@ -264,6 +266,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-01T20:41:19.816Z
-Stopped at: Completed 05.1-04-PLAN.md
+Last session: 2026-10-01T20:56:59.361Z
+Stopped at: Completed 05.1-05-PLAN.md
 Resume file: None
