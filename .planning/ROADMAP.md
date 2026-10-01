@@ -360,7 +360,7 @@ Plans:
 
 **Wave 6** *(blocked on 05.1-06)*
 
-- [ ] 05.1-07-PLAN.md — `/help`: product-only answers from a KB seeded from the site's guides, FAQ and public Discord copy; gameplay redirect; handoff to Zev; drafts reviewed ✅/🗑️ in `#ops`
+- [x] 05.1-07-PLAN.md — `/help`: product-only answers from a KB seeded from the site's guides, FAQ and public Discord copy; gameplay redirect; handoff to Zev; drafts reviewed ✅/🗑️ in `#ops`
 
 **Wave 7** *(blocked on 05.1-07)*
 
