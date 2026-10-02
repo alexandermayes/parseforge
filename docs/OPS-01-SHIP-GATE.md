@@ -5969,6 +5969,32 @@ Bot test count rose from 16 (05.1-03's own recorded gate) to 130, and root tests
 present (unchanged) — matching plans 05.1-04 through 05.1-07's own SUMMARYs, confirming nothing
 regressed between those plans' own gates and this re-run on the combined tree.
 
+#### Deploy record — deploy 2
+
+**Go-ahead (Task 2):** the developer typed the approving words verbatim — `go live` — at
+`2026-10-02T17:45:05Z`, after the checkpoint's context (what the deploy adds, both Task 1 dry runs,
+Phase 5 UAT tests 18-20 — all `[pending]`, none checking `#feedback` — and the one-way-door warning
+on deleting the old `#feedback` channel) was presented. This selects option `go-live`: deploy now,
+switch members to the `#feedback` forum, and archive (not delete) the old channel.
+
+**Side finding (preflight, forum permissions):** Task 1's preflight read the private `feedback` forum
+(id `1554569518049923153`) as already visible to `@everyone` — `@everyone can view: yes` `public:
+yes` — though the 2026-09-30 preflight (Part 8, deploy 1, above) had read `no`. The forum carried an
+`@everyone` allow-`3072` overwrite plus identical view+send overwrites on the 9 role-picker roles.
+Not caused by any bot code or by this plan's tooling (`feedback-forum --open` had not yet run with
+`--execute`). Asked about it directly, the developer's verbatim answer was: "Yes, I opened it" —
+recorded here as the developer's own prior manual change in Discord, made before this deploy, not a
+leak this plan introduced. No member posts had been filed in the forum before this record (only
+issue #18, the closed tracer test from deploy 1).
+
+**Doc drift noted (not a behavior change):** role id `1553974788224192533` — the id the bot's
+Developer-role check reads — is named "Parse God" in the Discord server today, not "Developer". The
+bot checks the id, not the display name, so behavior is unaffected; `docs/DISCORD.md` should be
+corrected where it refers to the role by its display name rather than the id (tracked for Task 3 / a
+follow-up doc pass, not a code change).
+
+**Railway deployment id, deployed commit, and variable names confirmed set:** Filled in Task 3.
+
 ### Instrumentation (OPS-01 for a Discord bot)
 
 **Decision (this plan):** one flat, low-cardinality JSON log line per event on Railway's own log
