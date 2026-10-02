@@ -6173,6 +6173,72 @@ endpoint is cleared, and that precondition is not yet met.
 the curl header file both still exist in the session scratchpad; neither has been deleted. The key
 is not yet on the clipboard (that step was planned for after the probes, which have not run).
 
+**Task 3, step a — production deploy: completed by the developer (2026-10-02).** The harness's
+block on Claude running `vercel ... deploy --prod` (recorded above) persisted, so — per this plan's
+own interfaces note — the developer ran the exact command themselves from the repo root at git
+HEAD `07af436`, working tree otherwise clean apart from the pre-existing untracked tool directories:
+`vercel --global-config ~/.vercel-personal deploy --prod --scope loot-list-plus --yes`. Result:
+deployment id `dpl_6FwgsubwLVrb96ZdfbTDSPSESavF`, URL
+`https://parseforge-kymtcczu2-loot-list-plus.vercel.app`, `readyState: READY`, `target: production`,
+aliased to `https://parseforge.gg` (Inspector:
+`https://vercel.com/loot-list-plus/parseforge/6FwgsubwLVrb96ZdfbTDSPSESavF`). `vercel ... inspect`
+confirms `created: Fri Oct 02 2026 14:47:25 GMT-0700 (PDT)` — `2026-10-02T21:47:25Z` — `status:
+● Ready`, `target: production`. Build: Next.js 16.1.6, "Build Completed … [20s]"; the route table
+lists `/api/analyze`, `/api/raid-overview`, `/api/report/[code]`, `/api/discord/interactions`, `/`
+and `/sitemap.xml` all dynamic (ƒ), matching plan 05.1-02's bot lane.
+
+**Build-log observation (not a failure, pre-existing behaviour):** the build log includes
+`[kv-cache] getRecentReports failed: Dynamic server usage: Route /sitemap.xml couldn't be rendered
+statically …` and a similar line for `/` (`recordRecentReport`/`wcl:token`). This deploy changed no
+file on either route (Task 1's own gate re-confirmed `git status --porcelain -- app lib
+next.config.ts` was empty before this plan's only code commit, `scripts/discord-bot.mjs`'s
+`--clear` flag). Logged here as a follow-up item for a future plan, not a defect of this one.
+
+**Task 3, step a — post-deploy probes (Claude, after the developer's deploy):** four public-page
+probes against `https://parseforge.gg` all returned `200`: `/sitemap.xml` (and it still lists
+`/analyze/` URLs), `/`, `/guides/improve-dps-wow-classic`, `/analyze/ZjKgNYxVcAqR8pGJ`. Bot-lane
+probes via `curl -H @FILE` (the header file, never the command line) against `/api/analyze`:
+- With the valid `BOT_INTERNAL_API_KEY` header and no `x-discord-user-id`: `400`
+  `{"error":"Missing or invalid caller id."}` — matches D-16 exactly, confirmed before any WCL call.
+- The same POST body without the key header: `400` `{"error":"Could not determine encounter
+  ID"}` — a different message, reached via the normal request-validation path rather than the
+  caller-id check, confirming the key is what gates that specific 400 and the route still fails
+  closed for an unauthenticated/under-specified request rather than proceeding to WCL.
+
+An optional `vercel ... inspect` read (see above) supplied the created time; no other read-only
+check was needed.
+
+**Key handling after the probes:** `pbcopy < <key-file>` put the 96-hex value on the clipboard for
+the developer's later Railway paste (step d, not yet run); the key's value was never printed,
+echoed, logged or placed on a command line at any point. The curl header file was deleted
+(`rm -P`) immediately after the probes. **Deviation from the written relay:** the key file itself
+was *not* deleted in this step, unlike the header file — it stays in place (mode 600, in the
+session scratchpad, contents never displayed) so the clipboard copy survives in case the developer
+needs to re-copy it before the Railway paste at step d; it will be deleted once that paste is
+confirmed. This is narrower than the original "delete both files" language in the cutover plan
+table above but preserves the same guarantee (the key is never committed, logged, or exposed
+outside mode-600 files and the OS clipboard) while reducing the chance of a lost value between
+sessions.
+
+**Task 3, step b — Interactions Endpoint URL cleared (Claude, 2026-10-02).** Before:
+`node scripts/discord-bot.mjs set-interactions-endpoint --clear` (dry run) read
+`current: https://parseforge.gg/api/discord/interactions`. Executed:
+`node scripts/discord-bot.mjs set-interactions-endpoint --clear --execute` — Discord accepted the
+empty-string form directly (no `null` fallback needed) and reported
+`Updated (empty string accepted). interactions_endpoint_url: none`. After: the dry run now reads
+`current: none`; `preflight` confirms `interactions_endpoint_url: none` with every other preflight
+field (message content intent, manage_threads/add_reactions/send_in_threads/manage_channels/
+manage_roles, the `ops` and `feedback_forum`/`feedback_archive` channel ids) unchanged from deploy
+2's baseline. Every interaction for this application — including the `#welcome` picker's buttons —
+now routes to the gateway bot on Railway instead of parseforge.gg's HTTP route; the route itself
+and its Vercel secrets are untouched and remain the one-command rollback
+(`node scripts/discord-bot.mjs set-interactions-endpoint --url https://parseforge.gg/api/discord/interactions --execute`)
+until plan 05.1-10 removes them.
+
+**Step c (the real tap test) is next** — awaiting the developer, per the relay's strict order. No
+Railway variable has changed and `COMMANDS_ENABLED` is not yet set; `commands list` still shows
+`guild: 0` at this point in the relay.
+
 ### Instrumentation (OPS-01 for a Discord bot)
 
 **Decision (this plan):** one flat, low-cardinality JSON log line per event on Railway's own log
