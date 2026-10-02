@@ -177,6 +177,9 @@ thread and the title gets a (FIXED) or (SHIPPED) in front.
 — Zev
 ```
 
+Applied as the forum's Post Guidelines (topic field) 2026-10-02 by the ParseForge bot
+(`feedback-forum --open --execute`, plan 05.1-08 Task 3), when the forum opened to `@everyone`.
+
 ### Copy: #feedback-archive topic
 
 Added for plan 05.1-08 (D-11). Set as the old `#feedback` text channel's topic once

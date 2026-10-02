@@ -39,6 +39,11 @@ read-only `#feedback-archive` — the old `#feedback` text channel, kept rather 
 `#ops` stays private to the `Developer` role and the bot, exactly as D-04 specified when it was
 created in plan 05.1-03.
 
+**Doc-drift note (plan 05.1-08 Task 3):** the role this doc calls `Developer` (id
+`1553974788224192533`) is named "Parse God" in the Discord server today — a display-name-only
+drift, not tracked anywhere code reads. The bot's role check reads the id, never the display name,
+so behavior is unaffected; this doc still calls it "Developer" above for consistency with D-04.
+
 ## Moderation
 
 Moderated solely by Zev (D-02) — no shared moderation with LootList+'s team; this is a
@@ -185,7 +190,9 @@ caller (`lib/rate-limit.ts`).
   `(SHIPPED) …` on close and back on reopen. The old text channel named `#feedback` (id
   `1552413587094376620`, see `## Channels` above) is untouched by this plan. Created by plan
   05.1-03 Task 2 (`bot-channels --execute`); confirmed by `preflight` as not viewable by
-  `@everyone`.
+  `@everyone`. **Opened to `@everyone` 2026-10-02** by plan 05.1-08 Task 3
+  (`feedback-forum --open --execute`); the old text channel (id `1552413587094376620`) was
+  archived the same day — renamed `#feedback-archive`, read-only — rather than deleted.
 
 ### Permissions
 

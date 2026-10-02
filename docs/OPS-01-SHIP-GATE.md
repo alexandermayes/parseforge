@@ -5993,7 +5993,82 @@ bot checks the id, not the display name, so behavior is unaffected; `docs/DISCOR
 corrected where it refers to the role by its display name rather than the id (tracked for Task 3 / a
 follow-up doc pass, not a code change).
 
-**Railway deployment id, deployed commit, and variable names confirmed set:** Filled in Task 3.
+**Railway deployment id, deployed commit, and variable names confirmed set (Task 3):** the
+developer added `ANTHROPIC_API_KEY` to the Railway service (values never read by Claude) and ran
+`railway up --detach` from `bot/` themselves — the harness again blocked Claude's own Railway
+deploy commands, so every deploy action in this record was typed by the developer, exactly as in
+deploy 1. Deployment id `5bd7e083-f993-46cb-b034-4a10958ebf78`, service `parseforge-bot` (project
+`wholesome-stillness`, environment `production`), status SUCCESS. Deployed commit `a1f48ad` —
+`bot/` was unchanged since `17dc60e` (05.1-07's final commit), so this deploy ships plans 05.1-04
+through 05.1-07's bot code plus Task 1 of this plan's forum/archive tooling (tooling lives in
+`scripts/` outside `bot/`, so the deployed container itself is identical to what deploy 1 would have
+produced; the new behavior this deploy activates is `ANTHROPIC_API_KEY` being present). Poll start
+(orchestrator) `2026-10-02T20:56:23Z`. Variable names now set on the service (values never read):
+`ANTHROPIC_API_KEY`, `DISCORD_CLIENT_ID`, `DISCORD_GUILD_ID`, `DISCORD_TOKEN`,
+`FEEDBACK_CHANNEL_ID`, `GITHUB_REPO`, `GITHUB_TOKEN`, `KV_REST_API_TOKEN`, `KV_REST_API_URL`,
+`OPS_CHANNEL_ID`, `PARSEFORGE_API_URL`. `CLAUDE_MODEL` not set (default `claude-opus-5`);
+`COMMANDS_ENABLED` not set.
+
+#### Post-deploy evidence — deploy 2
+
+**Deploy log (verbatim, confirms `bot_ready` and `help_seeded`):**
+```
+COMMANDS_ENABLED is not "true" — skipping slash command registration
+Logged in as ParseForge#5450
+2026-10-02T20:56:28.329915822Z [INFO]  metric="bot_ready" guild_count=1
+2026-10-02T20:56:30.678993867Z [INFO]  metric="help_seeded" upserted=12 archived=0
+```
+
+**Start-up backfill (D-01), read via `railway logs --deployment 5bd7e083-f993-46cb-b034-4a10958ebf78
+--lines 80 | grep 'metric='`:**
+```
+2026-10-02T20:57:31.121577619Z [INFO]  metric="backfill_run" scanned=1 filed=0
+```
+`backfill_run` fired at `20:57:31`, ~63 seconds after `bot_ready` at `20:56:28` — matching D-01's
+"60 seconds after every restart" (`scanned=1 filed=0`: the one prior post in the (now-public) forum,
+issue #18's tracer test, had already been filed in deploy 1, so nothing new was filed on this
+restart — the correct, deduped outcome). The 09:00 America/Los_Angeles daily digest has not yet run
+at the time of this record; it is scheduled, not separately confirmed here (see the human-check row
+below).
+
+**Channel changes made (go-live branch), executed by Claude after the deploy confirmation:**
+- `node scripts/discord-bot.mjs feedback-forum --id 1554569518049923153 --open --execute` →
+  `Opened forum 1554569518049923153 to @everyone.` — topic re-read from
+  `docs/DISCORD-SEED.md`'s guidelines block, `available_tags` kept both existing Bug/Feature tags
+  (by id), full intended `@everyone` overwrite (`allow: 274877975616` = VIEW_CHANNEL +
+  SEND_MESSAGES + SEND_MESSAGES_IN_THREADS + READ_MESSAGE_HISTORY + ADD_REACTIONS) sent alongside
+  the Developer-role and bot overwrites, unchanged.
+- `node scripts/discord-bot.mjs archive-channel --id 1552413587094376620 --name feedback-archive
+  --execute` → `Archived channel 1552413587094376620 as #feedback-archive (read-only for
+  @everyone).` — topic set from `docs/DISCORD-SEED.md`'s `### Copy: #feedback-archive topic`,
+  `@everyone` overwrite `allow: 66560` (VIEW_CHANNEL + READ_MESSAGE_HISTORY), `deny: 309237647424`
+  (SEND_MESSAGES + SEND_MESSAGES_IN_THREADS + CREATE_PUBLIC_THREADS + ADD_REACTIONS). No delete
+  call made or available.
+
+**Preflight, before the channel changes (baseline):**
+```
+feedback_forum: 1554569518049923153 (@everyone can view: yes) public: yes
+feedback_text: 1552413587094376620 (@everyone can send: yes)
+feedback_archive: missing
+```
+(The forum already read `public: yes` here because of the developer's own prior manual change,
+recorded above under "Side finding" — this run re-applied the full intended topic/tags/overwrite
+set regardless, so the forum's state is now this plan's tooling output, not just the developer's
+manual click.)
+
+**Preflight, after both channel changes:**
+```
+interactions_endpoint_url: https://parseforge.gg/api/discord/interactions
+feedback_forum: 1554569518049923153 (@everyone can view: yes) public: yes
+feedback_text: missing
+feedback_archive: 1552413587094376620 (read-only: yes)
+```
+Endpoint URL unchanged from before this plan (D-05/D-08 relay stays out of scope until 05.1-09);
+`feedback_text` now reports `missing` because the channel was renamed, which is the expected
+post-archive reading (`feedback_archive` is the same channel id under its new name).
+
+**Branch taken:** "go live" (not "go live, delete old") — the old channel is archived, not deleted;
+no manual deletion was requested or performed.
 
 ### Instrumentation (OPS-01 for a Discord bot)
 
