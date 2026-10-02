@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 05
 current_phase_name: Community & Cross-Promotion
 status: verifying
-stopped_at: Completed 05.1-07-PLAN.md
-last_updated: "2026-10-01T21:53:41.253Z"
+stopped_at: Completed 05.1-08-PLAN.md
+last_updated: "2026-10-02T21:03:29.487Z"
 last_activity: 2026-09-28
 last_activity_desc: Phase 05 gap closure verified — human_needed (3 items)
-state_head: 0ff18eaa2e1309a9527e2c8a534bf010d0f958b3
+state_head: d9d8ec64f8963cab2b3951377136e9202157380b
 progress:
   total_phases: 10
   completed_phases: 4
   total_plans: 63
-  completed_plans: 60
+  completed_plans: 61
   percent: 40
 ---
 
@@ -122,6 +122,7 @@ Progress: [████░░░░░░] 40% (4/8 phases incl. 2.1; 36/36 plan
 | Phase 05.1 P05 | 20min | 2 tasks | 6 files |
 | Phase 05.1-parseforge-discord-bot-lootlist-parity P06 | 25min | 2 tasks | 10 files |
 | Phase 05.1-parseforge-discord-bot-lootlist-parity P07 | 32min | 3 tasks | 12 files |
+| Phase 05.1-parseforge-discord-bot-lootlist-parity P08 | 25min (continuation) | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -207,6 +208,7 @@ Recent decisions affecting current work:
 - [Phase 05]: [Phase 05.1 / 05.1-05]: Moved the #welcome role picker into the gateway bot — scripts/build-bot-data.mjs generates bot/src/generated/discord-roles.ts from lib/discord-roles.json (the Docker build boundary: bot/Dockerfile only COPYs bot/src), bot/src/roles.ts's handleRoleButton answers the same pf-role: custom_ids with a 10-toggle/60s per-member rate limit (fails open) and never throws, and lib/bot-data.test.ts makes the root npm test suite fail the instant the generated copy drifts from lib/discord-roles.json. 78/78 bot tests, 518/518 root tests, no deploy — plan 05.1-09 does the cutover.
 - [Phase 05.1-parseforge-discord-bot-lootlist-parity]: [Phase 05.1 / 05.1-06]: /analyze and /raid are back as metered public replies via util/limits.ts's checkCommandAllowed (10s per-member cooldown, then a shared 200/day analysis cap, fails closed on any Redis error) and the authenticated bot lane; fixed a pre-existing bug where the fight-link regex never captured the fight/source suffix. 103/103 bot tests, 518/518 root tests, no deploy.
 - [Phase 05.1-parseforge-discord-bot-lootlist-parity]: [Phase 05.1 / 05.1-07]: /help ships end to end - Claude (claude-opus-5) answers ParseForge product questions from a 12-article KB generated out of app/guides/*, app/tbc-audit's FAQ and docs/DISCORD-SEED.md, redirects gameplay/parse questions, hands off honestly to Zev, and grows the KB through Zev-reviewed drafts in #ops; behind the existing per-member cooldown + 100/day help cap. 27 new tests (bot 130/130, root 518/518), no deploy. — Reuses the plan 05.1-06 spend guard and 05.1-04/05 Claude client/generator patterns; no deploy, code-complete pending plan 05.1-09's cutover.
+- [Phase 05]: [Phase 05.1 / 05.1-08]: Developer chose 'go live' (verbatim, 2026-10-02T17:45:05Z) and ran Railway deploy 2 themselves (deployment 5bd7e083-f993-46cb-b034-4a10958ebf78, commit a1f48ad) — bot_ready/help_seeded/backfill_run confirmed via logs. feedback-forum --open --execute and archive-channel --execute both ran: the #feedback forum is now public (D-11), the old #feedback text channel is archived read-only as #feedback-archive, never deleted. Human-check (phone post, next-morning #ops digest, outage/backfill test) recorded PENDING, not passed.
 
 ### Pending Todos
 
@@ -270,6 +272,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-01T21:53:18.276Z
-Stopped at: Completed 05.1-07-PLAN.md
+Last session: 2026-10-02T21:03:28.784Z
+Stopped at: Completed 05.1-08-PLAN.md
 Resume file: None

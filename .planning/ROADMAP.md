@@ -334,7 +334,7 @@ Plans:
   4. /analyze, /raid and fight-link replies work again as public replies. Per-member cooldowns and a server-wide daily cap keep Anthropic spend and the site's WCL quota bounded.
   5. One bot on Railway answers every interaction, including the existing #welcome role-picker buttons. parseforge.gg's interactions route and its Vercel Discord secrets are removed, the bot's Redis keys never touch the sitemap pipeline, and bot activity is measured per OPS-01.
 
-**Plans:** 5/10 plans executed
+**Plans:** 8/10 plans executed
 
 Plans:
 **Wave 1**
@@ -364,7 +364,7 @@ Plans:
 
 **Wave 7** *(blocked on 05.1-07)*
 
-- [ ] 05.1-08-PLAN.md — go-ahead + Railway deploy (commands still off); `#feedback` opened as the forum, old channel archived read-only unless the developer chooses otherwise; D-16 numbers documented
+- [x] 05.1-08-PLAN.md — go-ahead + Railway deploy (commands still off); `#feedback` opened as the forum, old channel archived read-only unless the developer chooses otherwise; D-16 numbers documented
 
 **Wave 8** *(blocked on 05.1-08)*
 
@@ -444,7 +444,7 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 4 → 5 → 5.1 → 6
 | 3. Share Loop | 10/10 | Complete    | 2026-09-19 |
 | 4. Ads Live | 6/7 | In Progress|  |
 | 5. Community & Cross-Promotion | 10/10 | In Progress|  |
-| 05.1. ParseForge Discord bot — LootList+ parity (INSERTED) | 5/10 | In Progress|  |
+| 05.1. ParseForge Discord bot — LootList+ parity (INSERTED) | 8/10 | In Progress|  |
 | 6. Discoverability & Content | 0/TBD | Not started | - |
 | 7. Redesign, De-bloat & Hardening | 0/TBD | Not started | - |
 | 8. WoW Forever Readiness (F0) | 0/TBD | Not started | - |
