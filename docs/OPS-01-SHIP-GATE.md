@@ -6070,6 +6070,55 @@ post-archive reading (`feedback_archive` is the same channel id under its new na
 **Branch taken:** "go live" (not "go live, delete old") — the old channel is archived, not deleted;
 no manual deletion was requested or performed.
 
+#### Cutover plan — deploy 3
+
+Written by plan 05.1-09 Task 1, before any of Task 3's relay steps run — a local-gate-only task.
+Lists the D-05/D-08 relay Task 3 executes, in strict order, and the one-command rollback that
+stays available while parseforge.gg's interactions route still exists (removed only in plan
+05.1-10).
+
+**Relay (Task 3), in strict order — do not reorder:**
+
+| Step | What | Who runs it |
+|---|---|---|
+| a | Generate `BOT_INTERNAL_API_KEY` (48 random bytes, hex) into a mode-600 scratch file in the session scratchpad; add it to Vercel Production (`vercel --global-config ~/.vercel-personal env add BOT_INTERNAL_API_KEY production --scope loot-list-plus`, sensitive) and to the macOS clipboard; confirm the name with `env ls production`; deploy parseforge.gg (`vercel --global-config ~/.vercel-personal deploy --prod --scope loot-list-plus --yes`); probe the live deploy (`/sitemap.xml` 200 listing `/analyze/`; `/`, `/guides/improve-dps-wow-classic` and `/analyze/ZjKgNYxVcAqR8pGJ` 200; the authenticated bot-lane POST to `/api/analyze` with a valid key and no caller id returns 400 "Missing or invalid caller id."; the same POST without the key does not return that message); delete both scratch files. | Claude |
+| b | `node scripts/discord-bot.mjs set-interactions-endpoint --clear --execute`, then re-run the dry run to confirm `current: none`. | Claude |
+| c | Tap one button under each of the three `#welcome` picker messages (`1554222135575052399`, `1554222137286332577`, `1554222138611998793`) and tap each again; report "tapped: ok" or "tapped: failed". | Developer — must be a real member's tap, the proof the relay needs before commands go on |
+| d | Paste `BOT_INTERNAL_API_KEY` from the clipboard into Railway; set `COMMANDS_ENABLED=true` (and `CLAUDE_MODEL=claude-haiku-4-5` if chosen at Task 2); confirm the redeploy logs `commands_registered` with count 3. | Developer (Railway paste + redeploy), Claude (confirms the log line and `commands list` shows `guild: 3`) |
+| e | Record the deployment ids/times/commit/approving words/variable names and every probe result in Part 8 `#### Deploy record — deploy 3` / `#### Post-deploy evidence — deploy 3`; rewrite `docs/DISCORD.md` `## Role picker`. | Claude |
+
+**Rollback (only if step c reports "tapped: failed"):** immediately run
+
+```
+node scripts/discord-bot.mjs set-interactions-endpoint --url https://parseforge.gg/api/discord/interactions --execute
+```
+
+then confirm with the dry run (expect `current: https://parseforge.gg/api/discord/interactions`),
+record the failure and the rollback in Part 8, and stop the plan before step d. This restores
+parseforge.gg's route within the same session because the route and its Vercel secrets are not
+removed until plan 05.1-10 — the rollback stays exactly one command as long as it runs before step
+d (commands) begins.
+
+**Gate outputs (Task 1, captured 2026-10-02T21:14:11Z, git HEAD `912efb6b167c886fd8fe1f1e44452a4cebfcacd8`
+plus this task's uncommitted `scripts/discord-bot.mjs` change):**
+
+| # | Command | Exit | Summary (verbatim) |
+|---|---|---|---|
+| 1 | `node --check scripts/discord-bot.mjs` | 0 | (no output — clean) |
+| 2 | `node scripts/discord-bot.mjs set-interactions-endpoint --clear` (dry run) | 0 | `current: https://parseforge.gg/api/discord/interactions` / `requested: none` |
+| 3 | `npx tsc --noEmit` (root) | 0 | (no output — clean) |
+| 4 | `npm run lint` (root) | 0 | `✖ 1 problem (0 errors, 1 warning)` — pre-existing `CastTimeline.tsx` `<img>` warning (CLAUDE.md lint debt), not new |
+| 5 | `npm test` (root) | 0 | `Test Files  29 passed (29)` / `Tests  518 passed (518)` |
+| 6 | `npm --prefix bot test` | 0 | `Test Files  11 passed (11)` / `Tests  130 passed (130)` |
+| 7 | `git status --short` (outside `.planning/` and the pre-existing untracked tool dirs `.codex/`, `.gsd/`, `.impeccable/`, `AGENTS.md`) | — | Only `scripts/discord-bot.mjs` changed — this task's own `--clear` flag work, committed by its own task commit |
+| 8 | `node scripts/discord-bot.mjs commands list` | 0 | `global: 0` / `guild: 0` |
+| 9 | `node scripts/discord-bot.mjs preflight` | 0 | `interactions_endpoint_url: https://parseforge.gg/api/discord/interactions`; `feedback_forum: 1554569518049923153 (@everyone can view: yes) public: yes` — both unchanged from deploy 2 |
+| 10 | `curl -o /dev/null -w '%{http_code}' https://parseforge.gg/sitemap.xml` | — | `200` |
+
+All ten commands confirm the pre-cutover baseline this plan's Task 2 checkpoint and Task 3's relay
+both assume: the endpoint is still parseforge.gg's route, no commands are registered, the tree is
+green, and production is healthy.
+
 ### Instrumentation (OPS-01 for a Discord bot)
 
 **Decision (this plan):** one flat, low-cardinality JSON log line per event on Railway's own log

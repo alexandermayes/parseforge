@@ -66,6 +66,18 @@
 //     prints the result (success echoes the URL; a failed validation
 //     returns HTTP 400 with Discord's own message).
 //
+//   set-interactions-endpoint --clear [--execute]
+//     Plan 05.1-09 (D-05/D-08 relay). Same read-back as --url, but prints
+//     `requested: none` and changes nothing without --execute. With
+//     --execute, sends an empty string for interactions_endpoint_url (the
+//     documented way to clear it); if Discord answers that with HTTP 400,
+//     falls back to sending `null` instead and reports which of the two
+//     forms Discord actually accepted. Prints `Updated.
+//     interactions_endpoint_url: none` either way. Clearing this URL hands
+//     every interaction for this application to the gateway bot instead of
+//     parseforge.gg's HTTP route — only run --execute once the bot is
+//     already live and ready to answer.
+//
 //   role-picker [--execute]
 //     Reads lib/discord-roles.json, resolves #welcome, and checks the
 //     channel for an existing message from this bot whose buttons use the
@@ -146,6 +158,8 @@
 //   node scripts/discord-bot.mjs commands list
 //   node scripts/discord-bot.mjs commands retire --execute
 //   node scripts/discord-bot.mjs set-interactions-endpoint --url https://parseforge.gg/api/discord/interactions --execute
+//   node scripts/discord-bot.mjs set-interactions-endpoint --clear
+//   node scripts/discord-bot.mjs set-interactions-endpoint --clear --execute
 //   node scripts/discord-bot.mjs role-picker --execute
 //   node scripts/discord-bot.mjs preflight
 //   node scripts/discord-bot.mjs bot-channels
@@ -667,19 +681,49 @@ async function cmdCommandsRetire(token, args) {
 
 async function cmdSetInteractionsEndpoint(token, args) {
   const urlIdx = args.indexOf("--url");
-  if (urlIdx === -1 || !args[urlIdx + 1]) {
-    console.error("set-interactions-endpoint requires --url URL");
+  const clear = args.includes("--clear");
+  if (clear && urlIdx !== -1) {
+    console.error("set-interactions-endpoint accepts --url URL or --clear, not both");
     process.exit(2);
   }
-  const requestedUrl = args[urlIdx + 1];
+  if (!clear && (urlIdx === -1 || !args[urlIdx + 1])) {
+    console.error("set-interactions-endpoint requires --url URL or --clear");
+    process.exit(2);
+  }
+  const requestedUrl = clear ? null : args[urlIdx + 1];
   const execute = args.includes("--execute");
 
   const app = await discordRequest(token, "GET", "/applications/@me");
   console.log(`current: ${app.interactions_endpoint_url ?? "none"}`);
-  console.log(`requested: ${requestedUrl}`);
+  console.log(`requested: ${clear ? "none" : requestedUrl}`);
 
   if (!execute) {
     console.log("Dry run only — nothing changed. Pass --execute to update.");
+    return;
+  }
+
+  if (clear) {
+    // Discord's documented way to clear interactions_endpoint_url is an
+    // empty string. Some application configurations answer that with a 400
+    // instead; when that happens, fall back to sending `null` and report
+    // which of the two forms Discord actually accepted.
+    try {
+      const updated = await discordRequest(token, "PATCH", "/applications/@me", {
+        interactions_endpoint_url: "",
+      });
+      console.log(
+        `Updated (empty string accepted). interactions_endpoint_url: ${updated.interactions_endpoint_url ?? "none"}`,
+      );
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (!message.includes("HTTP 400")) throw err;
+      const updated = await discordRequest(token, "PATCH", "/applications/@me", {
+        interactions_endpoint_url: null,
+      });
+      console.log(
+        `Updated (null accepted after empty string was rejected). interactions_endpoint_url: ${updated.interactions_endpoint_url ?? "none"}`,
+      );
+    }
     return;
   }
 
