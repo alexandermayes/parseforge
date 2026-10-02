@@ -6119,6 +6119,35 @@ All ten commands confirm the pre-cutover baseline this plan's Task 2 checkpoint 
 both assume: the endpoint is still parseforge.gg's route, no commands are registered, the tree is
 green, and production is healthy.
 
+#### Deploy record — deploy 3
+
+**Go-ahead (Task 2):** the developer typed the approving words verbatim — `cut over` — at
+`2026-10-02T21:29:40Z`, after the checkpoint's context was presented: the relay steps a–e and the
+one-command rollback; that clearing the Interactions Endpoint URL sends every interaction to the
+bot and the picker's old HTTP path stops answering; the outward actions this authorizes (a new
+Production secret in Vercel, a production Vercel deploy, a Railway variable change with its
+redeploy, the endpoint switch, and three guild commands registered); the `/help` model trade-off
+(`claude-opus-5` ≈$0.05/question, ≈$5.50/day worst case at the 100/day cap, vs `claude-haiku-4-5`
+≈$0.01/question, ≈$1.10/day, both at ~3,500 input / 1,500 output tokens per question); the D-16
+caps (`/analyze` + `/raid` 200/day shared, `/help` 100/day, 10s per-member cooldown);
+`BOT_INTERNAL_API_KEY` handling (generated in Node into mode-600 scratch files, piped to the CLI
+and the clipboard, never printed, echoed or committed); Phase 5 UAT tests 18-20 (all `[pending]`
+at the time of this decision); the #announcements token/purge deadline (before
+2026-10-09T21:48Z UTC, unaffected by this plan); and the site diff this deploy ships since the last
+production deploy (`8165d97`) — only plan 05.1-02's bot lane (`app/api/analyze`,
+`app/api/raid-overview`, `app/api/report/[code]` routes, `lib/rate-limit.ts`, `lib/constants.ts`,
+plus their tests); no SEO/sitemap file is touched. This selects option `cutover-opus`: cut over
+now, deploy parseforge.gg's bot lane, clear the Interactions Endpoint URL, and — once Task 3's tap
+test passes — turn on `/analyze`, `/raid` and `/help`, with `/help` answered by `claude-opus-5`
+(`CLAUDE_MODEL` is left unset in Railway).
+
+**UAT test 19 disposition:** not run independently before the cutover. Offered the choice to run
+Phase 5 UAT test 19 (a real member's tap on today's HTTP-route picker) first, or record it as
+superseded by this plan's own Task 3 step-c tap test (a real member's tap on the new gateway path,
+taken after the Interactions Endpoint URL is cleared), the developer chose the latter as part of
+the same `cut over` answer. `05-UAT.md` test 19 is updated accordingly, with this date and the
+developer's words, rather than being independently marked passed here.
+
 ### Instrumentation (OPS-01 for a Discord bot)
 
 **Decision (this plan):** one flat, low-cardinality JSON log line per event on Railway's own log

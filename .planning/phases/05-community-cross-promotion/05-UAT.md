@@ -122,7 +122,13 @@ result: [pending]
 
 ### 19. Role picker works for a real member (phone, second account)
 expected: In #welcome, tap Mage → private "Added Mage." and the role appears on the profile; tap again → "Removed Mage."; Healer toggles independently; /raid is gone or answers privately that it is retired, pointing to parseforge.gg.
-result: [pending]
+result: superseded — not run independently. At the plan 05.1-09 Task 2 go-ahead checkpoint
+(2026-10-02T21:29:40Z), offered the choice to run this test first against today's HTTP-route
+picker or let plan 05.1-09's own Task 3 step-c tap test (a real member's tap on the new gateway
+path, taken right after the Interactions Endpoint URL is cleared) stand in its place, the
+developer's verbatim answer was "cut over" — choosing the latter. See
+docs/OPS-01-SHIP-GATE.md Part 8 `#### Deploy record — deploy 3` for the full context presented and
+`#### Post-deploy evidence — deploy 3` for the step-c tap outcome once Task 3 runs.
 
 ### 20. #announcements crawler backlog purged (D-11(b), before 2026-10-09T21:48Z UTC)
 expected: `node scripts/discord-bot.mjs purge-announcements --keep-after 2026-09-28T05:16:39Z --execute --expect-delete 5302` (re-check the dry-run count first) leaves only the four known cards (ZjKgNYxVcAqR8pGJ, CyhwP713Dqf8RWvZ, yGR3dVTwr71Hc68D, n6zb8WYBcf1LGKNa) plus everything posted after the deploy; WINDOWS #26/#28/#29 can then close.
