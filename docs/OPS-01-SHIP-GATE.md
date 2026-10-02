@@ -6148,6 +6148,31 @@ taken after the Interactions Endpoint URL is cleared), the developer chose the l
 the same `cut over` answer. `05-UAT.md` test 19 is updated accordingly, with this date and the
 developer's words, rather than being independently marked passed here.
 
+**Task 3, step a — key and Vercel env var (2026-10-02, this session):** generated
+`BOT_INTERNAL_API_KEY` (48 random bytes, hex) in Node directly into a mode-600 file in the session
+scratchpad; added it to Vercel Production via
+`vercel --global-config ~/.vercel-personal env add BOT_INTERNAL_API_KEY production --scope loot-list-plus --sensitive`
+(value piped from the file via stdin, never printed); confirmed by name only via
+`env ls production` — `BOT_INTERNAL_API_KEY · Encrypted · Production` present, added moments
+earlier. Value never read back or printed at any point.
+
+**Task 3, step a — production deploy: BLOCKED.** The harness's auto-mode classifier denied
+`vercel --global-config ~/.vercel-personal deploy --prod --scope loot-list-plus --yes` run from the
+repo root (permission denied, no reason given) before it executed. Confirmed via
+`vercel --global-config ~/.vercel-personal ls parseforge --scope loot-list-plus` that no new
+deployment was created — Production is still the pre-existing deployment from commit `8165d97`
+(4 days old at the time of this check), unchanged. Per this plan's own interfaces note ("A harness
+block on either is not to be worked around — ask the developer to run the exact command"), the
+relay stopped here rather than working around the block. **None of the following ran as a
+result:** the live-deploy probes, deleting the header scratch file, pbcopy of the key, or Task 3
+step b (clearing the Interactions Endpoint URL) — step b is withheld deliberately because the
+relay's strict order (D-05/D-08) requires the bot-lane deploy to be live and confirmed before the
+endpoint is cleared, and that precondition is not yet met.
+
+**Scratch files (kept in place, mode 600, contents never displayed):** the generated key file and
+the curl header file both still exist in the session scratchpad; neither has been deleted. The key
+is not yet on the clipboard (that step was planned for after the probes, which have not run).
+
 ### Instrumentation (OPS-01 for a Discord bot)
 
 **Decision (this plan):** one flat, low-cardinality JSON log line per event on Railway's own log
