@@ -6235,9 +6235,118 @@ and its Vercel secrets are untouched and remain the one-command rollback
 (`node scripts/discord-bot.mjs set-interactions-endpoint --url https://parseforge.gg/api/discord/interactions --execute`)
 until plan 05.1-10 removes them.
 
-**Step c (the real tap test) is next** — awaiting the developer, per the relay's strict order. No
-Railway variable has changed and `COMMANDS_ENABLED` is not yet set; `commands list` still shows
-`guild: 0` at this point in the relay.
+**Task 3, step c — real tap test: passed (the developer, reported 2026-10-03T16:52Z).** Run by the
+developer as a real member, after step b cleared the endpoint. Outcome and words are recorded in
+`#### Post-deploy evidence — deploy 3` below. No Railway variable had changed and
+`COMMANDS_ENABLED` was still unset when the tap was reported.
+
+**Task 3, before step d — key regenerated and site redeployed (2026-10-03).** Step a's key never
+reached Railway: the clipboard no longer held it (a no-print shape check returned "key is gone"),
+and the key file kept after step a was gone with its session's temp folder (only this session's
+folder remained under the project's temp directory; a wider search was blocked by the harness as
+credential exploration and was not pursued). Vercel's sensitive value cannot be read back, so the
+developer said "let's just start fresh". Claude generated a new key in Node (48 random bytes, hex,
+written with `wx` into two mode-600 files in this session's scratchpad: the key, and the curl header
+file); neither was printed. Claude's own `env rm`/`env add` was denied by the harness as a
+secret-store write before it ran, so the developer ran, as one `&&` chain from the repo root:
+`env rm BOT_INTERNAL_API_KEY production --yes`, `env add BOT_INTERNAL_API_KEY production
+--sensitive < <key file>` ("Added … Production … Sensitive"), and
+`deploy --prod --scope loot-list-plus --yes` (all with `--global-config ~/.vercel-personal`). Result:
+deployment `dpl_DoWDyuJTU1ntLGJVBqamQ8F992XH`,
+`https://parseforge-g1bxi7rwb-loot-list-plus.vercel.app`, `readyState: READY`, `target:
+production`, aliased to `https://parseforge.gg`, live before the probes at `2026-10-03T18:03:52Z`;
+same site code as `dpl_6FwgsubwLVrb96ZdfbTDSPSESavF` (only `docs/` and `.planning/` changed since).
+Build log shows the same `[kv-cache] … Dynamic server usage` lines already logged above as a
+follow-up. The step-a key (`dpl_6Fwgsub…`'s value) is retired; nothing used it. After the probes
+below, Claude deleted the header file (`rm -P`) and put the new key on the clipboard with `pbcopy <
+<key file>` (shape check: "key is on the clipboard"). The key file is kept, mode 600, until the
+Railway paste is confirmed, then deleted.
+
+**Task 3, step d — commands on (the developer, Railway dashboard, 2026-10-03).** Authorized by the
+Task 2 `cut over` go-ahead; every Railway change below was made by the developer in the
+`parseforge-bot` service's Variables tab (project `wholesome-stillness`, environment
+`production`). Each is a variable-change redeploy (no new code upload, git HEAD `b58b5e2` locally).
+Three redeploys, because the first two were incomplete:
+
+1. `885c0c42-b39b-41f6-83fc-ef1a6d7cf2dc`, created `2026-10-03T18:05:06Z`: the key was added under
+   the name `BOT_INTERNAL_API_KEY:` (with a trailing colon, seen in the developer's screenshot of
+   the Variables tab), and `COMMANDS_ENABLED` was absent. Log: `COMMANDS_ENABLED is not "true" —
+   skipping slash command registration`, `bot_ready` at `18:05:17.866Z`. `commands list`
+   (developer): `global: 0` / `guild: 0`.
+2. `e720284f-188b-4a16-97c9-80004dfb1154`, created `2026-10-03T19:50:54Z`: the colon-named variable
+   was deleted and `BOT_INTERNAL_API_KEY` re-added via New Variable from the clipboard (Claude
+   re-copied it from the kept key file first; no-print shape check passed). A names-only check run
+   by the developer printed `[BOT_INTERNAL_API_KEY] is set` and no `COMMANDS` line. Log: still
+   `COMMANDS_ENABLED is not "true"`, `bot_ready` at `19:51:05.252Z`.
+3. `a1a7e859-de71-488f-940e-03f4eb6a67dd`, created `2026-10-03T19:56:10Z`: `COMMANDS_ENABLED=true`
+   added (developer: "added"). Log: `metric="commands_registered" count=3` at
+   `2026-10-03T19:56:21.760721128Z`, `bot_ready guild_count=1`, `help_seeded`.
+
+`CLAUDE_MODEL` stays unset (`cutover-opus`). Variable names on the service after step d:
+`DISCORD_TOKEN`, `KV_REST_API_TOKEN`, `KV_REST_API_URL`, `GITHUB_TOKEN`, `GITHUB_REPO`,
+`FEEDBACK_CHANNEL_ID`, `OPS_CHANNEL_ID`, `DISCORD_CLIENT_ID`, `DISCORD_GUILD_ID`,
+`PARSEFORGE_API_URL`, `ANTHROPIC_API_KEY`, `BOT_INTERNAL_API_KEY`, `COMMANDS_ENABLED`. No value was
+read, printed or recorded.
+
+#### Post-deploy evidence — deploy 3
+
+**Public-page probes (step a, after `dpl_6FwgsubwLVrb96ZdfbTDSPSESavF`):** `/sitemap.xml` `200`
+(still lists `/analyze/` URLs); `/` `200`; `/guides/improve-dps-wow-classic` `200`;
+`/analyze/ZjKgNYxVcAqR8pGJ` `200`.
+
+**Bot-lane probes (step a):** valid key, no caller id → `400`
+`{"error":"Missing or invalid caller id."}`; same POST with no key → `400`
+`{"error":"Could not determine encounter ID"}` (a different message — the key is what reaches the
+caller-id check).
+
+**Re-probe after the re-key (`dpl_DoWDyuJTU1ntLGJVBqamQ8F992XH`, 2026-10-03T18:03:52Z):**
+`/sitemap.xml` `200` and lists `/analyze/`; `/` `200`; `/guides/improve-dps-wow-classic` `200`;
+`/analyze/ZjKgNYxVcAqR8pGJ` `200`. New key, no caller id → `400`
+`{"error":"Missing or invalid caller id."}`; no key → `400`
+`{"error":"Could not determine encounter ID"}`. The new key is the one the live site accepts.
+
+**Interactions Endpoint URL (step b):** before `current: https://parseforge.gg/api/discord/interactions`;
+after `current: none` (dry run and `preflight`, 2026-10-02). A read-only re-check on 2026-10-03,
+before the tap, was blocked by the harness and did not run.
+
+**Tap test (step c):** tapped: ok. Asked whether they had tapped the picker since the switch and
+whether the role went on with the first tap and came off with the second, the developer chose
+"Tapped, toggled fine" ("I tapped under all three messages: the role went on, then came off on the
+second tap.") and added "Good to move on". The developer's first answer, "I think they have them",
+was not accepted as the outcome: roles members already held were granted through parseforge.gg's
+HTTP route before the switch, so they do not show that the gateway bot answers.
+
+**`commands_registered` (step d, Railway `a1a7e859`):** `2026-10-03T19:56:21.760721128Z [INFO]
+metric="commands_registered" count=3`.
+
+**`commands list` (Claude, after step d):**
+
+```
+global: 0
+guild: 3
+  scope=guild name=raid id=1556032178096316483
+  scope=guild name=analyze id=1556032178096316484
+  scope=guild name=help id=1556032178096316485
+```
+
+**Key parity (developer, 2026-10-03T~20:00Z):** Railway's `BOT_INTERNAL_API_KEY` compared in memory
+against the key file Vercel received (`railway variables --service parseforge-bot --kv` into a
+shell variable, string-compared to the file; only the verdict printed): `keys match`. This matters
+because a mismatched key fails silently — the bot's calls would fall back to the shared per-IP
+limit rather than error.
+
+**Final gate (Task 3 `<verify>`, run verbatim by the developer from a scratch script — Claude's
+own run of the endpoint dry run was blocked by the harness):** `cutover-ok`. Claude had run every
+other part of the gate first (pages, sitemap, evidence keys, `DISCORD.md`, secret scan); its one
+finding, the evidence's caller-id message split across a line wrap, was fixed before the
+developer's run.
+
+**Key cleanup:** key file deleted (`rm -P`) and clipboard cleared (`pbcopy < /dev/null`, verified
+empty) at `2026-10-03T20:01:40Z`. The header file was deleted after the probes. No copy of the key
+exists outside Vercel and Railway.
+
+**Human-check (Task 3 `<human-check>`: /analyze, /raid, three /help questions and a pasted fight
+link in `#log-review`):** not yet performed — recorded PENDING in this plan's SUMMARY.
 
 ### Instrumentation (OPS-01 for a Discord bot)
 

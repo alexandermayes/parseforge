@@ -127,20 +127,29 @@ and game version (TBC, Classic). Every role in every group toggles independently
 the role, tapping again removes it; a member can hold as many as apply (players raid on alts and
 hybrids fill more than one role).
 
-parseforge.gg itself answers the buttons — no always-on bot. The application's Interactions
-Endpoint URL points at `/api/discord/interactions` (POST only; a `GET` gets 405), which verifies
-each request's Ed25519 signature against `DISCORD_PUBLIC_KEY` before parsing anything, then adds
-or removes the tapped role through the Discord REST API using `DISCORD_BOT_TOKEN` (both variable
-names only — see `CLAUDE.md` "Environment / secrets"; values are never printed, logged or
-committed). The grantable roles are exactly the fifteen listed in `lib/discord-roles.json` — the
-same file the route and `scripts/discord-bot.mjs role-picker` both read from. `Developer` and
-`Bug Hunter` are deliberately absent from that file and are still given by Zev by hand.
+**Since 2026-10-02 the ParseForge bot answers the buttons over the gateway** (D-05, plan 05.1-09).
+The application's Interactions Endpoint URL was cleared on 2026-10-02
+(`set-interactions-endpoint --clear --execute`; the dry run reads `current: none`), so Discord
+delivers every interaction — picker taps and slash commands alike — to the bot on Railway (see
+`## The ParseForge bot` below), which adds or removes the tapped role (`bot/src/roles.ts`). A
+real member's tap test passed on 2026-10-03: each button added the role and a second tap removed
+it. The grantable roles are still exactly the fifteen listed in `lib/discord-roles.json`, the file
+`scripts/discord-bot.mjs role-picker` posts from. `Developer` and `Bug Hunter` are deliberately
+absent from that file and are still given by Zev by hand.
 
-Setting the Interactions Endpoint URL routes **every** interaction for this application to
-parseforge.gg, including the ones the old gateway bot in `bot/` used to receive. That bot has been
-offline since its token was reset on 2026-09-28, so its `/raid` and `/analyze` slash commands were
-retired rather than ported (Claude's discretion under D-12) — both were unregistered globally and
-in the guild on 2026-09-28. To restore either, re-register from `bot/src/index.ts`.
+**Rollback, until plan 05.1-10:** parseforge.gg's old HTTP route, `/api/discord/interactions`
+(Ed25519-verified against `DISCORD_PUBLIC_KEY`, roles via `DISCORD_BOT_TOKEN` — variable names
+only, see `CLAUDE.md` "Environment / secrets"), is still deployed but receives nothing. It stays
+only as the one-command rollback —
+`node scripts/discord-bot.mjs set-interactions-endpoint --url https://parseforge.gg/api/discord/interactions --execute`
+— and plan 05.1-10 removes it and its Vercel secrets.
+
+**Slash commands:** `/analyze`, `/raid` and `/help` are registered in the guild (not globally)
+since 2026-10-03, when Railway's `COMMANDS_ENABLED` became `true` (`commands list`: `guild: 3`).
+`/help` is answered by `claude-opus-5` — `CLAUDE_MODEL` is left unset, the developer's
+`cutover-opus` choice at plan 05.1-09's Task 2 — within the 100-per-day cap in `### Limits (D-16)`
+below. The bot sends `BOT_INTERNAL_API_KEY` on its `/analyze` and `/raid` calls so parseforge.gg
+rate-limits them per member.
 
 Live picker message ids in `#welcome`: `1554222135575052399`, `1554222137286332577`,
 `1554222138611998793`. `docs/OPS-01-SHIP-GATE.md`'s "Addendum — Role picker (D-12)" carries the
@@ -153,7 +162,8 @@ Added in Phase 5.1 (D-01..D-16 in `.planning/phases/05.1-parseforge-discord-bot-
 This reverses Phase 5's D-12: one always-on gateway bot now handles feedback → GitHub issues,
 closure follow-ups, and (in later 05.1 plans) the daily digest, `/help` and the role picker. It is
 the same **ParseForge** Discord application (id `1481197331482153031`) that already holds the
-webhook and the (still-live, until plan 05.1-08's cutover) interactions route.
+webhook and the interactions route (no longer receiving since 2026-10-02's cutover; kept as the
+rollback until plan 05.1-10 removes it).
 
 ### Where it runs
 
