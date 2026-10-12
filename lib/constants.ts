@@ -139,9 +139,6 @@ export const RATE_LIMITS: Record<string, number> = {
   report: 60,
   "report-players": 60,
   timeline: 20,
-  // Per Discord member (keyed by user id via isRateLimitedKey, not IP) — blunts
-  // role-picker click spam before it spends the bot's own Discord rate limit.
-  "discord-roles": 10,
   // D-16: the ParseForge Discord bot's own authenticated lane (lib/rate-limit.ts
   // checkCallerRateLimit) on /api/analyze, /api/raid-overview and /api/report.
   // Per Discord member, via the bot's authenticated x-parseforge-bot-key header —

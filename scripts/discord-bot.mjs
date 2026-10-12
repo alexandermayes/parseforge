@@ -9,6 +9,11 @@
 // channel post) requires an explicit `--execute` flag. Without it, every
 // subcommand is read-only and prints what it WOULD do.
 //
+// The Interactions Endpoint URL is cleared and the gateway bot (bot/, on
+// Railway) answers every interaction; parseforge.gg no longer has an
+// interactions route. The `set-interactions-endpoint` subcommand stays for
+// emergencies only.
+//
 // The bot token lives only in the gitignored bot/.env, loaded here with
 // Node's own `process.loadEnvFile` so the value never reaches the shell or
 // a command line. It is never printed, logged, or written to a file by this
@@ -85,7 +90,7 @@
 //     (exit 1) rather than posting a second picker. Otherwise prints the
 //     three planned messages (group heading as content; up to five
 //     secondary buttons per row, custom ids computed the same way as
-//     lib/discord-interactions.ts's pickerCustomId). With --execute, posts
+//     bot/src/roles.ts's custom ids). With --execute, posts
 //     them in channel order and prints each new message id.
 //
 //   preflight
@@ -737,7 +742,7 @@ async function cmdSetInteractionsEndpoint(token, args) {
   console.log(`Updated. interactions_endpoint_url: ${updated.interactions_endpoint_url}`);
 }
 
-/** Same custom-id shape as lib/discord-interactions.ts's pickerCustomId. */
+/** Same custom-id format as the bot's handler in bot/src/roles.ts. */
 function pickerCustomId(prefix, roleId) {
   return `${prefix}${roleId}`;
 }
