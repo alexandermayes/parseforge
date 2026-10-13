@@ -6372,6 +6372,19 @@ It ran nothing. Task 3 stops again for the developer's own words before the prod
 (step a) and again before the numbered `env rm` list (step b); no secret is removed before the
 `POST /api/discord/interactions` 404 probe passes on the new deployment. The bot token is not reset.
 
+**Task 3, step a — production deploy: BLOCKED for Claude, awaiting the developer.** The developer's
+reply to the step-a checkpoint, relayed by the orchestrator (not seen directly by the executor), was
+`deployed: run it`. The executor then ran
+`vercel --global-config ~/.vercel-personal deploy --prod --scope loot-list-plus --yes` from the repo
+root at HEAD `6a55873`; the harness's auto-mode classifier denied it before it executed (reason
+given: "Production Deploy"). Confirmed afterwards with
+`vercel --global-config ~/.vercel-personal ls parseforge --scope loot-list-plus` that no new
+deployment exists: Production is still the deployment from 9 days earlier (the deploy-3 re-key
+deployment, which still serves the interactions route and still reads both secrets). Per this plan's
+rule the block was not worked around. **None of the following ran:** the deploy, the created-time
+inspect, the five probes, `env ls`, and step b (no `env rm`). Both secrets are untouched. The
+developer runs the exact command themselves and pastes the deployment URL.
+
 Task 3's deploy, probe and removal records are appended here as they happen.
 
 ### Instrumentation (OPS-01 for a Discord bot)
