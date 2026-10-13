@@ -6348,6 +6348,32 @@ exists outside Vercel and Railway.
 **Human-check (Task 3 `<human-check>`: /analyze, /raid, three /help questions and a pasted fight
 link in `#log-review`):** not yet performed — recorded PENDING in this plan's SUMMARY.
 
+#### Deploy record — deploy 4
+
+**Go-ahead (Task 2):** the developer answered the checkpoint with the words verbatim — `retire
+route` — at `2026-10-13T00:09:57Z` (relayed to the executor by the phase orchestrator from the
+developer's session; the executor did not see the session itself). The checkpoint asked: "Deploy
+parseforge.gg without the interactions route, then remove DISCORD_BOT_TOKEN and DISCORD_PUBLIC_KEY
+from Vercel?" The context shown when deciding: the four files deleted by plan 05.1-10 Task 1
+(commit `eb3ebc3`: `app/api/discord/interactions/route.ts` and its test,
+`lib/discord-interactions.ts` and its test) plus the `discord-roles` rate-limit bucket; the Vercel
+variable names and what happens to each (`DISCORD_BOT_TOKEN`, Production, to remove;
+`DISCORD_PUBLIC_KEY`, Production, to remove; `DISCORD_ANNOUNCEMENTS_WEBHOOK_URL`, Production and
+Preview, kept; `BOT_INTERNAL_API_KEY`, Production, kept; names only, no value read); that the
+one-command rollback from plan 05.1-09 goes away after this (going back would mean restoring the
+route from git, redeploying and re-adding both secrets — the D-05 costly undo); that plan 05.1-09's
+`/analyze`, `/raid`, `/help` human-check in `#log-review` is still pending and plan 05.1-08 has three
+open human-checks; and that the `#announcements` purge deadline (`2026-10-09T21:48Z`, Phase 05 UAT
+test 20) has passed, which the Phase 5.1 sign-off must state honestly. This selects option
+`retire`.
+
+**What this authorizes, and what it does not:** "retire route" approves the plan, not the commands.
+It ran nothing. Task 3 stops again for the developer's own words before the production deploy
+(step a) and again before the numbered `env rm` list (step b); no secret is removed before the
+`POST /api/discord/interactions` 404 probe passes on the new deployment. The bot token is not reset.
+
+Task 3's deploy, probe and removal records are appended here as they happen.
+
 ### Instrumentation (OPS-01 for a Discord bot)
 
 **Decision (this plan):** one flat, low-cardinality JSON log line per event on Railway's own log
