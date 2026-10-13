@@ -6385,7 +6385,55 @@ rule the block was not worked around. **None of the following ran:** the deploy,
 inspect, the five probes, `env ls`, and step b (no `env rm`). Both secrets are untouched. The
 developer runs the exact command themselves and pastes the deployment URL.
 
-Task 3's deploy, probe and removal records are appended here as they happen.
+**Task 3, step a — production deploy: completed on retry (2026-10-13).** After the block above, the
+developer added a Bash allow rule for the personal-config deploy command via `/permissions` in their
+own session and, choosing "deployed: run it", had the orchestrator run the exact plan command in
+their session: `vercel --global-config ~/.vercel-personal deploy --prod --scope loot-list-plus --yes`
+from the repo root at git HEAD `3409bdc` (tracked tree clean). The developer's words for step a:
+"deployed: run it" (relayed by the orchestrator; the executor did not see the session). Who ran the
+deploy: the orchestrator, at the developer's direction and under the developer's rule. Result per the
+CLI: deployment id `dpl_GacDSHqUmFCPs1DrA2Q6qrMt8vfn`, URL
+`https://parseforge-l9kj1306o-loot-list-plus.vercel.app`, target production, status Ready, aliased to
+`https://parseforge.gg`. Created `2026-10-13T23:51:07Z` (from `vercel inspect`, shown there as Tue
+Oct 13 2026 16:51:07 PDT). The orchestrator's estimate of "roughly 00:3xZ" differed from this; the
+`inspect` time is the one recorded. The earlier block note above is kept as history.
+
+**Step b (secret removal): not yet reached.** The probes passed (see Post-deploy evidence — deploy
+4), and step b's `env rm` list is prepared for the developer's approval; no `env rm` has run.
+
+Task 3's removal records are appended here as they happen.
+
+#### Post-deploy evidence — deploy 4
+
+**Inspect (executor, 2026-10-13T23:52Z):** `dpl_GacDSHqUmFCPs1DrA2Q6qrMt8vfn`, target production,
+status Ready, created `2026-10-13T23:51:07Z`; aliases `https://parseforge.gg`,
+`https://www.parseforge.gg`, `https://parseforge.vercel.app`,
+`https://parseforge-loot-list-plus.vercel.app`.
+
+**Probes against `https://parseforge.gg` (executor, 2026-10-13T23:52Z, before any secret was
+touched):**
+
+| Probe | Status | Expected |
+| ----- | ------ | -------- |
+| `POST /api/discord/interactions` (`{"type":1}`) | `404` | 404 |
+| `GET /sitemap.xml` | `200`, lists `/analyze/` (6744 matching lines) | 200 and lists `/analyze/` |
+| `GET /` | `200` | 200 |
+| `GET /guides/improve-dps-wow-classic` | `200` | 200 |
+| `GET /analyze/ZjKgNYxVcAqR8pGJ` | `200` | 200 |
+
+**`env ls` before removal (names only, executor, 2026-10-13T23:52:30Z):**
+- Production: `BOT_INTERNAL_API_KEY`, `DISCORD_BOT_TOKEN`, `DISCORD_PUBLIC_KEY`,
+  `DISCORD_ANNOUNCEMENTS_WEBHOOK_URL`, `NEXT_PUBLIC_ADS_ENABLED`, `NEXT_PUBLIC_ADSENSE_PUB_ID`,
+  `NEXT_PUBLIC_GOOGLE_CMP_PUB_ID`, `KV_REST_API_TOKEN`, `KV_URL`, `KV_REST_API_READ_ONLY_TOKEN`,
+  `REDIS_URL`, `KV_REST_API_URL`, `NEXT_PUBLIC_POSTHOG_HOST`, `NEXT_PUBLIC_POSTHOG_KEY`,
+  `WCL_CLIENT_SECRET`, `WCL_CLIENT_ID`.
+- Preview: `DISCORD_ANNOUNCEMENTS_WEBHOOK_URL`, `NEXT_PUBLIC_ADS_ENABLED`,
+  `NEXT_PUBLIC_ADSENSE_PUB_ID`, `KV_REST_API_TOKEN`, `KV_URL`, `KV_REST_API_READ_ONLY_TOKEN`,
+  `REDIS_URL`, `KV_REST_API_URL`, `NEXT_PUBLIC_POSTHOG_KEY`, `WCL_CLIENT_SECRET`, `WCL_CLIENT_ID`.
+- `DISCORD_BOT_TOKEN` and `DISCORD_PUBLIC_KEY` are listed in Production only (neither is in Preview).
+  No value was read or printed.
+
+Post-removal `env ls`, preflight and `commands list` lines are appended after step b and c.
 
 ### Instrumentation (OPS-01 for a Discord bot)
 
