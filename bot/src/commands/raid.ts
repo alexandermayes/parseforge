@@ -3,6 +3,7 @@ import { parseWCLUrl } from "../util/parse-url.js";
 import { fetchReportMeta, fetchRaidOverview, describeApiError } from "../api.js";
 import { buildRaidEmbed } from "../embeds/raid-embed.js";
 import { logEvent } from "../util/log.js";
+import { describeFightPick, pickDefaultFight } from "./pick-fight.js";
 
 export async function handleRaid(
   interaction: ChatInputCommandInteraction,
@@ -21,25 +22,35 @@ export async function handleRaid(
     return;
   }
 
+  // Declared outside the try so the catch can still name the fight the bot chose.
+  let pickNote: string | undefined;
+  let fightPick: "explicit" | "last_kill" | "last_pull" = "explicit";
+
   try {
     let fightId = parsed.fightId;
 
     if (fightId === undefined) {
       const meta = await fetchReportMeta(parsed.code, callerId);
-      if (meta.fights.length === 0) {
+      const pick = pickDefaultFight(meta.fights);
+      if (pick === null) {
         logEvent("command_run", { command: "raid", outcome: "no_fights" });
         await interaction.editReply("No boss encounters found in this report.");
         return;
       }
-      fightId = meta.fights[0].id;
+      fightId = pick.fight.id;
+      pickNote = describeFightPick(pick);
+      fightPick = pick.reason;
     }
 
     const result = await fetchRaidOverview(parsed.code, fightId, callerId);
     const reply = buildRaidEmbed(result, parsed.code, fightId);
-    await interaction.editReply(reply);
-    logEvent("command_run", { command: "raid", outcome: "ok" });
+    await interaction.editReply(
+      pickNote === undefined ? reply : { ...reply, content: pickNote },
+    );
+    logEvent("command_run", { command: "raid", outcome: "ok", fight_pick: fightPick });
   } catch (err) {
-    logEvent("command_run", { command: "raid", outcome: "api_error" });
-    await interaction.editReply(describeApiError(err));
+    logEvent("command_run", { command: "raid", outcome: "api_error", fight_pick: fightPick });
+    const message = describeApiError(err);
+    await interaction.editReply(pickNote === undefined ? message : `${pickNote}\n${message}`);
   }
 }

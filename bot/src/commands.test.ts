@@ -10,8 +10,9 @@ vi.mock("./util/log.js", () => ({ logEvent: vi.fn() }));
 
 import { logEvent } from "./util/log.js";
 import { handleChatInput, handleLinkMessage, type LinkMessageLike } from "./commands/dispatch.js";
+import { describeFightPick, pickDefaultFight } from "./commands/pick-fight.js";
 import { createStore, type KvClient } from "./util/store.js";
-import type { AnalysisResult, RaidOverviewResult, ReportMeta } from "./types.js";
+import type { AnalysisResult, RaidOverviewResult, ReportFight, ReportMeta } from "./types.js";
 
 const ENV_KEYS = ["BOT_INTERNAL_API_KEY", "PARSEFORGE_API_URL"] as const;
 const savedEnv: Partial<Record<string, string>> = {};
@@ -289,6 +290,119 @@ const FIXTURE_REPORT_META: ReportMeta = {
   players: [],
 };
 
+function fight(id: number, name: string, kill: boolean): ReportFight {
+  return { id, name, kill, difficulty: 0, bossPercentage: kill ? 0 : 40, duration: 120000 };
+}
+
+// CR-01: a report whose first pull is a kill, whose last kill is NOT the first
+// pull, and whose last pull is a wipe — so first / last-kill / last-pull are
+// three different fight ids (1 / 3 / 4).
+const MIXED_KILL_META: ReportMeta = {
+  ...FIXTURE_REPORT_META,
+  fights: [
+    fight(1, "High King Maulgar", true),
+    fight(2, "Gruul", false),
+    fight(3, "Gruul", true),
+    fight(4, "Gruul", false),
+  ],
+};
+
+const NO_KILL_META: ReportMeta = {
+  ...FIXTURE_REPORT_META,
+  fights: [fight(6, "Gruul", false), fight(7, "Gruul", false)],
+};
+
+interface RecordedCall {
+  url: string;
+  body: Record<string, unknown> | undefined;
+}
+
+// Routes the fake fetch by URL, records every call (so tests can assert call
+// order and request bodies), and checks the bot-lane headers on each one.
+function routeFetch(routes: Record<string, () => Response>): {
+  fetchMock: ReturnType<typeof vi.fn>;
+  calls: RecordedCall[];
+} {
+  const calls: RecordedCall[] = [];
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    const headers = init?.headers as Record<string, string>;
+    expect(headers["x-parseforge-bot-key"]).toBe("test-bot-internal-key");
+    expect(headers["x-discord-user-id"]).toBe(MEMBER_ID);
+    calls.push({
+      url,
+      body: init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : undefined,
+    });
+    const route = routes[url];
+    if (!route) throw new Error(`unexpected fetch to ${url}`);
+    return route();
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return { fetchMock, calls };
+}
+
+const jsonResponse = (body: unknown, status = 200): Response =>
+  new Response(JSON.stringify(body), { status });
+
+describe("pickDefaultFight / describeFightPick", () => {
+  it("returns null for an empty fight list", () => {
+    expect(pickDefaultFight([])).toBeNull();
+  });
+
+  it("picks the last kill, not the first pull and not the last pull", () => {
+    const pick = pickDefaultFight(MIXED_KILL_META.fights);
+    expect(pick?.fight.id).toBe(3);
+    expect(pick?.reason).toBe("last_kill");
+  });
+
+  it("falls back to the last pull when the report has no kills", () => {
+    const pick = pickDefaultFight(NO_KILL_META.fights);
+    expect(pick?.fight.id).toBe(7);
+    expect(pick?.reason).toBe("last_pull");
+  });
+
+  it("selects by highest fight id, not array position, and does not mutate the input", () => {
+    const fights = [fight(3, "Gruul", true), fight(1, "Maulgar", true), fight(4, "Gruul", false)];
+    const snapshot = fights.map((f) => f.id);
+    const pick = pickDefaultFight(fights);
+    expect(pick?.fight.id).toBe(3);
+    expect(pick?.reason).toBe("last_kill");
+    expect(fights.map((f) => f.id)).toEqual(snapshot);
+  });
+
+  it("never treats a non-true kill value as a kill", () => {
+    const sloppy = [
+      { ...fight(1, "Gruul", false), kill: "true" as unknown as boolean },
+      { ...fight(2, "Gruul", false), kill: 1 as unknown as boolean },
+      { ...fight(3, "Gruul", false), kill: undefined as unknown as boolean },
+    ];
+    const pick = pickDefaultFight(sloppy);
+    expect(pick?.reason).toBe("last_pull");
+    expect(pick?.fight.id).toBe(3);
+  });
+
+  it("describes a last-kill pick in exactly one line", () => {
+    const note = describeFightPick({ fight: fight(3, "Gruul", true), reason: "last_kill" });
+    expect(note).toBe(
+      "*Scored the last kill: Gruul (fight 3). Add `#fight=N` to the link to score a different pull.*",
+    );
+    expect(note).not.toContain("\n");
+  });
+
+  it("describes a last-pull pick in exactly one line and says there were no kills", () => {
+    const note = describeFightPick({ fight: fight(7, "Gruul", false), reason: "last_pull" });
+    expect(note).toBe(
+      "*No kills in this report — scored the last pull: Gruul (fight 7). Add `#fight=N` to the link to score a different pull.*",
+    );
+    expect(note).not.toContain("\n");
+  });
+
+  it("neutralises an @everyone-shaped fight name before it reaches public content", () => {
+    const note = describeFightPick({ fight: fight(3, "@everyone", true), reason: "last_kill" });
+    expect(note).not.toContain("@everyone");
+    expect(note).not.toContain("\n");
+  });
+});
+
 describe("handleChatInput — /raid", () => {
   it("runs through the guard, posts the raid embed publicly, and carries bot headers", async () => {
     const store = createStore(new FakeKv());
@@ -316,25 +430,12 @@ describe("handleChatInput — /raid", () => {
     expect(interaction.editReply.mock.calls[0][0]).toHaveProperty("embeds");
   });
 
-  it("without a fight id, calls /api/report/{code} first (both calls carry bot headers) and uses the first fight", async () => {
+  it("without a fight id, calls /api/report/{code} first (both calls carry bot headers) and scores the last kill", async () => {
     const store = createStore(new FakeKv());
-    const calls: string[] = [];
-    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-      calls.push(url);
-      const headers = init?.headers as Record<string, string>;
-      expect(headers["x-parseforge-bot-key"]).toBe("test-bot-internal-key");
-      expect(headers["x-discord-user-id"]).toBe(MEMBER_ID);
-      if (url === "https://parseforge.gg/api/report/ABC1234567") {
-        return new Response(JSON.stringify(FIXTURE_REPORT_META), { status: 200 });
-      }
-      if (url === "https://parseforge.gg/api/raid-overview") {
-        const body = JSON.parse(String(init?.body)) as { fightId: number };
-        expect(body.fightId).toBe(FIXTURE_REPORT_META.fights[0].id);
-        return new Response(JSON.stringify(FIXTURE_RAID), { status: 200 });
-      }
-      throw new Error(`unexpected fetch to ${url}`);
+    const { calls } = routeFetch({
+      "https://parseforge.gg/api/report/ABC1234567": () => jsonResponse(MIXED_KILL_META),
+      "https://parseforge.gg/api/raid-overview": () => jsonResponse(FIXTURE_RAID),
     });
-    vi.stubGlobal("fetch", fetchMock);
 
     const interaction = createFakeInteraction({
       commandName: "raid",
@@ -344,11 +445,134 @@ describe("handleChatInput — /raid", () => {
 
     await handleChatInput(interaction as never, { store, now: () => new Date() });
 
-    expect(calls).toEqual([
+    expect(calls.map((c) => c.url)).toEqual([
       "https://parseforge.gg/api/report/ABC1234567",
       "https://parseforge.gg/api/raid-overview",
     ]);
+    expect(calls[1].body).toMatchObject({ reportCode: "ABC1234567", fightId: 3 });
     expect(interaction.editReply).toHaveBeenCalledTimes(1);
+    const replyArg = interaction.editReply.mock.calls[0][0] as { content: string };
+    expect(replyArg).toHaveProperty("embeds");
+    expect(replyArg.content).toContain("Scored the last kill");
+    expect(replyArg.content).toContain("(fight 3)");
+    expect(logEvent).toHaveBeenCalledWith(
+      "command_run",
+      expect.objectContaining({ command: "raid", outcome: "ok", fight_pick: "last_kill" }),
+    );
+  });
+
+  it("treats #fight=last like a bare link and scores the last kill", async () => {
+    const store = createStore(new FakeKv());
+    const { calls } = routeFetch({
+      "https://parseforge.gg/api/report/ABC1234567": () => jsonResponse(MIXED_KILL_META),
+      "https://parseforge.gg/api/raid-overview": () => jsonResponse(FIXTURE_RAID),
+    });
+    const interaction = createFakeInteraction({
+      commandName: "raid",
+      userId: MEMBER_ID,
+      url: "https://classic.warcraftlogs.com/reports/ABC1234567#fight=last",
+    });
+
+    await handleChatInput(interaction as never, { store, now: () => new Date() });
+
+    expect(calls[1].body).toMatchObject({ fightId: 3 });
+    const replyArg = interaction.editReply.mock.calls[0][0] as { content: string };
+    expect(replyArg.content).toContain("Scored the last kill");
+  });
+
+  it("with no kills in the report, scores the last pull and says there were no kills", async () => {
+    const store = createStore(new FakeKv());
+    const { calls } = routeFetch({
+      "https://parseforge.gg/api/report/ABC1234567": () => jsonResponse(NO_KILL_META),
+      "https://parseforge.gg/api/raid-overview": () => jsonResponse(FIXTURE_RAID),
+    });
+    const interaction = createFakeInteraction({
+      commandName: "raid",
+      userId: MEMBER_ID,
+      url: "ABC1234567",
+    });
+
+    await handleChatInput(interaction as never, { store, now: () => new Date() });
+
+    expect(calls[1].body).toMatchObject({ fightId: 7 });
+    const replyArg = interaction.editReply.mock.calls[0][0] as { content: string };
+    expect(replyArg.content).toContain("No kills in this report");
+    expect(replyArg.content).toContain("(fight 7)");
+    expect(logEvent).toHaveBeenCalledWith(
+      "command_run",
+      expect.objectContaining({ command: "raid", outcome: "ok", fight_pick: "last_pull" }),
+    );
+  });
+
+  it("with an explicit #fight=5, makes one call, adds no pick note, and logs fight_pick explicit", async () => {
+    const store = createStore(new FakeKv());
+    const { calls } = routeFetch({
+      "https://parseforge.gg/api/raid-overview": () => jsonResponse(FIXTURE_RAID),
+    });
+    const interaction = createFakeInteraction({
+      commandName: "raid",
+      userId: MEMBER_ID,
+      url: "https://classic.warcraftlogs.com/reports/ABC1234567#fight=5",
+    });
+
+    await handleChatInput(interaction as never, { store, now: () => new Date() });
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0].body).toMatchObject({ fightId: 5 });
+    const replyArg = interaction.editReply.mock.calls[0][0] as Record<string, unknown>;
+    expect(replyArg).toHaveProperty("embeds");
+    expect(replyArg).not.toHaveProperty("content");
+    expect(logEvent).toHaveBeenCalledWith(
+      "command_run",
+      expect.objectContaining({ command: "raid", outcome: "ok", fight_pick: "explicit" }),
+    );
+  });
+
+  it("when the bot picked the fight and the raid-overview call fails, the error reply still names the fight", async () => {
+    const store = createStore(new FakeKv());
+    routeFetch({
+      "https://parseforge.gg/api/report/ABC1234567": () => jsonResponse(MIXED_KILL_META),
+      "https://parseforge.gg/api/raid-overview": () =>
+        jsonResponse({ error: "Upstream exploded" }, 500),
+    });
+    const interaction = createFakeInteraction({
+      commandName: "raid",
+      userId: MEMBER_ID,
+      url: "ABC1234567",
+    });
+
+    await handleChatInput(interaction as never, { store, now: () => new Date() });
+
+    expect(interaction.editReply).toHaveBeenCalledTimes(1);
+    const replyArg = interaction.editReply.mock.calls[0][0];
+    expect(typeof replyArg).toBe("string");
+    expect(replyArg as string).toMatch(/^\*Scored the last kill/);
+    expect(replyArg as string).toContain("Upstream exploded");
+    expect(logEvent).toHaveBeenCalledWith(
+      "command_run",
+      expect.objectContaining({ command: "raid", outcome: "api_error", fight_pick: "last_kill" }),
+    );
+  });
+
+  it("replies 'No boss encounters' and logs no_fights when the report has no boss fights", async () => {
+    const store = createStore(new FakeKv());
+    routeFetch({
+      "https://parseforge.gg/api/report/ABC1234567": () =>
+        jsonResponse({ ...FIXTURE_REPORT_META, fights: [] }),
+    });
+    const interaction = createFakeInteraction({
+      commandName: "raid",
+      userId: MEMBER_ID,
+      url: "ABC1234567",
+    });
+
+    await handleChatInput(interaction as never, { store, now: () => new Date() });
+
+    expect(interaction.editReply).toHaveBeenCalledWith("No boss encounters found in this report.");
+    expect(logEvent).toHaveBeenCalledWith(
+      "command_run",
+      expect.objectContaining({ command: "raid", outcome: "no_fights" }),
+    );
   });
 });
 
