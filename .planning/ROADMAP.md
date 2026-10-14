@@ -374,6 +374,10 @@ Plans:
 
 - [x] 05.1-10-PLAN.md — D-08: delete parseforge.gg's interactions route/library/tests, separate site deploy, remove `DISCORD_BOT_TOKEN`/`DISCORD_PUBLIC_KEY` from Vercel, OPS-01 Part 8 sign-off
 
+**Wave 10** *(gap closure — blocked on 05.1-10)*
+
+- [ ] 05.1-11-PLAN.md — gap closure for 05.1-REVIEW WR-01…19 + 05.1-SECURITY T-05.1-41/-10/-26, R-01…R-04: log hygiene, /help deterministic guardrails + URL allow-list, per-member caps + guild pin, runtime hardening, feedback-loop throttles + channel allow-list, script guards, Railway redeploy checkpoint
+
 ### Phase 6: Discoverability & Content
 
 **Goal**: More of the queries ParseForge can genuinely answer land on a ParseForge page
@@ -444,7 +448,7 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 4 → 5 → 5.1 → 6
 | 3. Share Loop | 10/10 | Complete    | 2026-09-19 |
 | 4. Ads Live | 6/7 | In Progress|  |
 | 5. Community & Cross-Promotion | 10/10 | In Progress|  |
-| 05.1. ParseForge Discord bot — LootList+ parity (INSERTED) | 10/10 | In Progress|  |
+| 05.1. ParseForge Discord bot — LootList+ parity (INSERTED) | 10/11 | In Progress|  |
 | 6. Discoverability & Content | 0/TBD | Not started | - |
 | 7. Redesign, De-bloat & Hardening | 0/TBD | Not started | - |
 | 8. WoW Forever Readiness (F0) | 0/TBD | Not started | - |
