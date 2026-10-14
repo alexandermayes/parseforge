@@ -256,6 +256,7 @@ Manual follow-ups (not todos): (1) AdSense → Privacy & messaging → European 
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
 | 260906-kzw | Add /privacy and /terms pages, footer links, sitemap entries | 2026-09-06 | 8dc7673 | [260906-kzw-add-privacy-and-terms-pages-footer-links](./quick/260906-kzw-add-privacy-and-terms-pages-footer-links/) |
+| 261013-vma | Fix CR-01: bot /analyze and /raid score the last kill (not fights[0]) for fight=last or bare links | 2026-10-13 | 5062883 | [261013-vma-fix-cr-01-bot-analyze-and-raid-fall-back](./quick/261013-vma-fix-cr-01-bot-analyze-and-raid-fall-back/) |
 
 ### Roadmap Evolution
 
