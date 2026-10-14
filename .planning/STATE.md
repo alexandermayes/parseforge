@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 05
 current_phase_name: Community & Cross-Promotion
 status: verifying
-stopped_at: Completed 05.1-09-PLAN.md
-last_updated: "2026-10-03T20:03:50.000Z"
+stopped_at: Completed 05.1-10-PLAN.md
+last_updated: "2026-10-14T05:28:20.712Z"
 last_activity: 2026-09-28
 last_activity_desc: Phase 05 gap closure verified — human_needed (3 items)
-state_head: 9c524e92a9a8362cc5e766dce0eab3df6b82779a
+state_head: 66d67727bbb256a29ce16e2a6d1fe3cc3e1d6163
 progress:
   total_phases: 10
   completed_phases: 4
   total_plans: 63
-  completed_plans: 62
+  completed_plans: 63
   percent: 40
 ---
 
@@ -124,6 +124,7 @@ Progress: [████░░░░░░] 40% (4/8 phases incl. 2.1; 36/36 plan
 | Phase 05.1-parseforge-discord-bot-lootlist-parity P07 | 32min | 3 tasks | 12 files |
 | Phase 05.1-parseforge-discord-bot-lootlist-parity P08 | 25min (continuation) | 3 tasks | 4 files |
 | Phase 05.1-parseforge-discord-bot-lootlist-parity P09 | 2 sessions (developer-run steps) | 3 tasks | 4 files |
+| Phase 05.1 P10 | 2 sessions (developer-gated) | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -211,6 +212,7 @@ Recent decisions affecting current work:
 - [Phase 05.1-parseforge-discord-bot-lootlist-parity]: [Phase 05.1 / 05.1-07]: /help ships end to end - Claude (claude-opus-5) answers ParseForge product questions from a 12-article KB generated out of app/guides/*, app/tbc-audit's FAQ and docs/DISCORD-SEED.md, redirects gameplay/parse questions, hands off honestly to Zev, and grows the KB through Zev-reviewed drafts in #ops; behind the existing per-member cooldown + 100/day help cap. 27 new tests (bot 130/130, root 518/518), no deploy. — Reuses the plan 05.1-06 spend guard and 05.1-04/05 Claude client/generator patterns; no deploy, code-complete pending plan 05.1-09's cutover.
 - [Phase 05]: [Phase 05.1 / 05.1-08]: Developer chose 'go live' (verbatim, 2026-10-02T17:45:05Z) and ran Railway deploy 2 themselves (deployment 5bd7e083-f993-46cb-b034-4a10958ebf78, commit a1f48ad) — bot_ready/help_seeded/backfill_run confirmed via logs. feedback-forum --open --execute and archive-channel --execute both ran: the #feedback forum is now public (D-11), the old #feedback text channel is archived read-only as #feedback-archive, never deleted. Human-check (phone post, next-morning #ops digest, outage/backfill test) recorded PENDING, not passed.
 - [Phase 05]: [Phase 05.1 / 05.1-09]: D-05 cutover done. Developer chose 'cut over' (cutover-opus, /help on claude-opus-5, 2026-10-02T21:29:40Z). Interactions Endpoint URL cleared; developer's real picker tap passed on the gateway path; step a's BOT_INTERNAL_API_KEY was lost before reaching Railway, so a fresh key was swapped into Vercel and the site redeployed (dpl_DoWDyuJTU1ntLGJVBqamQ8F992XH, developer-run); Railway a1a7e859 logged commands_registered count=3, commands list guild: 3, Railway/Vercel key parity 'keys match', gate cutover-ok. parseforge.gg's interactions route stays as the one-command rollback until 05.1-10. Human-check (/analyze, /raid, /help in #log-review) PENDING.
+- [Phase 05]: 05.1-10: retired parseforge.gg's interactions route (D-08); DISCORD_BOT_TOKEN and DISCORD_PUBLIC_KEY removed from Vercel Production after deploy dpl_GacDSHqUmFCPs1DrA2Q6qrMt8vfn returned 404 on the route; Phase 5.1 OPS-01 signed for mechanisms, member-facing checks open
 
 ### Pending Todos
 
@@ -274,6 +276,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-10-03T20:03:50.000Z
-Stopped at: Completed 05.1-09-PLAN.md
+Last session: 2026-10-14T05:28:20.405Z
+Stopped at: Completed 05.1-10-PLAN.md
 Resume file: None
