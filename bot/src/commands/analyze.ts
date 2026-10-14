@@ -4,6 +4,7 @@ import { fetchReportMeta, fetchRaidOverview, fetchAnalysis, describeApiError } f
 import { buildAnalyzeEmbed } from "../embeds/analyze-embed.js";
 import { buildRaidEmbed } from "../embeds/raid-embed.js";
 import { logEvent } from "../util/log.js";
+import { describeFightPick, pickDefaultFight } from "./pick-fight.js";
 
 export async function handleAnalyze(
   interaction: ChatInputCommandInteraction,
@@ -22,17 +23,24 @@ export async function handleAnalyze(
     return;
   }
 
+  // Declared outside the try so the catch can still name the fight the bot chose.
+  let pickNote: string | undefined;
+  let fightPick: "explicit" | "last_kill" | "last_pull" = "explicit";
+
   try {
     let fightId = parsed.fightId;
 
     if (fightId === undefined) {
       const meta = await fetchReportMeta(parsed.code, callerId);
-      if (meta.fights.length === 0) {
+      const pick = pickDefaultFight(meta.fights);
+      if (pick === null) {
         logEvent("command_run", { command: "analyze", outcome: "no_fights" });
         await interaction.editReply("No boss encounters found in this report.");
         return;
       }
-      fightId = meta.fights[0].id;
+      fightId = pick.fight.id;
+      pickNote = describeFightPick(pick);
+      fightPick = pick.reason;
     }
 
     // If we have a sourceId, do full player analysis
@@ -49,22 +57,26 @@ export async function handleAnalyze(
         fightId,
         parsed.sourceId,
       );
-      await interaction.editReply(reply);
-      logEvent("command_run", { command: "analyze", outcome: "ok" });
+      await interaction.editReply(
+        pickNote === undefined ? reply : { ...reply, content: pickNote },
+      );
+      logEvent("command_run", { command: "analyze", outcome: "ok", fight_pick: fightPick });
       return;
     }
 
     // No sourceId — fall back to raid overview
     const result = await fetchRaidOverview(parsed.code, fightId, callerId);
     const reply = buildRaidEmbed(result, parsed.code, fightId);
+    const noSourceNote =
+      "*No player source specified in URL — showing raid overview instead. Add `#fight=X&source=Y` to the URL for player analysis.*";
     await interaction.editReply({
-      content:
-        "*No player source specified in URL — showing raid overview instead. Add `#fight=X&source=Y` to the URL for player analysis.*",
+      content: pickNote === undefined ? noSourceNote : `${pickNote}\n${noSourceNote}`,
       ...reply,
     });
-    logEvent("command_run", { command: "analyze", outcome: "ok" });
+    logEvent("command_run", { command: "analyze", outcome: "ok", fight_pick: fightPick });
   } catch (err) {
-    logEvent("command_run", { command: "analyze", outcome: "api_error" });
-    await interaction.editReply(describeApiError(err));
+    logEvent("command_run", { command: "analyze", outcome: "api_error", fight_pick: fightPick });
+    const message = describeApiError(err);
+    await interaction.editReply(pickNote === undefined ? message : `${pickNote}\n${message}`);
   }
 }

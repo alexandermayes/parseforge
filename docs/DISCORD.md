@@ -239,7 +239,9 @@ Every key the bot writes lives in the existing Upstash Redis under the `pf:bot:`
   (`pf:bot:cap:{bucket}:{YYYY-MM-DD}`, one each for `analysis` — shared by `/analyze`/`/raid` —
   and `help`, 26-hour TTL). Both key off the member's own Discord id in Redis, but no log line
   anywhere records which member asked a question or ran a command — `limit_hit` logs only
-  `bucket`/`scope`, `command_run` logs only `command`/`outcome`.
+  `bucket`/`scope`, `command_run` logs only `command`/`outcome` (`/analyze` and `/raid` also log
+  `fight_pick` — `explicit`, `last_kill` or `last_pull` — recording whether the member named the
+  fight or the bot chose it, never who asked).
 
 The bot never reads or writes `pf:recent_reports` or any key the sitemap pipeline or
 `usingSharedCache` gate depends on.

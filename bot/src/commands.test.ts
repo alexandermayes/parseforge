@@ -197,6 +197,7 @@ describe("handleChatInput — /analyze spend guard + bot lane (Task 1 tracer)", 
     expect(interaction.editReply).toHaveBeenCalledTimes(1);
     const replyArg = interaction.editReply.mock.calls[0][0];
     expect(replyArg).toHaveProperty("embeds");
+    expect(replyArg).not.toHaveProperty("content"); // explicit fight: no pick note
 
     const count = await store.incrementWithExpiry(
       ["cap", "analysis", "2026-10-01"],
@@ -572,6 +573,145 @@ describe("handleChatInput — /raid", () => {
     expect(logEvent).toHaveBeenCalledWith(
       "command_run",
       expect.objectContaining({ command: "raid", outcome: "no_fights" }),
+    );
+  });
+});
+
+describe("handleChatInput — /analyze picks the fight when the link names none (CR-01)", () => {
+  const REPORT = "https://parseforge.gg/api/report/ABC1234567";
+  const ANALYZE = "https://parseforge.gg/api/analyze";
+  const RAID = "https://parseforge.gg/api/raid-overview";
+  const NO_SOURCE_NOTE =
+    "*No player source specified in URL — showing raid overview instead. Add `#fight=X&source=Y` to the URL for player analysis.*";
+
+  async function run(url: string): Promise<ReturnType<typeof createFakeInteraction>> {
+    const interaction = createFakeInteraction({ commandName: "analyze", userId: MEMBER_ID, url });
+    await handleChatInput(interaction as never, {
+      store: createStore(new FakeKv()),
+      now: () => new Date(),
+    });
+    return interaction;
+  }
+
+  it("#fight=last&source=12 scores the last kill for that player and says so", async () => {
+    const { calls } = routeFetch({
+      [REPORT]: () => jsonResponse(MIXED_KILL_META),
+      [ANALYZE]: () => jsonResponse(FIXTURE_ANALYSIS),
+    });
+
+    const interaction = await run(
+      "https://classic.warcraftlogs.com/reports/ABC1234567#fight=last&source=12",
+    );
+
+    expect(calls.map((c) => c.url)).toEqual([REPORT, ANALYZE]);
+    expect(calls[1].body).toEqual({ reportCode: "ABC1234567", fightId: 3, sourceId: 12 });
+    const replyArg = interaction.editReply.mock.calls[0][0] as { content: string };
+    expect(replyArg).toHaveProperty("embeds");
+    expect(replyArg.content).toContain("Scored the last kill");
+    expect(replyArg.content).toContain("(fight 3)");
+    expect(logEvent).toHaveBeenCalledWith(
+      "command_run",
+      expect.objectContaining({ command: "analyze", outcome: "ok", fight_pick: "last_kill" }),
+    );
+  });
+
+  it("#fight=last with no source falls back to the raid overview of the last kill, with both notes", async () => {
+    const { calls } = routeFetch({
+      [REPORT]: () => jsonResponse(MIXED_KILL_META),
+      [RAID]: () => jsonResponse(FIXTURE_RAID),
+    });
+
+    const interaction = await run("https://classic.warcraftlogs.com/reports/ABC1234567#fight=last");
+
+    expect(calls.map((c) => c.url)).toEqual([REPORT, RAID]);
+    expect(calls[1].body).toMatchObject({ fightId: 3 });
+    const replyArg = interaction.editReply.mock.calls[0][0] as { content: string };
+    expect(replyArg).toHaveProperty("embeds");
+    const lines = replyArg.content.split("\n");
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain("Scored the last kill");
+    expect(lines[1]).toBe(NO_SOURCE_NOTE);
+  });
+
+  it("a bare report code with no source behaves like #fight=last (fight 3, both notes)", async () => {
+    const { calls } = routeFetch({
+      [REPORT]: () => jsonResponse(MIXED_KILL_META),
+      [RAID]: () => jsonResponse(FIXTURE_RAID),
+    });
+
+    const interaction = await run("ABC1234567");
+
+    expect(calls[1].body).toMatchObject({ fightId: 3 });
+    const replyArg = interaction.editReply.mock.calls[0][0] as { content: string };
+    expect(replyArg.content).toContain("Scored the last kill");
+    expect(replyArg.content).toContain("No player source specified in URL");
+  });
+
+  it("with no kills, scores the last pull and says there were no kills", async () => {
+    const { calls } = routeFetch({
+      [REPORT]: () => jsonResponse(NO_KILL_META),
+      [ANALYZE]: () => jsonResponse(FIXTURE_ANALYSIS),
+    });
+
+    const interaction = await run(
+      "https://classic.warcraftlogs.com/reports/ABC1234567#fight=last&source=12",
+    );
+
+    expect(calls[1].body).toEqual({ reportCode: "ABC1234567", fightId: 7, sourceId: 12 });
+    const replyArg = interaction.editReply.mock.calls[0][0] as { content: string };
+    expect(replyArg.content).toContain("No kills in this report");
+    expect(replyArg.content).toContain("(fight 7)");
+    expect(logEvent).toHaveBeenCalledWith(
+      "command_run",
+      expect.objectContaining({ command: "analyze", outcome: "ok", fight_pick: "last_pull" }),
+    );
+  });
+
+  it("when the picked fight does not contain the player, the error reply names the fight that was tried", async () => {
+    routeFetch({
+      [REPORT]: () => jsonResponse(MIXED_KILL_META),
+      [ANALYZE]: () => jsonResponse({ error: "Player not found in fight" }, 404),
+    });
+
+    const interaction = await run(
+      "https://classic.warcraftlogs.com/reports/ABC1234567#fight=last&source=12",
+    );
+
+    expect(interaction.editReply).toHaveBeenCalledTimes(1);
+    const replyArg = interaction.editReply.mock.calls[0][0];
+    expect(typeof replyArg).toBe("string");
+    expect(replyArg as string).toContain("(fight 3)");
+    expect(replyArg as string).toContain("Player not found in fight");
+    expect(logEvent).toHaveBeenCalledWith(
+      "command_run",
+      expect.objectContaining({ command: "analyze", outcome: "api_error", fight_pick: "last_kill" }),
+    );
+  });
+
+  it("explicit #fight=5 with no source makes one raid-overview call and shows only the no-source note", async () => {
+    const { calls } = routeFetch({ [RAID]: () => jsonResponse(FIXTURE_RAID) });
+
+    const interaction = await run("https://classic.warcraftlogs.com/reports/ABC1234567#fight=5");
+
+    expect(calls.map((c) => c.url)).toEqual([RAID]);
+    expect(calls[0].body).toMatchObject({ fightId: 5 });
+    const replyArg = interaction.editReply.mock.calls[0][0] as { content: string };
+    expect(replyArg.content).toBe(NO_SOURCE_NOTE);
+    expect(logEvent).toHaveBeenCalledWith(
+      "command_run",
+      expect.objectContaining({ command: "analyze", outcome: "ok", fight_pick: "explicit" }),
+    );
+  });
+
+  it("replies 'No boss encounters' and logs no_fights when the report has no boss fights", async () => {
+    routeFetch({ [REPORT]: () => jsonResponse({ ...FIXTURE_REPORT_META, fights: [] }) });
+
+    const interaction = await run("ABC1234567");
+
+    expect(interaction.editReply).toHaveBeenCalledWith("No boss encounters found in this report.");
+    expect(logEvent).toHaveBeenCalledWith(
+      "command_run",
+      expect.objectContaining({ command: "analyze", outcome: "no_fights" }),
     );
   });
 });
