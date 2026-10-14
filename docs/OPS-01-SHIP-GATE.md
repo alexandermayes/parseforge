@@ -6398,10 +6398,20 @@ CLI: deployment id `dpl_GacDSHqUmFCPs1DrA2Q6qrMt8vfn`, URL
 Oct 13 2026 16:51:07 PDT). The orchestrator's estimate of "roughly 00:3xZ" differed from this; the
 `inspect` time is the one recorded. The earlier block note above is kept as history.
 
-**Step b (secret removal): not yet reached.** The probes passed (see Post-deploy evidence — deploy
-4), and step b's `env rm` list is prepared for the developer's approval; no `env rm` has run.
+**Task 3, step b — secret removal (2026-10-13).** Only after the step-a probes passed (the
+`POST /api/discord/interactions` 404 included; see Post-deploy evidence — deploy 4), the executor
+ran `env ls` for production and preview (names only) and presented this numbered list; the
+developer's words for step b were "remove secrets" (relayed by the orchestrator, chosen in the
+developer's session via a confirmation prompt; the executor did not see the session):
 
-Task 3's removal records are appended here as they happen.
+1. `vercel --global-config ~/.vercel-personal env rm DISCORD_BOT_TOKEN production --scope loot-list-plus --yes`
+2. `vercel --global-config ~/.vercel-personal env rm DISCORD_PUBLIC_KEY production --scope loot-list-plus --yes`
+
+Neither variable was listed in Preview, so there was nothing to remove there. Who ran them: the
+orchestrator, exactly these two commands and no others, at the developer's direction in the
+developer's session, at about `2026-10-13T23:58Z`; each printed "Removed Environment Variable". No
+value was read or printed, and the bot token was not reset (the `#announcements` purge deadline,
+`2026-10-09T21:48Z`, has passed; see the sign-off).
 
 #### Post-deploy evidence — deploy 4
 
@@ -6433,7 +6443,52 @@ touched):**
 - `DISCORD_BOT_TOKEN` and `DISCORD_PUBLIC_KEY` are listed in Production only (neither is in Preview).
   No value was read or printed.
 
-Post-removal `env ls`, preflight and `commands list` lines are appended after step b and c.
+**`env ls` after removal (names only, executor, 2026-10-14T05:24:53Z):**
+- Production: `BOT_INTERNAL_API_KEY`, `DISCORD_ANNOUNCEMENTS_WEBHOOK_URL`, `NEXT_PUBLIC_ADS_ENABLED`,
+  `NEXT_PUBLIC_ADSENSE_PUB_ID`, `NEXT_PUBLIC_GOOGLE_CMP_PUB_ID`, `KV_REST_API_TOKEN`, `KV_URL`,
+  `KV_REST_API_READ_ONLY_TOKEN`, `REDIS_URL`, `KV_REST_API_URL`, `NEXT_PUBLIC_POSTHOG_HOST`,
+  `NEXT_PUBLIC_POSTHOG_KEY`, `WCL_CLIENT_SECRET`, `WCL_CLIENT_ID`. `DISCORD_BOT_TOKEN` and
+  `DISCORD_PUBLIC_KEY` are gone; `DISCORD_ANNOUNCEMENTS_WEBHOOK_URL` and `BOT_INTERNAL_API_KEY`
+  remain.
+- Preview: unchanged from before (neither Discord secret was ever listed there);
+  `DISCORD_ANNOUNCEMENTS_WEBHOOK_URL` remains.
+
+**Step c, bot probes (executor, 2026-10-14):** `node scripts/discord-bot.mjs preflight` (exit 0):
+
+```
+message_content_intent: on (limited — unverified app)
+interactions_endpoint_url: none
+manage_threads: yes
+add_reactions: yes
+send_in_threads: yes
+manage_channels: yes
+manage_roles: yes
+ops: 1554569516355297321 (@everyone can view: yes)
+feedback_forum: 1554569518049923153 (@everyone can view: yes) public: yes
+feedback_text: missing
+feedback_archive: 1552413587094376620 (read-only: yes)
+```
+
+`node scripts/discord-bot.mjs commands list`: `global: 0`, `guild: 3` (`raid`, `analyze`, `help`).
+
+**FLAG — `#ops` reads as visible to `@everyone`.** `docs/DISCORD.md` and Part 8's deploy-1 record
+describe `#ops` as private (`Developer` role and the bot only; D-04), but this preflight prints
+`ops: ... (@everyone can view: yes)`. The script reports `yes` whenever the channel has no
+`@everyone` deny overwrite on View Channel, so a role-level setting could still hide it; the
+executor did not change anything and cannot see Discord's client view. `#ops` carries the daily
+digest, `/help` draft reviews and fix nudges, so the developer should open `#ops` as a normal member
+(or check its permissions) and, if it is visible, restrict it and report it to IT. Recorded here as
+open, not as a pass.
+
+**Step d, measurement (executor, Railway CLI, read 2026-10-14T05:2xZ):**
+`railway logs --service parseforge-bot --deployment --since 30d --lines 5000`, run from `bot/`
+against deployment `a1a7e859` (production). Railway returned only 15 lines, the oldest at
+`2026-10-07T16:00:08Z` and the newest at `2026-10-13T19:16:51Z`; the deployment itself began on
+`2026-10-03`, so earlier lines are no longer retained. Counts below are for that readable window
+only. Nothing before `2026-10-07T16:00Z` was readable, so the earlier counts rest on lines already
+quoted in this Part, and every other earlier figure is `no-data`.
+
+The full table is in `#### Sign-off — Phase 5.1` below.
 
 ### Instrumentation (OPS-01 for a Discord bot)
 
@@ -6542,4 +6597,68 @@ title) that would additionally close the human-check row.
 
 ### Sign-off
 
-Filled by plan 05.1-10.
+#### Sign-off — Phase 5.1
+
+**Date:** 2026-10-13 (readings taken 2026-10-13/14 UTC). **Verdict: Phase 5.1's OPS-01 evidence is
+signed for the mechanisms and honestly left OPEN for four member-facing checks and two findings
+listed under "Still open".** Nothing below is a fabricated pass.
+
+**Honest note on the `#announcements` purge:** the deadline recorded for it, `2026-10-09T21:48Z`
+(Phase 05 UAT test 20), has passed. This plan did not complete, verify or re-open that purge, and
+nothing in Part 8 shows it done; the bot token was deliberately not reset because the purge reads
+`bot/.env`. Its status stays whatever `05-UAT.md` test 20 records, and the developer should check it
+there.
+
+**ROADMAP success criteria 1-5:**
+
+| # | Criterion | Verdict | Basis / what closes it |
+| - | --------- | ------- | ---------------------- |
+| 1 | A `#feedback` post or Zev's reaction files one name-free issue; closing it posts the fix `(FIXED)`; a fixed bug nudges `#ops` | met-for-the-mechanism | Forum post to issue #18 and closure `(FIXED)` proven on 2026-10-01 (`feedback_filed` / `closure_announced` lines quoted above). Reaction filing and `fix_nudge_sent` were not exercised in the readable window. Pending a real use; counts re-check below. Also see the `closure_sweep_error` note. |
+| 2 | Daily digest lands in `#ops` and backfills missed posts without duplicates | met-for-the-mechanism | `digest_run ok=true` and `backfill_run` fired daily at 16:00Z on all 7 days in the readable window, always `scanned=0 filed=0` (nothing missed, so duplicate-avoidance was not exercised). The digest reaching `#ops` is not seen in logs. Pending: confirm in the client. |
+| 3 | `/help` answers product questions, declines gameplay, hands off, queues drafts | pending | `help_answered` / `help_deferred` were 0 in the window. Closed by the `#log-review` `/help` check (plan 05.1-09, still pending). |
+| 4 | `/analyze`, `/raid` and fight-link replies work, with cooldowns and a daily cap | pending | Commands are registered (`guild: 3`), but `command_run` was 0 in the window. Closed by the same `#log-review` check. |
+| 5 | One bot answers every interaction; route and Vercel Discord secrets removed; Redis keys never touch the sitemap pipeline; activity measured | met for the removal, pending for a post-removal tap | `POST /api/discord/interactions` is 404; `DISCORD_BOT_TOKEN` and `DISCORD_PUBLIC_KEY` are gone from Vercel; preflight `interactions_endpoint_url: none`; `guild: 3`; the sitemap-pipeline files are diff-gated against `297cb98`. The picker tap passed on 2026-10-03 (before removal); the tap after removal is the developer's check below. |
+
+**Measurement (Railway, deployment `a1a7e859`; readable window `2026-10-07T16:00:08Z` to
+`2026-10-13T19:16:51Z`; 15 metric lines in total):**
+
+| Metric | Count in readable window | Before the window |
+| ------ | ------------------------ | ----------------- |
+| `feedback_filed` | 0 | 1 on 2026-10-01 (quoted above); otherwise no-data |
+| `closure_announced` | 0 | 1 on 2026-10-01 (quoted above); otherwise no-data |
+| `fix_nudge_sent` | 0 | no-data |
+| `digest_run` | 7 (all `ok=true`, `forum=0 reaction=0 backfill=0`) | no-data |
+| `backfill_run` | 7 (all `scanned=0 filed=0`) | no-data |
+| `help_answered` | 0 | no-data |
+| `help_deferred` | 0 | no-data |
+| `command_run` | 0 | no-data |
+| `role_toggle` | 0 | no-data (the 2026-10-03 tap predates the window) |
+| `limit_hit` | 0 | no-data |
+| `closure_sweep_error` (extra) | 1 (`stage="list_open_issues"`, `2026-10-13T19:16:51Z`) | no-data |
+
+`no-data` re-check: Railway keeps only about a week of this service's logs, so the older figures
+are gone unless saved. Re-check with `cd bot && railway logs --service parseforge-bot --deployment
+--since 30d --lines 5000 | grep 'metric="NAME"'` (or Railway's dashboard log search for
+`metric="NAME"`) at least weekly and paste the counts here; the first full week after the
+`#log-review` and picker checks will show non-zero `command_run`, `help_*` and `role_toggle`.
+
+**PostHog item 7:** does not apply. Plan 05.1-10 changed no site UI (it deleted an API route, its
+library and tests, and a rate-limit bucket), and a Discord bot has no browser to load PostHog.
+
+**SEO checks (after `dpl_GacDSHqUmFCPs1DrA2Q6qrMt8vfn`):** `/sitemap.xml` `200` and lists
+`/analyze/` URLs; `/` `200`; `/guides/improve-dps-wow-classic` `200`; `/analyze/ZjKgNYxVcAqR8pGJ`
+`200`. `lib/kv-cache.ts`, `app/sitemap.ts`, `app/robots.ts`, `next.config.ts` and `app/page.tsx`
+are unchanged since `297cb98` (the gate's `git diff --quiet`). Report-page indexability and
+canonicals were not touched.
+
+**Still open:**
+1. The `#welcome` picker, tapped twice after the removal: expect "Added NAME." then "Removed NAME.",
+   visible only to you, answered by the bot (developer; plan 05.1-10's human-check).
+2. Plan 05.1-09's `/analyze`, `/raid`, `/help` (three questions) and pasted fight link in
+   `#log-review` (pending).
+3. Plan 05.1-08's three human-checks (still open).
+4. The `#announcements` purge status (see the note above).
+5. **`#ops` appears visible to `@everyone`** in preflight; verify in Discord (see the flag above).
+6. A `closure_sweep_error` (`stage="list_open_issues"`) on 2026-10-13T19:16:51Z: the closure sweep
+   could not list open issues once; check Railway logs for a repeat and `GITHUB_TOKEN`'s validity
+   if it recurs (not investigated here).

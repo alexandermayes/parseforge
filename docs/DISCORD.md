@@ -137,12 +137,16 @@ it. The grantable roles are still exactly the fifteen listed in `lib/discord-rol
 `scripts/discord-bot.mjs role-picker` posts from. `Developer` and `Bug Hunter` are deliberately
 absent from that file and are still given by Zev by hand.
 
-**Rollback, until plan 05.1-10:** parseforge.gg's old HTTP route, `/api/discord/interactions`
-(Ed25519-verified against `DISCORD_PUBLIC_KEY`, roles via `DISCORD_BOT_TOKEN` — variable names
-only, see `CLAUDE.md` "Environment / secrets"), is still deployed but receives nothing. It stays
-only as the one-command rollback —
-`node scripts/discord-bot.mjs set-interactions-endpoint --url https://parseforge.gg/api/discord/interactions --execute`
-— and plan 05.1-10 removes it and its Vercel secrets.
+**Route and Vercel secrets removed (2026-10-13, D-08, plan 05.1-10):** parseforge.gg's old HTTP
+route, `/api/discord/interactions`, its library and its tests were deleted from the repo and the
+site was redeployed without them; `POST /api/discord/interactions` now returns 404 on production.
+Both Vercel secrets that route read, `DISCORD_BOT_TOKEN` and `DISCORD_PUBLIC_KEY` (names only),
+were then removed from Production (neither was set in Preview). The bot on Railway is the only
+thing answering interactions. `DISCORD_ANNOUNCEMENTS_WEBHOOK_URL` stays in Vercel (the auto-post is
+not the bot's job) and so does `BOT_INTERNAL_API_KEY` (the bot's lane into `/api/analyze` and
+`/api/raid-overview`). Restoring the HTTP path would mean restoring the route from git,
+redeploying, re-adding both secrets to Vercel and re-pointing the Interactions Endpoint URL with
+`set-interactions-endpoint --url ... --execute`; the one-command rollback no longer exists.
 
 **Slash commands:** `/analyze`, `/raid` and `/help` are registered in the guild (not globally)
 since 2026-10-03, when Railway's `COMMANDS_ENABLED` became `true` (`commands list`: `guild: 3`).
@@ -271,8 +275,10 @@ per event on Railway's own log stream, filtered by `"metric":` (the same convent
 `closure_reopened`, `closure_sweep_error`, `thread_rename_failed`, `fix_nudge_sent`, `digest_run`,
 `backfill_run`, `config_missing`, `bot_ready`, `commands_registered`, `command_run`, `limit_hit`,
 `link_reply`, `role_toggle`, `claude_call`, `help_answered`, `help_deferred`,
-`help_draft_queued`, `help_review`, `help_seeded`. parseforge.gg-side changes in this phase (none
-yet) keep the normal PostHog/GSC checks unchanged.
+`help_draft_queued`, `help_review`, `help_seeded`. parseforge.gg-side changes in this phase (a
+deletion of the interactions route only, no UI change) keep the normal PostHog/GSC checks
+unchanged. Railway's retained log window is short (about a week at the 2026-10-13 read), so counts
+older than that are `no-data`; `docs/OPS-01-SHIP-GATE.md` Part 8's sign-off says how to re-check.
 
 ### Tracer evidence (Phase 5.1)
 
