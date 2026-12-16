@@ -158,7 +158,12 @@ export function LandingHero() {
             v2 API
           </p>
           <p>Supports Classic Era, Season of Discovery, and Anniversary</p>
-          <p>Built with <Heart className="inline w-3 h-3 text-status-bad fill-status-bad -mt-0.5" /> by <a href="https://discord.gg/bigyikes" target="_blank" rel="noopener noreferrer" className="text-gold-from hover:underline">Big Yikes</a> for the WoW community.</p>
+          {/* This is a different Discord invite from app/components/Footer.tsx's site-wide
+              "Join the Discord" link, which points at the dedicated ParseForge server. This
+              anchor is deliberately left pointing where it already did — the two are
+              distinguished by label, icon and position rather than by removing either
+              (05-RESEARCH.md Pitfall 1). */}
+          <p>Built with <Heart className="inline w-3 h-3 text-status-bad fill-status-bad -mt-0.5" /> by <a href="https://discord.gg/bigyikes" target="_blank" rel="noopener noreferrer" className="text-gold-from hover:underline">Big Yikes</a>, the developer&apos;s own WoW community.</p>
           <p><a href="https://github.com/alexandermayes/parseforge" target="_blank" rel="noopener noreferrer" className="text-gold-from hover:underline">GitHub</a></p>
           <p>
             <Link href="/privacy" className="text-gold-from hover:underline">Privacy</Link>

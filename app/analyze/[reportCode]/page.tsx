@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import AnalyzeClient from "./AnalyzeClient";
 import ReportSummary from "./ReportSummary";
-import { getReportMeta } from "@/lib/report-meta";
+import { getReportMeta, announceAnalyzeRender } from "@/lib/report-meta";
 
 type Params = Promise<{ reportCode: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -33,10 +33,12 @@ export async function generateMetadata({
   const sp = await searchParams;
   const fight = first(sp.fight);
   const source = first(sp.source);
+  const view = first(sp.view);
 
   const ogParams = new URLSearchParams({ report: reportCode });
   if (fight) ogParams.set("fight", fight);
   if (source) ogParams.set("source", source);
+  if (view) ogParams.set("view", view);
   const ogUrl = `/og?${ogParams.toString()}`;
 
   const result = await getReportMeta(reportCode);
@@ -105,9 +107,29 @@ export default async function AnalyzePage({ params }: { params: Params }) {
     notFound();
   }
 
+  // This page render is the only place a Discord auto-post can start
+  // (G-05-16) — the homepage and any build/revalidation render never post.
+  if (result.status === "ok") {
+    await announceAnalyzeRender(reportCode, result.report);
+  }
+
   return (
     <>
-      <AnalyzeClient reportCode={reportCode} />
+      {/* Keyed by reportCode so a client-side report-to-report navigation
+          (ReportUrlForm's router.push, both the custom-URL and demo-report
+          paths) fully remounts this subtree instead of re-rendering it in
+          place. Without this key, AnalyzeClient's own `selectedFight`/
+          `selectedSource` state (lazily initialized once from the URL at
+          first mount — see AnalyzeClient.tsx) and its analysis-result hooks
+          (usePlayerAnalysis/useRaidOverview/useCLA, which only clear their
+          `result` when `selectedFight` itself changes value) carry over
+          from the previous report. When the new report's URL doesn't
+          happen to change those values, the old report's analysis result
+          stays displayed under the new report's heading — a real accuracy
+          bug, not just AdSlot's duplicate-push defect (see
+          app/components/AdSlot.tsx's own dependency-array fix, which
+          remains necessary in its own right as defense-in-depth). */}
+      <AnalyzeClient key={reportCode} reportCode={reportCode} />
       {result.status === "ok" && (
         <ReportSummary meta={result.meta} reportCode={reportCode} />
       )}

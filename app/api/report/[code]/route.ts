@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { wclQuery, WCLError } from "@/lib/wcl-client";
 import { REPORT_META_QUERY } from "@/lib/wcl-queries";
 import { errorResponse } from "@/lib/api-utils";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkCallerRateLimit } from "@/lib/rate-limit";
 import { mapReportMeta } from "@/lib/report-meta";
 import { WCLReportData } from "@/lib/wcl-types";
 
@@ -16,7 +16,7 @@ export async function GET(
     return NextResponse.json({ error: "Invalid report code" }, { status: 400 });
   }
 
-  const limited = await checkRateLimit(request, "report");
+  const limited = await checkCallerRateLimit(request, "report");
   if (limited) return limited;
 
   try {

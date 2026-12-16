@@ -141,6 +141,29 @@ export async function cacheUnlock(key: string): Promise<void> {
   }
 }
 
+// ─── Discord auto-post dedup (permanent, fail-closed) ────────────────
+// Same atomic SET NX primitive as cacheLock, but adapted for a permanent
+// "posted once, ever" marker rather than a short-lived lock — no EX ttl.
+//
+// The catch branch deliberately diverges from cacheLock's: cacheLock returns
+// false on error meaning "not acquired, fall through and compute anyway"
+// (fail-open, correct for a cache). Here false means "treat as already
+// claimed, do not post" (fail-closed). The bias is chosen on purpose: a
+// Redis blip that costs one missed announcement is recoverable; one that
+// reposts the homepage demo report on every page view is not.
+
+/** Claim `pf:discord_posted:{code}` exactly once, ever. True only the first time. */
+export async function markAnnouncedOnce(code: string): Promise<boolean> {
+  if (!usingSharedCache) return false;
+  try {
+    const { result } = await redisCmd(["SET", `pf:discord_posted:${code}`, "1", "NX"]);
+    return result === "OK";
+  } catch (err) {
+    console.error(`[kv-cache] markAnnouncedOnce ${code} failed: ${(err as Error).message}`);
+    return false;
+  }
+}
+
 // ─── Recently-indexed reports (feeds the sitemap) ────────────────────
 // A sorted set of report codes scored by last-seen timestamp, written each
 // time a public report is server-rendered. Only active when shared Redis is

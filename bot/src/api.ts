@@ -1,6 +1,11 @@
 import type { ReportMeta, RaidOverviewResult, AnalysisResult } from "./types.js";
 
 const API_URL = process.env.PARSEFORGE_API_URL || "https://parseforge.gg";
+const REQUEST_TIMEOUT_MS = 30_000;
+const BOT_KEY_HEADER = "x-parseforge-bot-key";
+const BOT_CALLER_HEADER = "x-discord-user-id";
+
+export type FetchLike = typeof fetch;
 
 /** A failed ParseForge API call, carrying the status and a clean, postable message. */
 export class ApiError extends Error {
@@ -13,14 +18,40 @@ export class ApiError extends Error {
   }
 }
 
-async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options?.headers,
-    },
-  });
+async function apiFetch<T>(
+  path: string,
+  callerId: string,
+  options?: RequestInit,
+  fetchImpl: FetchLike = fetch,
+): Promise<T> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(options?.headers as Record<string, string> | undefined),
+  };
+
+  // Read at call time (never captured at module load) — plan 05.1-02's
+  // authenticated bot lane. Sent only when the key is configured; an unset
+  // key sends neither header and the request falls back to the per-IP
+  // limits on parseforge.gg. Never logged, echoed in a reply, or included
+  // in a thrown error message (T-05.1-33).
+  const botKey = process.env.BOT_INTERNAL_API_KEY;
+  if (botKey) {
+    headers[BOT_KEY_HEADER] = botKey;
+    headers[BOT_CALLER_HEADER] = callerId;
+  }
+
+  let res: Response;
+  try {
+    res = await fetchImpl(`${API_URL}${path}`, {
+      ...options,
+      headers,
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+  } catch {
+    // A timeout (AbortSignal) or any network failure — both become one
+    // clean, postable 504 (T-05.1-35).
+    throw new ApiError(504, "ParseForge took too long to answer — try again in a minute.");
+  }
 
   if (!res.ok) {
     // Never echo raw upstream bodies into Discord. Surface only the API's
@@ -52,27 +83,45 @@ export function describeApiError(err: unknown): string {
   return "Something went wrong. Please try again.";
 }
 
-export function fetchReportMeta(reportCode: string): Promise<ReportMeta> {
-  return apiFetch<ReportMeta>(`/api/report/${reportCode}`);
+export function fetchReportMeta(
+  reportCode: string,
+  callerId: string,
+  fetchImpl?: FetchLike,
+): Promise<ReportMeta> {
+  return apiFetch<ReportMeta>(`/api/report/${reportCode}`, callerId, undefined, fetchImpl);
 }
 
 export function fetchRaidOverview(
   reportCode: string,
   fightId: number,
+  callerId: string,
+  fetchImpl?: FetchLike,
 ): Promise<RaidOverviewResult> {
-  return apiFetch<RaidOverviewResult>("/api/raid-overview", {
-    method: "POST",
-    body: JSON.stringify({ reportCode, fightId }),
-  });
+  return apiFetch<RaidOverviewResult>(
+    "/api/raid-overview",
+    callerId,
+    {
+      method: "POST",
+      body: JSON.stringify({ reportCode, fightId }),
+    },
+    fetchImpl,
+  );
 }
 
 export function fetchAnalysis(
   reportCode: string,
   fightId: number,
   sourceId: number,
+  callerId: string,
+  fetchImpl?: FetchLike,
 ): Promise<AnalysisResult> {
-  return apiFetch<AnalysisResult>("/api/analyze", {
-    method: "POST",
-    body: JSON.stringify({ reportCode, fightId, sourceId }),
-  });
+  return apiFetch<AnalysisResult>(
+    "/api/analyze",
+    callerId,
+    {
+      method: "POST",
+      body: JSON.stringify({ reportCode, fightId, sourceId }),
+    },
+    fetchImpl,
+  );
 }

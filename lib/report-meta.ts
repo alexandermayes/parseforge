@@ -1,7 +1,12 @@
 import { cache } from "react";
+import { after, connection } from "next/server";
+import { headers } from "next/headers";
 import { wclQuery, WCLError } from "@/lib/wcl-client";
 import { REPORT_META_QUERY } from "@/lib/wcl-queries";
 import { recordRecentReport } from "@/lib/kv-cache";
+import { maybeAnnounceReport } from "@/lib/discord-announce";
+import { classifyUserAgent } from "@/lib/crawler-ua";
+import { logEvent } from "@/lib/observability";
 import type { WCLReportData, ReportMeta } from "@/lib/wcl-types";
 
 /**
@@ -39,10 +44,13 @@ export function mapReportMeta(report: WCLReportData): ReportMeta {
 }
 
 export type ReportMetaResult =
-  | { status: "ok"; meta: ReportMeta }
+  | { status: "ok"; meta: ReportMeta; report: WCLReportData }
   | { status: "not_found" }
   | { status: "private" }
   | { status: "error" };
+// `report` is the raw server-only WCL payload, kept alongside `meta` because
+// `mapReportMeta` drops each fight's `startTime` — the announce trigger's
+// fight selection (lib/discord-announce.ts pickFeaturedFight) needs it.
 
 /**
  * Server-side report fetch for rendering + metadata, returning a discriminated
@@ -50,6 +58,11 @@ export type ReportMetaResult =
  *
  * Wrapped in React `cache()` so `generateMetadata` and the page component share
  * a single call per request; the underlying `wclQuery` also caches for 5 min.
+ *
+ * Has no Discord side effect by design (G-05-16): the ISR homepage
+ * (`app/components/FeaturedReports.tsx`) calls this for every featured report
+ * on each hourly revalidation, which is exactly why it must never announce —
+ * see `announceAnalyzeRender` below for the one and only trigger.
  */
 export const getReportMeta = cache(
   async (code: string): Promise<ReportMetaResult> => {
@@ -64,7 +77,7 @@ export const getReportMeta = cache(
       if (!report) return { status: "not_found" };
       // Record this public report so the sitemap can surface it for crawling.
       await recordRecentReport(code, Date.now());
-      return { status: "ok", meta: mapReportMeta(report) };
+      return { status: "ok", meta: mapReportMeta(report), report };
     } catch (err) {
       if (err instanceof WCLError) {
         if (err.kind === "not_found") return { status: "not_found" };
@@ -76,3 +89,50 @@ export const getReportMeta = cache(
     }
   },
 );
+
+/**
+ * The one and only Discord auto-post trigger in the app (G-05-16). Called
+ * only by the `/analyze/[reportCode]` page component — never from
+ * `generateMetadata`, a layout, a route handler, or any other component —
+ * so exactly one `after()` callback is ever scheduled per real report render.
+ *
+ * Awaits `connection()` before scheduling anything: `connection()` resolves
+ * immediately during a real incoming request, but throws (legacy prerender)
+ * or hangs (other prerenders) during a build or ISR revalidation render,
+ * which is Next's own signal that the route is dynamic. That guarantees a
+ * build/revalidation render can never reach the `after()` call below — no
+ * try/catch here, because swallowing that throw would defeat the guarantee.
+ *
+ * Only a person's browser may start an announcement (D-11): once
+ * `connection()` confirms this is a real request, the `user-agent` header is
+ * read and classified (`@/lib/crawler-ua`). Search/AI/SEO crawlers, link
+ * unfurlers (Discordbot included — an unfurl is not a person viewing the
+ * report), headless browsers, command-line HTTP clients, and a missing user
+ * agent all classify as `bot` and schedule nothing. Every decision — bot or
+ * human — logs one `discord_announce_gate` line so the crawler share of
+ * `/analyze` renders is visible in production logs (WINDOWS #28); the header
+ * read happens after `connection()` so a build or ISR render still stops at
+ * `connection()` first, before anything UA-related runs.
+ *
+ * Uses `after()` rather than a dangling promise so the serverless invocation
+ * stays alive until the webhook POST settles, since the platform may
+ * otherwise kill an un-awaited promise once the response has streamed. Takes
+ * the raw report (not `ReportMeta`) because `pickFeaturedFight` needs each
+ * fight's `startTime`, which `mapReportMeta` drops.
+ *
+ * `maybeAnnounceReport` never throws, so this can only reject when
+ * `connection()` itself signals a non-request render.
+ */
+export async function announceAnalyzeRender(
+  code: string,
+  report: WCLReportData,
+): Promise<void> {
+  await connection();
+
+  const requestHeaders = await headers();
+  const { uaClass, bot } = classifyUserAgent(requestHeaders.get("user-agent"));
+  logEvent("discord_announce_gate", { report_code: code, ua_class: uaClass, ua_bot: bot });
+  if (uaClass === "bot") return;
+
+  after(() => maybeAnnounceReport(code, report));
+}

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { timingSafeEqual } from "node:crypto";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 import { RATE_LIMITS, RATE_LIMIT_WINDOW } from "./constants";
@@ -84,4 +85,121 @@ export async function checkRateLimit(
     );
     return null;
   }
+}
+
+/**
+ * Keyed rate-limit check — the same sliding-window limiter as
+ * `checkRateLimit`, but keyed by a caller-supplied string (e.g. a Discord
+ * member id, used only as an opaque rate-limit key — never logged) instead
+ * of the request's client IP. Returns `true` when `key` is over the limit
+ * for `bucket`; `false` when allowed, when Redis is not configured, or on
+ * any Redis error (fails open, same contract as `checkRateLimit`).
+ */
+export async function isRateLimitedKey(bucket: string, key: string): Promise<boolean> {
+  if (!enabled || !redis) return false;
+
+  try {
+    const { success } = await limiterFor(bucket).limit(key);
+    if (success) return false;
+
+    logEvent("rate_limited", { route: bucket });
+    return true;
+  } catch (err) {
+    // Fail open: a rate-limiter outage must not break the caller.
+    console.error(
+      `[rate-limit] ${bucket} keyed check failed, allowing request: ${(err as Error).message}`,
+    );
+    return false;
+  }
+}
+
+// ─── D-16: authenticated bot rate-limit lane ─────────────────────────
+//
+// The Discord bot calls /api/analyze, /api/raid-overview and
+// /api/report/{code} from one shared Railway egress IP, which would
+// otherwise force every server member's use through the same per-IP
+// bucket (defeating the bot's own per-member design). This gives the
+// bot's authenticated traffic its own buckets — per Discord member
+// (bot-member) plus one ceiling for all bot traffic (bot-aggregate) —
+// instead of the IP bucket. This is NEVER an unauthenticated bypass:
+// an unset, empty, or short (<32 char) BOT_INTERNAL_API_KEY, or any
+// header mismatch, falls straight through to the unchanged per-IP path
+// via checkCallerRateLimit below. No path skips rate limiting.
+
+/** Header carrying the bot's shared secret (D-16). Never logged or echoed. */
+export const BOT_KEY_HEADER = "x-parseforge-bot-key";
+/** Header carrying the calling Discord member's snowflake id (D-16). */
+export const BOT_CALLER_HEADER = "x-discord-user-id";
+
+const DISCORD_SNOWFLAKE_RE = /^\d{17,20}$/;
+
+/**
+ * True when `request` carries a valid bot shared secret in `BOT_KEY_HEADER`.
+ * Fails closed: returns false (never throws) when `BOT_INTERNAL_API_KEY` is
+ * unset or shorter than 32 characters, when the header is missing, or when
+ * the header's length differs from the secret's. Otherwise compares the two
+ * UTF-8 buffers with `timingSafeEqual` so response timing can't leak the
+ * secret byte-by-byte. On its own this only identifies the caller as the
+ * bot — it is never treated as exempt from rate limiting.
+ */
+export function isAuthenticatedBotRequest(request: Request): boolean {
+  try {
+    const secret = process.env.BOT_INTERNAL_API_KEY ?? "";
+    if (secret.length < 32) return false;
+
+    const provided = request.headers.get(BOT_KEY_HEADER);
+    if (!provided) return false;
+
+    const secretBuf = Buffer.from(secret, "utf8");
+    const providedBuf = Buffer.from(provided, "utf8");
+    if (secretBuf.length !== providedBuf.length) return false;
+
+    return timingSafeEqual(secretBuf, providedBuf);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Rate-limit gate for the three bot-called routes. When the request is not
+ * an authenticated bot request (see `isAuthenticatedBotRequest`), this is
+ * exactly `checkRateLimit(request, bucket)` — the unchanged per-IP path.
+ *
+ * For an authenticated bot request, the caller id in `BOT_CALLER_HEADER`
+ * must be a Discord snowflake (17-20 digits); anything else returns 400
+ * without ever calling a limiter. Otherwise checks `bot-aggregate` (keyed
+ * `discord-bot`, one ceiling across all bot traffic) and `bot-member`
+ * (keyed `discord:{id}`, per Discord member); either being over its limit
+ * returns the same 429 shape `checkRateLimit` returns. Header values and
+ * the caller id are used only as limiter keys — never logged or echoed.
+ */
+export async function checkCallerRateLimit(
+  request: Request,
+  bucket: string,
+): Promise<NextResponse | null> {
+  if (!isAuthenticatedBotRequest(request)) {
+    return checkRateLimit(request, bucket);
+  }
+
+  const callerId = request.headers.get(BOT_CALLER_HEADER);
+  if (!callerId || !DISCORD_SNOWFLAKE_RE.test(callerId)) {
+    return NextResponse.json(
+      { error: "Missing or invalid caller id." },
+      { status: 400 },
+    );
+  }
+
+  const [aggregateLimited, memberLimited] = await Promise.all([
+    isRateLimitedKey("bot-aggregate", "discord-bot"),
+    isRateLimitedKey("bot-member", `discord:${callerId}`),
+  ]);
+
+  if (aggregateLimited || memberLimited) {
+    return NextResponse.json(
+      { error: "Too many requests — please wait a moment and try again." },
+      { status: 429, headers: { "Retry-After": "60" } },
+    );
+  }
+
+  return null;
 }
