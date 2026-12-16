@@ -6,7 +6,8 @@ import {
   buildCLABuffUptimeQuery,
 } from "@/lib/wcl-queries";
 import { buildCLAResult, type CLAEngineInput } from "@/lib/cla-engine";
-import { getWowheadDomain, MAX_CLA_FIGHTS } from "@/lib/constants";
+import { MAX_CLA_FIGHTS } from "@/lib/constants";
+import { reportGameVersion } from "@/lib/game-versions";
 import { flattenPlayerDetails } from "@/lib/wcl-helpers";
 import { mapPool } from "@/lib/async-pool";
 import { cachedApiHandler, parseBody, isValidReportCode, badRequest } from "@/lib/api-utils";
@@ -83,8 +84,6 @@ export async function POST(request: NextRequest) {
       code: reportCode,
     });
     const report = metaData.reportData.report;
-    const zoneName = report.zone?.name;
-    const wowheadDomain = getWowheadDomain(zoneName, report.zone?.expansion?.id);
 
     // Filter to requested fights (deduped + capped set)
     const selectedFights = report.fights.filter((f) => uniqueFightIds.includes(f.id));
@@ -192,11 +191,11 @@ export async function POST(request: NextRequest) {
 
     // Step 3: Build CLA result
     const engineInput: CLAEngineInput = {
+      gameVersion: reportGameVersion(report),
       playerDetails: allPlayers,
       fights: fightMetas,
       buffData,
       combatantData,
-      wowheadDomain,
     };
 
     return buildCLAResult(engineInput);

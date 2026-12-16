@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import type { CLAPlayerResult, CLAFightMeta, CLAConsumableRow } from "@/lib/cla-types";
 import { classColor, ROLE_SORT_ORDER } from "@/lib/constants";
+import { Button } from "@/components/ui/button";
 
 function uptimeColor(pct: number): string {
   if (pct >= 95) return "bg-status-good/20 text-status-good";
@@ -18,9 +19,11 @@ function shortFightName(name: string): string {
 interface Props {
   players: CLAPlayerResult[];
   fights: CLAFightMeta[];
+  /** Loads every boss kill in the report; absent when there is only one. */
+  onCheckAllKills?: () => void;
 }
 
-export default function CLABuffComparison({ players, fights }: Props) {
+export default function CLABuffComparison({ players, fights, onCheckAllKills }: Props) {
   const sortedPlayers = useMemo(() => {
     return [...players].sort((a, b) => {
       const roleDiff = ROLE_SORT_ORDER[a.role] - ROLE_SORT_ORDER[b.role];
@@ -31,8 +34,17 @@ export default function CLABuffComparison({ players, fights }: Props) {
 
   if (fights.length <= 1) {
     return (
-      <div className="text-center py-12 text-muted-foreground">
-        Buff comparison requires multiple fights. Select &quot;All Bosses&quot; in the fight selector to compare across fights.
+      <div className="flex flex-col items-center gap-4 py-12 text-center text-muted-foreground">
+        {onCheckAllKills ? (
+          <>
+            <p>Compare consumables from boss to boss across every kill in this report.</p>
+            <Button variant="outline" size="sm" onClick={onCheckAllKills}>
+              Check all boss kills
+            </Button>
+          </>
+        ) : (
+          <p>This report has only one boss kill, so there is nothing to compare across fights.</p>
+        )}
       </div>
     );
   }
@@ -80,19 +92,26 @@ export default function CLABuffComparison({ players, fights }: Props) {
                   </td>
                   {fights.map((fight) => {
                     const fd = player.fightData.find((f) => f.fightId === fight.id);
-                    const uptime = fd?.consumables.averageUptime ?? 0;
-                    const detail = fd?.consumables;
-                    const tooltip = detail
-                      ? buildTooltip(detail, fight.name)
-                      : "No data";
+                    if (!fd) {
+                      return (
+                        <td
+                          key={fight.id}
+                          className="px-2 py-1.5 text-center text-xs text-muted-foreground/50"
+                          title={`Not in the raid for ${fight.name}`}
+                        >
+                          —
+                        </td>
+                      );
+                    }
+                    const uptime = fd.consumables.averageUptime;
 
                     return (
                       <td
                         key={fight.id}
                         className={`px-2 py-1.5 text-center font-mono text-xs tabular-nums ${uptimeColor(uptime)}`}
-                        title={tooltip}
+                        title={buildTooltip(fd.consumables, fight.name)}
                       >
-                        {fd ? `${uptime.toFixed(0)}%` : "—"}
+                        {uptime.toFixed(0)}%
                       </td>
                     );
                   })}
@@ -113,6 +132,9 @@ function buildTooltip(consumables: CLAConsumableRow, fightName: string): string 
   const lines = [fightName];
   if (consumables.flask.present) {
     lines.push(`Flask: ${consumables.flask.spellName} (${consumables.flask.uptimePercent.toFixed(0)}%)`);
+  } else if (consumables.elixirs.length > 0) {
+    for (const elixir of consumables.elixirs)
+      lines.push(`${elixir.spellName} (${elixir.uptimePercent.toFixed(0)}%)`);
   } else if (consumables.battleElixir.present || consumables.guardianElixir.present) {
     if (consumables.battleElixir.present)
       lines.push(`Battle: ${consumables.battleElixir.spellName} (${consumables.battleElixir.uptimePercent.toFixed(0)}%)`);

@@ -9,6 +9,7 @@ import type {
   WCLDamageEntry,
   WCLBuffEntry,
   WCLCastEntry,
+  WCLCombatantInfoEvent,
   WCLFight,
   WCLRanking,
   TopPlayerFullData,
@@ -31,6 +32,7 @@ interface TopPlayerDataResponse {
       healingByPlayer?: { data: { entries: HealerTableRow[] } };
       buffs: { data: { auras: WCLBuffEntry[] } };
       casts: { data: { entries: WCLCastEntry[] } };
+      combatantInfo?: { data: WCLCombatantInfoEvent[] };
       fights: WCLFight[];
     };
   };
@@ -118,6 +120,7 @@ export async function fetchTopPlayers(
             throughputEntries: throughput,
             buffEntries: topReport.buffs?.data?.auras ?? [],
             castEntries: topReport.casts?.data?.entries ?? [],
+            combatantInfo: topReport.combatantInfo?.data?.[0],
             healerRow,
           } as TopPlayerFullData;
         } catch (err) {

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import type { CLAPlayerResult, CLAGearIssue, GearIssueSeverity } from "@/lib/cla-types";
 import { useWowheadTooltips } from "@/lib/use-wowhead";
-import { toWowheadDomain } from "@/lib/constants";
+import { getGameVersion, toWowheadDomain, type GameVersionId } from "@/lib/game-versions";
 import PlayerAccordionRow from "./PlayerAccordionRow";
 
 function severityLabel(severity: GearIssueSeverity): string {
@@ -44,13 +44,13 @@ function wowheadItemUrl(itemId: number, domain: string): string {
 
 interface GearIssuesProps {
   players: CLAPlayerResult[];
-  wowheadDomain: string;
+  gameVersion: GameVersionId;
 }
 
-export function CLAGearIssuesView({ players, wowheadDomain }: GearIssuesProps) {
+export function CLAGearIssuesView({ players, gameVersion }: GearIssuesProps) {
   const [expandedPlayer, setExpandedPlayer] = useState<number | null>(null);
   useWowheadTooltips([players, expandedPlayer]);
-  const domain = toWowheadDomain(wowheadDomain);
+  const domain = toWowheadDomain(gameVersion);
 
   const playersWithIssues = useMemo(() => {
     return players
@@ -67,7 +67,7 @@ export function CLAGearIssuesView({ players, wowheadDomain }: GearIssuesProps) {
   if (playersWithIssues.length === 0) {
     return (
       <div className="text-center py-12 text-muted-foreground">
-        No gear issues detected. All players have proper enchants and gems.
+        No gear issues found. Everyone&apos;s enchants{getGameVersion(gameVersion).hasGems && " and gems"} are in order.
       </div>
     );
   }
@@ -153,13 +153,13 @@ export function CLAGearIssuesView({ players, wowheadDomain }: GearIssuesProps) {
 
 interface GearListingProps {
   players: CLAPlayerResult[];
-  wowheadDomain: string;
+  gameVersion: GameVersionId;
 }
 
-export function CLAGearListing({ players, wowheadDomain }: GearListingProps) {
+export function CLAGearListing({ players, gameVersion }: GearListingProps) {
   const [expandedPlayer, setExpandedPlayer] = useState<number | null>(null);
   useWowheadTooltips([expandedPlayer]);
-  const domain = toWowheadDomain(wowheadDomain);
+  const domain = toWowheadDomain(gameVersion);
 
   return (
     <div className="space-y-4">

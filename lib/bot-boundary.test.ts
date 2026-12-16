@@ -6,14 +6,16 @@ import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { buildWCLUrl as rootBuild, parseWCLUrl as rootParse } from "./url-parser";
-import { buildWCLUrl as botBuild, parseWCLUrl as botParse } from "../bot/src/util/parse-url";
+import { buildLogsUrl as rootBuild, GAME_VERSIONS } from "./game-versions";
+import { parseWCLUrl as rootParse } from "./url-parser";
+import { buildLogsUrl as botBuild, parseWCLUrl as botParse } from "../bot/src/util/parse-url";
 
 const ROOT = path.dirname(fileURLToPath(new URL(".", import.meta.url)));
 
 describe("bot URL parser stays behaviourally identical to the site's (documented duplicate)", () => {
   const inputs = [
     "ZjKgNYxVcAqR8pGJ",
+    "https://forever.warcraftlogs.com/reports/ZjKgNYxVcAqR8pGJ?fight=5&source=12",
     "https://classic.warcraftlogs.com/reports/ZjKgNYxVcAqR8pGJ",
     "https://classic.warcraftlogs.com/reports/ZjKgNYxVcAqR8pGJ#fight=5&source=12",
     "https://www.warcraftlogs.com/reports/ZjKgNYxVcAqR8pGJ?fight=5&source=12",
@@ -30,14 +32,14 @@ describe("bot URL parser stays behaviourally identical to the site's (documented
     expect(botParse(input)).toEqual(rootParse(input));
   });
 
-  it("builds the same URL in both copies", () => {
+  it.each(Object.keys(GAME_VERSIONS))("builds the same %s link in both copies", (version) => {
     const cases: Array<[string, number?, number?]> = [
       ["ZjKgNYxVcAqR8pGJ"],
       ["ZjKgNYxVcAqR8pGJ", 5],
       ["ZjKgNYxVcAqR8pGJ", 5, 12],
       ["ZjKgNYxVcAqR8pGJ", undefined, 12],
     ];
-    for (const args of cases) expect(botBuild(...args)).toBe(rootBuild(...args));
+    for (const args of cases) expect(botBuild(version, ...args)).toBe(rootBuild(version, ...args));
   });
 });
 

@@ -227,4 +227,21 @@ describe("wclQuery", () => {
       /WCL_CLIENT_ID.*WCL_CLIENT_SECRET|WCL_CLIENT_SECRET.*WCL_CLIENT_ID/,
     );
   });
+
+  it("Test 11: a refused or timed-out sign-in is a WCLError too, so it never reaches the visitor as a bare 500", async () => {
+    const mockFetch = fetch as unknown as ReturnType<typeof vi.fn>;
+    const { wclQuery } = await import("./wcl-client");
+
+    mockFetch.mockResolvedValueOnce(mockResponse({ ok: false, status: 503, text: async () => "down" }));
+    await expect(wclQuery("query Test11a { tokenRefused }")).rejects.toMatchObject({
+      kind: "upstream",
+      status: 502,
+    });
+
+    mockFetch.mockRejectedValueOnce(new DOMException("timed out", "TimeoutError"));
+    await expect(wclQuery("query Test11b { tokenTimeout }")).rejects.toMatchObject({
+      kind: "timeout",
+      status: 504,
+    });
+  });
 });

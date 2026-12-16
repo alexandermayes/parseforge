@@ -1,16 +1,12 @@
+import type { GameVersionId } from "./game-versions";
 import type { RaidRole } from "./wcl-types";
 
-// ─── CLA Request / Response ─────────────────────────────────────────
-
-export interface CLARequest {
-  reportCode: string;
-  fightIds: number[];
-}
+// ─── CLA Response ───────────────────────────────────────────────────
 
 export interface CLAResult {
+  gameVersion: GameVersionId;
   fights: CLAFightMeta[];
   players: CLAPlayerResult[];
-  wowheadDomain: string;
 }
 
 export interface CLAFightMeta {
@@ -41,7 +37,8 @@ export interface CLAClassBuff {
   present: boolean;
   spellId: number;
   spellName: string;
-  severity: "ok" | "missing" | "warning";
+  /** "unknown": absent from a log that does not reliably record it. */
+  severity: "ok" | "missing" | "warning" | "unknown";
   reason: string;
 }
 
@@ -56,6 +53,8 @@ export interface CLAConsumableRow {
   flask: CLAConsumableDetail;
   battleElixir: CLAConsumableDetail;
   guardianElixir: CLAConsumableDetail;
+  /** Every elixir, in games without a battle / guardian split; empty in the rest. */
+  elixirs: CLAConsumableDetail[];
   food: CLAConsumableDetail;
   weaponEnhancement: CLAConsumableDetail;
   scrolls: CLAConsumableDetail[];

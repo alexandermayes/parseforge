@@ -3,14 +3,15 @@
 import { useState, useMemo, useRef, useEffect } from "react";
 import type { RaidOverviewResult, RaidPlayerMetrics, RaidRole, DeathDetail, RaidBuffCoverage, HealerMetrics } from "@/lib/wcl-types";
 import { roleColor, roleColorAlpha, classColor, overhealColor, activityColor } from "@/lib/constants";
-import { formatFightTime } from "@/lib/utils";
-import { Check, X, Link2 } from "lucide-react";
+import { formatBossPercent, formatFightTime } from "@/lib/utils";
+import { Check, Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { computeAwards, MIN_AWARDS_FOR_CARD } from "@/lib/awards-engine";
 import { buildAwardsShareUrl, buildAwardsOgPath } from "@/lib/share-links";
 import posthog from "posthog-js";
 import SortableTableHead from "./SortableTableHead";
 import RoleBadge from "./RoleBadge";
+import StatusMark from "./StatusMark";
 
 type SortKey =
   | "name"
@@ -50,14 +51,6 @@ function enchantColor(missing: number): string {
   if (missing === 0) return "text-status-good";
   if (missing <= 2) return "text-status-warn";
   return "text-status-bad";
-}
-
-function BoolCell({ value }: { value: boolean }) {
-  return value ? (
-    <Check className="w-4 h-4 text-status-good mx-auto" />
-  ) : (
-    <X className="w-4 h-4 text-status-bad mx-auto" />
-  );
 }
 
 export function RaidOverviewLoading() {
@@ -141,6 +134,9 @@ export default function RaidOverview({ data, onPlayerClick, reportCode, fight, o
     Math.floor((data.fightDuration % 60000) / 1000)
   ).padStart(2, "0")}`;
 
+  // Games without oils, stones or poisons have nothing to show in this column.
+  const hasWeaponEnhancements = data.players.some((p) => p.consumables.weaponEnhancement !== null);
+
   const roleCounts = data.players.reduce(
     (acc, p) => {
       acc[p.role] = (acc[p.role] ?? 0) + 1;
@@ -218,14 +214,21 @@ export default function RaidOverview({ data, onPlayerClick, reportCode, fight, o
               <SortableTableHead label="Activity" sortKey="activityPercent" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} align="right" />
               <SortableTableHead label="Flask" sortKey="flask" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} align="center" />
               <SortableTableHead label="Food" sortKey="food" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} align="center" />
-              <SortableTableHead label="Wep Enh" sortKey="weaponEnhancement" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} align="center" />
+              {hasWeaponEnhancements && (
+                <SortableTableHead label="Wep Enh" sortKey="weaponEnhancement" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} align="center" />
+              )}
               <SortableTableHead label="Enchants" sortKey="missingEnchants" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} align="center" />
               <SortableTableHead label="iLvl" sortKey="avgItemLevel" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} align="right" />
             </tr>
           </thead>
           <tbody>
             {sortedPlayers.map((player: RaidPlayerMetrics) => (
-              <PlayerRow key={player.sourceId} player={player} onPlayerClick={onPlayerClick} />
+              <PlayerRow
+                key={player.sourceId}
+                player={player}
+                onPlayerClick={onPlayerClick}
+                showWeaponEnhancement={hasWeaponEnhancements}
+              />
             ))}
           </tbody>
         </table>
@@ -300,7 +303,7 @@ function AwardsPanel({
         <div className="flex items-center gap-2 flex-wrap">
           <h3 className="text-heading-sm">Raid Awards</h3>
           <span className="text-xs text-muted-foreground">
-            {fight.name} &middot; {fight.kill ? "Kill" : `Wipe (${Math.round(fight.bossPercentage / 100)}%)`}
+            {fight.name} &middot; {fight.kill ? "Kill" : `Wipe (${formatBossPercent(fight.bossPercentage)})`}
           </span>
         </div>
         <Button
@@ -371,21 +374,21 @@ function HealerPanel({ healers }: { healers: HealerMetrics[] }) {
           const playerColor = classColor(h.className);
           const barWidth = topHps > 0 ? (h.hps / topHps) * 100 : 0;
           return (
-            <div key={h.sourceId} className="flex items-center gap-3">
+            <div key={h.sourceId} className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="font-medium text-sm w-28 shrink-0 truncate" style={{ color: playerColor }}>
                 {h.name}
               </span>
               <span className="text-xs text-muted-foreground w-16 shrink-0">
                 {h.spec}
               </span>
-              <div className="flex-1 flex items-center gap-2">
+              <div className="flex-1 min-w-[160px] flex items-center gap-2">
                 <div className="flex-1 h-3 bg-surface-2 rounded-full overflow-hidden">
                   <div
                     className="h-full rounded-full bg-status-good/60"
                     style={{ width: `${barWidth}%` }}
                   />
                 </div>
-                <span className="font-mono text-xs tabular-nums w-14 text-right shrink-0">
+                <span className="font-mono text-xs tabular-nums whitespace-nowrap text-right shrink-0">
                   {formatNumber(h.hps)} hps
                 </span>
               </div>
@@ -502,6 +505,7 @@ function DeathTimeline({ deaths, fightDuration }: { deaths: DeathDetail[]; fight
       {deaths.length > 5 && (
         <button
           onClick={() => setExpanded(!expanded)}
+          aria-expanded={expanded}
           className="text-xs text-muted-foreground hover:text-foreground transition-colors"
         >
           {expanded ? "Show less" : `Show all ${deaths.length} deaths`}
@@ -511,7 +515,15 @@ function DeathTimeline({ deaths, fightDuration }: { deaths: DeathDetail[]; fight
   );
 }
 
-function PlayerRow({ player, onPlayerClick }: { player: RaidPlayerMetrics; onPlayerClick?: (sourceId: number) => void }) {
+function PlayerRow({
+  player,
+  onPlayerClick,
+  showWeaponEnhancement,
+}: {
+  player: RaidPlayerMetrics;
+  onPlayerClick?: (sourceId: number) => void;
+  showWeaponEnhancement: boolean;
+}) {
   const playerColor = classColor(player.className);
   const isHealer = player.role === "Healer";
 
@@ -571,24 +583,26 @@ function PlayerRow({ player, onPlayerClick }: { player: RaidPlayerMetrics; onPla
 
       {/* Flask */}
       <td className="px-3 py-2 text-center">
-        <BoolCell value={player.consumables.flask} />
+        <StatusMark value={player.consumables.flask} label="Flask" />
       </td>
 
       {/* Food */}
       <td className="px-3 py-2 text-center">
-        <BoolCell value={player.consumables.food} />
+        <StatusMark value={player.consumables.food} label="Food" />
       </td>
 
       {/* Weapon Enhancement */}
-      <td className="px-3 py-2 text-center">
-        <BoolCell value={player.consumables.weaponEnhancement} />
-      </td>
+      {showWeaponEnhancement && (
+        <td className="px-3 py-2 text-center">
+          <StatusMark value={player.consumables.weaponEnhancement} label="Weapon enhancement" />
+        </td>
+      )}
 
       {/* Missing Enchants */}
       <td
         className={`px-3 py-2 text-center font-mono tabular-nums ${enchantColor(player.missingEnchants)}`}
       >
-        {player.missingEnchants === 0 ? <Check className="w-4 h-4 text-status-good mx-auto" /> : `${player.missingEnchants} missing`}
+        {player.missingEnchants === 0 ? <StatusMark value label="All enchants" /> : `${player.missingEnchants} missing`}
       </td>
 
       {/* Avg iLvl */}

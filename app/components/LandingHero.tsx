@@ -8,8 +8,30 @@ import { SparklesText } from "@/components/ui/sparkles-text";
 import { Particles } from "@/components/ui/particles";
 import { BorderBeam } from "@/components/ui/border-beam";
 import { AnimatedShinyText } from "@/components/ui/animated-shiny-text";
+import { FOREVER_RAIDS } from "@/lib/game-versions";
+import { GUIDES, guidePath } from "@/lib/guides";
 import ReportUrlForm from "./ReportUrlForm";
 import RecentReports from "./RecentReports";
+
+// WoW Forever first: it is the newest game and the one people arrive for.
+const GAMES = [
+  {
+    href: "/wow-forever",
+    name: "WoW Forever",
+    detail: FOREVER_RAIDS.map((raid) => raid.name).join(", "),
+    isNew: true,
+  },
+  {
+    href: "/tbc-audit",
+    name: "TBC Classic",
+    detail: "Karazhan to Sunwell Plateau, with gems and sockets checked",
+  },
+  {
+    href: "/guides/how-to-analyze-wow-classic-logs",
+    name: "WoW Classic",
+    detail: "Classic Era, Season of Discovery, Wrath, Cataclysm and Mists",
+  },
+];
 
 const features = [
   {
@@ -22,7 +44,7 @@ const features = [
     icon: Shield,
     title: "Gear & Enchant Audit",
     description:
-      "Spot missing enchants, suboptimal gems, and gear upgrades at a glance.",
+      "Spot missing enchants, empty gem sockets, and gear upgrades at a glance.",
   },
   {
     icon: TrendingUp,
@@ -32,9 +54,9 @@ const features = [
   },
   {
     icon: Sparkles,
-    title: "Buff & Gear Audit",
+    title: "Buffs & Consumables",
     description:
-      "Consumable & buff uptime tracking across all fights with detailed per-player breakdowns.",
+      "Flask, elixir, food, and raid buff coverage for every player, on one pull or across every kill.",
   },
 ];
 
@@ -57,6 +79,7 @@ export function LandingHero() {
       {/* Title */}
       <BlurFade delay={0} inView>
         <SparklesText
+          as="h1"
           className="text-display sm:text-5xl text-gold-from"
           colors={{ first: "var(--gold-from)", second: "var(--arcane-from)" }}
           sparklesCount={8}
@@ -70,9 +93,13 @@ export function LandingHero() {
         <p className="text-body text-lg text-muted-foreground">
           Compare your{" "}
           <AnimatedShinyText className="inline text-lg font-medium text-foreground" shimmerWidth={120}>
+            WoW Forever
+          </AnimatedShinyText>{" "}
+          and{" "}
+          <AnimatedShinyText className="inline text-lg font-medium text-foreground" shimmerWidth={120}>
             WoW Classic
           </AnimatedShinyText>{" "}
-          performance against{" "}
+          raids with{" "}
           <AnimatedShinyText className="inline text-lg font-medium text-foreground" shimmerWidth={120}>
             top-ranked players
           </AnimatedShinyText>
@@ -94,6 +121,38 @@ export function LandingHero() {
           />
           <ReportUrlForm />
         </div>
+      </BlurFade>
+
+      {/* Choose your game */}
+      <BlurFade delay={0.22} inView>
+        <section aria-labelledby="choose-your-game" className="space-y-3 text-left">
+          <div className="space-y-1">
+            <h2 id="choose-your-game" className="text-heading-sm text-foreground">
+              Choose your game
+            </h2>
+            <p className="text-caption text-muted-foreground">
+              Already have a link? Just paste it above. ParseForge reads the game from the log.
+            </p>
+          </div>
+          <ul className="grid gap-2 sm:grid-cols-3">
+            {GAMES.map((game) => (
+              <li key={game.href}>
+                <Link
+                  href={game.href}
+                  className="surface-card flex h-full flex-col gap-1 rounded-lg px-4 py-3 transition-interactive hover:bg-surface-2"
+                >
+                  <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                    {game.name}
+                    {game.isNew && <span className="badge-info rounded px-1.5 py-0.5 text-xs font-medium">New</span>}
+                  </span>
+                  <span className="text-xs text-muted-foreground leading-relaxed">
+                    {game.detail}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       </BlurFade>
 
       {/* Recent reports */}
@@ -131,13 +190,17 @@ export function LandingHero() {
       {/* Guide links */}
       <BlurFade delay={0.35} inView>
         <div className="text-left space-y-2">
-          <h3 className="text-sm font-semibold text-muted-foreground">Guides</h3>
+          <h2 className="text-sm font-semibold text-muted-foreground">Guides</h2>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-            <a href="/guides/how-to-analyze-wow-classic-logs" className="text-gold-from hover:underline">How to Analyze Logs</a>
-            <a href="/guides/improve-dps-wow-classic" className="text-gold-from hover:underline">Improve Your DPS</a>
-            <a href="/guides/raid-preparation-checklist" className="text-gold-from hover:underline">Raid Prep Checklist</a>
-            <a href="/guides/wow-classic-loot-council-tools" className="text-gold-from hover:underline">Loot Council Tools</a>
-            <a href="/guides/warcraft-logs-vs-parseforge" className="text-gold-from hover:underline">WCL vs ParseForge</a>
+            {GUIDES.map((guide) => (
+              <Link
+                key={guide.slug}
+                href={guidePath(guide)}
+                className="text-gold-from hover:underline"
+              >
+                {guide.title}
+              </Link>
+            ))}
           </div>
         </div>
       </BlurFade>
@@ -157,7 +220,6 @@ export function LandingHero() {
             </a>{" "}
             v2 API
           </p>
-          <p>Supports Classic Era, Season of Discovery, and Anniversary</p>
           {/* This is a different Discord invite from app/components/Footer.tsx's site-wide
               "Join the Discord" link, which points at the dedicated ParseForge server. This
               anchor is deliberately left pointing where it already did — the two are
@@ -165,11 +227,6 @@ export function LandingHero() {
               (05-RESEARCH.md Pitfall 1). */}
           <p>Built with <Heart className="inline w-3 h-3 text-status-bad fill-status-bad -mt-0.5" /> by <a href="https://discord.gg/bigyikes" target="_blank" rel="noopener noreferrer" className="text-gold-from hover:underline">Big Yikes</a>, the developer&apos;s own WoW community.</p>
           <p><a href="https://github.com/alexandermayes/parseforge" target="_blank" rel="noopener noreferrer" className="text-gold-from hover:underline">GitHub</a></p>
-          <p>
-            <Link href="/privacy" className="text-gold-from hover:underline">Privacy</Link>
-            {" · "}
-            <Link href="/terms" className="text-gold-from hover:underline">Terms</Link>
-          </p>
         </footer>
       </BlurFade>
     </div>

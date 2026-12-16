@@ -148,6 +148,7 @@ function createFakeInteraction(opts: {
 }
 
 const FIXTURE_ANALYSIS: AnalysisResult = {
+  gameVersion: "tbc",
   playerName: "Zevling",
   playerClass: "Mage",
   playerSpec: "Frost",
@@ -159,11 +160,12 @@ const FIXTURE_ANALYSIS: AnalysisResult = {
     medianDps: 900,
     topDps: 1200,
     percentile: 75,
+    sampleSize: 100,
     gapToMedian: -10,
     gapToTop: 20,
     fightDuration: 120000,
   },
-  gear: { playerAvgIlvl: 120, topAvgIlvl: 130, missingEnchants: 0, missingGems: 0 },
+  gear: { playerAvgIlvl: 120, missingEnchants: 0 },
   consumables: { flask: true, food: true, weaponEnhancement: true },
   suggestions: [],
   topPlayerName: "TopGuy",
@@ -278,7 +280,8 @@ describe("handleChatInput — /analyze spend guard + bot lane (Task 1 tracer)", 
 // ─── Task 2: /raid, fight-link replies ─────────────────────────────────
 
 const FIXTURE_RAID: RaidOverviewResult = {
-  encounterName: "Gruul",
+  gameVersion: "tbc",
+      encounterName: "Gruul",
   fightDuration: 120000,
   players: [],
 };
@@ -748,6 +751,25 @@ describe("handleLinkMessage — passive fight-link replies", () => {
     expect(replyArg.components).toHaveLength(1);
     expect(replyArg.allowedMentions).toEqual({ repliedUser: false });
     expect(logEvent).toHaveBeenCalledWith("link_reply", { outcome: "sent" });
+  });
+
+  it.each(["forever", "classic", "fresh", "vanilla", "sod"])(
+    "recognizes a report on %s.warcraftlogs.com",
+    async (host) => {
+      const message = createFakeLinkMessage({
+        content: `gg https://${host}.warcraftlogs.com/reports/ABC1234567#fight=5`,
+      });
+      await handleLinkMessage(message, true, { cooldowns: new Map() });
+      expect(message.reply).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("leaves retail reports alone, which ParseForge cannot read", async () => {
+    const message = createFakeLinkMessage({
+      content: "https://www.warcraftlogs.com/reports/ABC1234567#fight=5",
+    });
+    await handleLinkMessage(message, true, { cooldowns: new Map() });
+    expect(message.reply).not.toHaveBeenCalled();
   });
 
   it("gets nothing for a second link in the same channel within 30 seconds", async () => {

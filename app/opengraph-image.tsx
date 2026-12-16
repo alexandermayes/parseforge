@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 
 export const runtime = "edge";
-export const alt = "ParseForge — WoW Classic Log Analyzer";
+export const alt = "ParseForge, the WoW Forever and Classic log analyzer";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -78,7 +78,7 @@ export default function OGImage() {
               maxWidth: "700px",
             }}
           >
-            Analyze your WoW Classic raid logs against top-ranked players
+            Compare your WoW Forever and Classic raid logs with top-ranked players
           </p>
 
           {/* Feature pills */}

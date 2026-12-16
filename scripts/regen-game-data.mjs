@@ -4,8 +4,14 @@
 // fixed PR #11's shifted enchant/gem ID maps into a repeatable, committed
 // generator (ACC-01, D-09/D-10/D-11).
 //
-// For each of three eras (Classic+TBC, WotLK, Cata — MoP is deliberately
-// out of scope, D-10), this script:
+// For each of three progression eras (Classic+TBC, WotLK, Cata — MoP is
+// deliberately out of scope, D-10), this script does steps 1-5 below. WoW
+// Forever is a fourth, STANDALONE era: its client (product "wowf", patch 1.60)
+// is its own game rather than another step of the same progression, and it
+// reuses Classic ids for different values (enchant 2543 is "+10 Haste Rating"
+// in the TBC client and "+1% attack speed" in Forever's). It is therefore
+// never merged into the cross-era composition; see "WoW Forever" below.
+// This script:
 //   1. Resolves that era's current build from https://wago.tools/api/builds
 //      by matching the era's own product + version prefix (never a fresh
 //      guess, never one product's latest build for all three eras —
@@ -77,6 +83,8 @@
 //                                era's lastKnownBuild), never reach the
 //                                network. The report states this per era.
 //   --refresh                -> bypass the CSV cache and force a re-fetch.
+//   --only=<eraId>           -> fetch, validate and write that era alone; the
+//                                other eras' files are left untouched.
 //
 // Every override entry in lib/generated/game-data-overrides.json missing a
 // non-empty `source` note is a FATAL script-configuration error (exit 2),
@@ -102,8 +110,27 @@ const wagoCsvUrl = (table, build) =>
 
 const TABLES = ["SpellItemEnchantment", "SpellName", "SpellEffect", "ItemSparse", "GemProperties"];
 
-// ─── Era descriptors — the script's one source of truth. Exactly three
-// eras; MoP is deliberately absent (D-10). ─────────────────────────────────
+// WoW Forever has no gems: in build 1.60.1.71427 no ItemSparse row has a socket
+// (SocketType_*) or a Gem_properties value, so GemProperties is not fetched.
+// The extra tables are the item -> effect joins the consumable derivation needs
+// and the Trait* tables its talent trees live in. deriveForeverConsumables
+// fails the run if a socketed item ever appears.
+const FOREVER_TABLES = [
+  "SpellItemEnchantment",
+  "SpellName",
+  "SpellEffect",
+  "ItemSparse",
+  "Item",
+  "ItemEffect",
+  "ItemXItemEffect",
+  "TraitNode",
+  "TraitNodeEntry",
+  "TraitNodeXTraitNodeEntry",
+  "TraitDefinition",
+];
+
+// ─── Era descriptors — the script's one source of truth. Three progression
+// eras plus standalone WoW Forever; MoP is deliberately absent (D-10). ──────
 
 const ERAS = [
   {
@@ -130,6 +157,17 @@ const ERAS = [
     lastKnownBuild: "4.4.2.60895",
     suffix: "CATA",
   },
+  {
+    id: "forever",
+    label: "WoW Forever",
+    product: "wowf",
+    versionPrefix: "1.60.",
+    lastKnownBuild: "1.60.1.71427",
+    suffix: "FOREVER",
+    // Never composed with, or compared against, the progression eras.
+    standalone: true,
+    tables: FOREVER_TABLES,
+  },
 ];
 
 // Row-count floors, derived from the counts the pre-regeneration
@@ -140,6 +178,9 @@ const ROW_FLOORS = {
   "classic-tbc": { enchantNames: 130, gemNames: 100, gemStats: 100 },
   wotlk: { enchantNames: 80, gemNames: 120, gemStats: 120 },
   cata: { enchantNames: 70, gemNames: 100, gemStats: 100 },
+  // Set from the 1.60.1.71427 release build at roughly three quarters of what
+  // it resolved, so a truncated download fails but routine patches do not.
+  forever: { enchantNames: 1650, consumables: 108, temporaryEnchants: 40, talents: 350 },
 };
 
 // Consumable categories a CONSUMABLE_CURATION row may carry — kept in sync
@@ -372,9 +413,9 @@ async function fetchTableCsv(table, build, opts) {
   return text;
 }
 
-async function fetchAllTables(build, opts) {
+async function fetchAllTables(build, opts, tableNames = TABLES) {
   const entries = await Promise.all(
-    TABLES.map(async (table) => [table, parseCsvIndexed(await fetchTableCsv(table, build, opts))]),
+    tableNames.map(async (table) => [table, parseCsvIndexed(await fetchTableCsv(table, build, opts))]),
   );
   return Object.fromEntries(entries);
 }
@@ -382,6 +423,21 @@ async function fetchAllTables(build, opts) {
 // ─── Derivation ─────────────────────────────────────────────────────────────
 
 const ENCHANT_SLOT_PREFIX_RE = /^Enchant\s+[^-]+-\s*/i;
+
+/**
+ * Forever's client writes some enchant text with placeholders ("Agility +$k1")
+ * where $kN is that row's own EffectPointsMin_(N-1). Any placeholder that
+ * cannot be filled from the row itself (a reference to another spell's value)
+ * drops the stat text altogether: a name without a number is fine, a name with
+ * a raw "$1220735M3" in it is not.
+ */
+function resolveEnchantText(row) {
+  const text = (row.Name_lang || "").trim().replace(/\$k([1-3])/g, (token, n) => {
+    const points = Number(row[`EffectPointsMin_${Number(n) - 1}`]);
+    return Number.isFinite(points) && points > 0 ? String(points) : token;
+  });
+  return text.includes("$") ? "" : text;
+}
 
 function deriveEnchantNames(tables, overrideIds) {
   const { SpellItemEnchantment, SpellName, SpellEffect } = tables;
@@ -407,7 +463,7 @@ function deriveEnchantNames(tables, overrideIds) {
     const idNum = Number(enchRow.ID);
     if (overrideIds.has(idNum)) continue; // overridden ids never appear in generated modules
 
-    const rawText = (enchRow.Name_lang || "").trim();
+    const rawText = resolveEnchantText(enchRow);
     const candidates = candidatesByEnchant.get(enchRow.ID) || [];
     // Internal "QA*" spell names are dev/test labels, never player-facing —
     // exclude them from the friendly-label pool. If every candidate is a QA
@@ -482,6 +538,247 @@ function deriveConsumableNames(tables, curatedIds) {
     if (name) result.set(Number(idStr), name);
   }
   return result;
+}
+
+// ─── WoW Forever ────────────────────────────────────────────────────────────
+// Forever's consumables are derived, not curated. The progression eras need a
+// hand-written category per id because a buff spell alone does not say what it
+// came from; Forever's client carries the Item -> ItemEffect -> Spell join, and
+// the item's own subclass IS the category. Nothing here is typed by hand, so a
+// patch that adds an elixir only needs this script re-run.
+
+const CONSUMABLE_ITEM_CLASS = "0";
+const CONSUMABLE_SUBCLASS_CATEGORY = { 2: "elixir", 3: "flask", 4: "scroll" };
+const FOOD_ITEM_SUBCLASS = "5";
+const APPLY_AURA = "6";
+const TRIGGER_SPELL_EFFECTS = new Set(["64"]);
+const PERIODIC_TRIGGER_AURAS = new Set(["23", "227"]);
+
+// SpellEffect.EffectAura values that make a raider stronger: damage done (13),
+// resistance (22), attributes (29), health (34), max power (418), periodic mana
+// (85), attack power (99), healing done (135), percent damage/healing done (79,
+// 136), percent attribute (80), hit (54, 55), melee haste (342), casting speed
+// (65, 193), max power (110), health regeneration in combat (161), armor (674),
+// expertise/rating (240), critical strike (290). This is what separates a raid
+// elixir from a Draught of Water Breathing, which has the same item subclass.
+const THROUGHPUT_AURAS = new Set([
+  "13", "22", "29", "34", "54", "55", "65", "79", "80", "85", "99", "110",
+  "135", "136", "161", "193", "240", "290", "342", "418", "674",
+]);
+
+function groupBy(rows, key) {
+  const map = new Map();
+  for (const row of rows) {
+    const value = row[key];
+    if (!map.has(value)) map.set(value, []);
+    map.get(value).push(row);
+  }
+  return map;
+}
+
+function deriveForeverConsumables(tables) {
+  const { Item, ItemSparse, ItemEffect, ItemXItemEffect, SpellEffect, SpellName, SpellItemEnchantment } =
+    tables;
+  const spellNameById = new Map(SpellName.map((r) => [r.ID, (r.Name_lang || "").trim()]));
+  const itemNameById = new Map(ItemSparse.map((r) => [r.ID, (r.Display_lang || "").trim()]));
+  const itemEffectById = new Map(ItemEffect.map((r) => [r.ID, r]));
+  const effectsBySpell = groupBy(SpellEffect, "SpellID");
+  const linksByItem = groupBy(ItemXItemEffect, "ItemID");
+
+  const spellsOf = (itemId) =>
+    (linksByItem.get(itemId) || [])
+      .map((link) => itemEffectById.get(link.ItemEffectID)?.SpellID)
+      .filter((id) => id && id !== "0");
+  const hasThroughputAura = (spellId) =>
+    (effectsBySpell.get(spellId) || []).some(
+      (e) => e.Effect === APPLY_AURA && THROUGHPUT_AURAS.has(e.EffectAura),
+    );
+
+  const socketed = ItemSparse.filter((r) =>
+    ["SocketType_0", "SocketType_1", "SocketType_2"].some((k) => r[k] && r[k] !== "0"),
+  );
+  if (socketed.length > 0) {
+    throw new Error(
+      `${socketed.length} WoW Forever item(s) now have gem sockets (e.g. ${socketed[0].Display_lang}) — ` +
+        "lib/game-versions.ts says Forever has no gems and needs revisiting.",
+    );
+  }
+
+  const consumables = new Map(); // buff spell id -> { name, category }
+  const temporaryEnchants = new Map(); // SpellItemEnchantment id -> item/spell name
+  // Effect 54 also applies engravings with no time limit; an oil, stone, poison
+  // or imbue always runs out.
+  const timedEnchantIds = new Set(
+    SpellItemEnchantment.filter((r) => Number(r.Duration) > 0).map((r) => Number(r.ID)),
+  );
+  const add = (spellId, name, category) => {
+    const id = Number(spellId);
+    // Two items can apply the same buff; the lowest item id (visited first) is
+    // the original one and names it.
+    if (name && !consumables.has(id)) consumables.set(id, { name, category });
+  };
+
+  const items = [...Item].sort((a, b) => Number(a.ID) - Number(b.ID));
+  for (const item of items) {
+    const itemName = itemNameById.get(item.ID);
+    if (!itemName) continue;
+
+    for (const spellId of spellsOf(item.ID)) {
+      const effects = effectsBySpell.get(spellId) || [];
+
+      for (const e of effects) {
+        if (e.Effect !== "54" || !e.EffectMiscValue_0 || e.EffectMiscValue_0 === "0") continue;
+        const enchantId = Number(e.EffectMiscValue_0);
+        if (timedEnchantIds.has(enchantId) && !temporaryEnchants.has(enchantId)) {
+          temporaryEnchants.set(enchantId, itemName);
+        }
+      }
+
+      if (item.ClassID !== CONSUMABLE_ITEM_CLASS) continue;
+
+      const category = CONSUMABLE_SUBCLASS_CATEGORY[item.SubclassID];
+      if (category && hasThroughputAura(spellId)) add(spellId, itemName, category);
+
+      if (item.SubclassID === FOOD_ITEM_SUBCLASS) {
+        // Food never buffs directly: the eating aura triggers the buff. The
+        // eating and drinking auras themselves are triggered the same way and
+        // regenerate mana, so they are ruled out by name.
+        for (const e of effects) {
+          const triggers =
+            TRIGGER_SPELL_EFFECTS.has(e.Effect) ||
+            (e.Effect === APPLY_AURA && PERIODIC_TRIGGER_AURAS.has(e.EffectAura));
+          const buffId = e.EffectTriggerSpell;
+          if (!triggers || !buffId || buffId === "0" || !hasThroughputAura(buffId)) continue;
+          const buffName = spellNameById.get(buffId);
+          if (/^(food|drink)$/i.test(buffName || "")) continue;
+          add(buffId, buffName, "food");
+        }
+      }
+    }
+  }
+
+  // Drinks, feasts and seasonal food reach the same "Well Fed" aura by other
+  // routes; every aura with that exact name is a food buff.
+  for (const [spellId, name] of spellNameById) {
+    if (name === "Well Fed") add(spellId, name, "food");
+  }
+
+  // Temporary enchants with no item behind them are class abilities
+  // (Windfury Weapon and the other shaman imbues).
+  for (const e of SpellEffect) {
+    if (e.Effect !== "54" || !e.EffectMiscValue_0 || e.EffectMiscValue_0 === "0") continue;
+    const enchantId = Number(e.EffectMiscValue_0);
+    const name = spellNameById.get(e.SpellID);
+    if (name && !/^QA/i.test(name) && timedEnchantIds.has(enchantId) && !temporaryEnchants.has(enchantId)) {
+      temporaryEnchants.set(enchantId, name);
+    }
+  }
+
+  // Poisons and ranked imbues ("Windfury 3") are applied in ways the joins above
+  // do not reach, but the enchant row names them itself.
+  for (const row of SpellItemEnchantment) {
+    const enchantId = Number(row.ID);
+    if (!timedEnchantIds.has(enchantId) || temporaryEnchants.has(enchantId)) continue;
+    const text = resolveEnchantText(row);
+    if (text) temporaryEnchants.set(enchantId, text);
+  }
+
+  return { consumables, temporaryEnchants };
+}
+
+// A class's three talent trees share one TraitTree, side by side. The smaller
+// TraitTrees in the client are unused prototypes.
+const CLASS_TRAIT_TREE_MIN_NODES = 40;
+const CLASS_COUNT = 9;
+
+function deriveForeverTalents(tables) {
+  const { TraitNode, TraitNodeEntry, TraitNodeXTraitNodeEntry, TraitDefinition, SpellName } = tables;
+  const spellNameById = new Map(SpellName.map((r) => [r.ID, (r.Name_lang || "").trim()]));
+  const definitionById = new Map(TraitDefinition.map((r) => [r.ID, r]));
+  const entryById = new Map(TraitNodeEntry.map((r) => [r.ID, r]));
+  const entriesByNode = groupBy(TraitNodeXTraitNodeEntry, "TraitNodeID");
+
+  const classTrees = [...groupBy(TraitNode, "TraitTreeID").values()].filter(
+    (nodes) => nodes.length >= CLASS_TRAIT_TREE_MIN_NODES,
+  );
+  if (classTrees.length !== CLASS_COUNT) {
+    throw new Error(
+      `Expected ${CLASS_COUNT} class talent trees in the WoW Forever client, found ${classTrees.length}`,
+    );
+  }
+
+  const talents = new Map(); // TraitNodeEntry id -> { name, tree, maxRank }
+  for (const nodes of classTrees) {
+    // Split the canvas at its two widest horizontal gaps, rather than at fixed
+    // coordinates a layout change would silently invalidate.
+    const columns = [...new Set(nodes.map((n) => Number(n.PosX)))].sort((a, b) => a - b);
+    const gaps = columns
+      .slice(1)
+      .map((x, i) => ({ from: columns[i], width: x - columns[i] }))
+      .sort((a, b) => b.width - a.width)
+      .slice(0, 2)
+      .map((g) => g.from)
+      .sort((a, b) => a - b);
+    for (const node of nodes) {
+      const x = Number(node.PosX);
+      const tree = x <= gaps[0] ? 0 : x <= gaps[1] ? 1 : 2;
+      for (const link of entriesByNode.get(node.ID) || []) {
+        const entry = entryById.get(link.TraitNodeEntryID);
+        const definition = entry && definitionById.get(entry.TraitDefinitionID);
+        if (!definition) continue;
+        const name =
+          (definition.OverrideName_lang || "").trim() || spellNameById.get(definition.SpellID) || "";
+        if (!name) continue;
+        talents.set(Number(entry.ID), { name, tree, maxRank: Number(entry.MaxRanks) });
+      }
+    }
+  }
+  return talents;
+}
+
+function emitForeverModule(era, buildInfo, data) {
+  const lines = [
+    "// ─────────────────────────────────────────────────────────────────────────",
+    "// GENERATED FILE — DO NOT EDIT BY HAND.",
+    "//",
+    "// Written by `npm run regen-game-data` (scripts/regen-game-data.mjs).",
+    `// Era: ${era.label} (standalone — never merged with the other eras)`,
+    `// Product: ${era.product}`,
+    `// Build: ${buildInfo.build} (resolution: ${buildInfo.source})`,
+    `// Source tables: ${era.tables.join(", ")}`,
+    `// Generated: ${new Date().toISOString()}`,
+    "//",
+    "// Re-run `npm run regen-game-data` to refresh this file. Hand edits are",
+    "// silently overwritten on the next run.",
+    "// ─────────────────────────────────────────────────────────────────────────",
+    "",
+    "export type ForeverConsumableCategory = \"flask\" | \"elixir\" | \"food\" | \"scroll\";",
+    "",
+  ];
+  const emitMap = (title, declaration, map, render) => {
+    lines.push(`// ─── ${title} (${map.size} rows) ───`);
+    lines.push(`export const ${declaration}([`);
+    for (const id of [...map.keys()].sort((a, b) => a - b)) lines.push(`  [${id}, ${render(map.get(id))}],`);
+    lines.push("]);", "");
+  };
+  emitMap("Enchant names, by SpellItemEnchantment id", "ENCHANT_NAME_FOREVER = new Map<number, string>", data.enchantNames, (v) => JSON.stringify(v));
+  emitMap("Temporary weapon enchants (oils, stones, poisons, imbues), by SpellItemEnchantment id", "TEMPORARY_ENCHANT_FOREVER = new Map<number, string>", data.temporaryEnchants, (v) => JSON.stringify(v));
+  emitMap(
+    "Consumable buffs, by buff spell id",
+    "CONSUMABLE_FOREVER = new Map<number, { name: string; category: ForeverConsumableCategory }>",
+    data.consumables,
+    (v) => `{ name: ${JSON.stringify(v.name)}, category: ${JSON.stringify(v.category)} }`,
+  );
+  emitMap(
+    "Talents, by TraitNodeEntry id; `tree` is the 0-based tree, left to right",
+    "TALENT_FOREVER = new Map<number, { name: string; tree: 0 | 1 | 2; maxRank: number }>",
+    data.talents,
+    (v) => `{ name: ${JSON.stringify(v.name)}, tree: ${v.tree}, maxRank: ${v.maxRank} }`,
+  );
+  const filePath = path.join(GENERATED_DIR, `game-data.${era.id}.ts`);
+  mkdirSync(path.dirname(filePath), { recursive: true });
+  writeFileSync(filePath, lines.join("\n"), "utf8");
+  return filePath;
 }
 
 // ─── Overrides file ─────────────────────────────────────────────────────────
@@ -570,7 +867,7 @@ function loadOverrides() {
 function checkFloors(eraId, counts) {
   const floors = ROW_FLOORS[eraId];
   const findings = [];
-  for (const mapName of ["enchantNames", "gemNames", "gemStats"]) {
+  for (const mapName of Object.keys(floors)) {
     const count = counts[mapName];
     const floor = floors[mapName];
     if (count === 0) {
@@ -722,6 +1019,12 @@ function buildCurrentValuesSnapshot(erasData, resolvedConsumableNames) {
   const values = {};
   for (const { era, data } of erasData) {
     for (const [id, value] of data.enchantNames) values[`${era.id}.enchantNames.${id}`] = value;
+    if (era.standalone) {
+      for (const [id, row] of data.consumables) values[`${era.id}.consumables.${id}`] = row.name;
+      for (const [id, name] of data.temporaryEnchants) values[`${era.id}.temporaryEnchants.${id}`] = name;
+      for (const [id, row] of data.talents) values[`${era.id}.talents.${id}`] = row.name;
+      continue;
+    }
     for (const [id, value] of data.gemNames) values[`${era.id}.gemNames.${id}`] = value;
     for (const [id, info] of data.gemStats) values[`${era.id}.gemStats.${id}`] = info.statType;
   }
@@ -741,8 +1044,11 @@ function computeChangedValues(previousSidecar, currentValues) {
   return changed;
 }
 
-function writePreviousRunSidecar(buildResolutions, eras, currentValues) {
-  const builds = Object.fromEntries(eras.map((era) => [era.id, buildResolutions.get(era.id).build]));
+function writePreviousRunSidecar(buildResolutions, eras, currentValues, previousBuilds = {}) {
+  const builds = {
+    ...previousBuilds,
+    ...Object.fromEntries(eras.map((era) => [era.id, buildResolutions.get(era.id).build])),
+  };
   mkdirSync(CACHE_ROOT, { recursive: true });
   writeFileSync(
     SIDECAR_PATH,
@@ -771,7 +1077,9 @@ function buildReport({
   lines.push(
     "This file is generated by `scripts/regen-game-data.mjs` — do not edit it by hand, " +
       "or it will silently drift from the codebase it describes. Regenerate it with " +
-      "`npm run regen-game-data -- --markdown docs/GAME-DATA-AUDIT.md`.",
+      (opts.only
+        ? `\`npm run regen-game-data -- --only=${opts.only} --markdown ${opts.markdownPath ?? "<path>"}\`.`
+        : "`npm run regen-game-data -- --markdown docs/GAME-DATA-AUDIT.md`."),
   );
   lines.push("");
   lines.push(`Generated: ${new Date().toISOString()}`);
@@ -800,9 +1108,9 @@ function buildReport({
     const counts = erasData.find((e) => e.era.id === era.id)?.counts;
     const floors = ROW_FLOORS[era.id];
     if (!counts) continue;
-    lines.push(`| ${era.id} | enchantNames | ${counts.enchantNames} | ${floors.enchantNames} |`);
-    lines.push(`| ${era.id} | gemNames | ${counts.gemNames} | ${floors.gemNames} |`);
-    lines.push(`| ${era.id} | gemStats | ${counts.gemStats} | ${floors.gemStats} |`);
+    for (const mapName of Object.keys(floors)) {
+      lines.push(`| ${era.id} | ${mapName} | ${counts[mapName]} | ${floors[mapName]} |`);
+    }
   }
   if (consumables) {
     lines.push(`| (curated) | consumables | ${consumables.resolvedCount} | ${consumables.floor} |`);
@@ -864,7 +1172,9 @@ function buildReport({
   lines.push("");
   lines.push(
     "Composition order and per-collision resolution is decided in lib/generated/index.ts, " +
-      "not here — this script only enumerates raw per-era disagreements, never resolves them.",
+      "not here — this script only enumerates raw per-era disagreements, never resolves them. " +
+      "WoW Forever is not listed because it is never merged with the other eras: its reports read " +
+      "only its own module, so a reused id cannot collide.",
   );
   lines.push("");
   if (collisions.length === 0) {
@@ -895,12 +1205,14 @@ function parseArgs(argv) {
     markdownPath: null,
     offline: false,
     refresh: false,
+    only: null,
     pinnedBuilds: new Map(),
   };
   for (const arg of argv) {
     if (arg === "--report") opts.reportMode = true;
     else if (arg === "--offline") opts.offline = true;
     else if (arg === "--refresh") opts.refresh = true;
+    else if (arg.startsWith("--only=")) opts.only = arg.slice("--only=".length);
     else if (arg === "--markdown") continue; // value handled below
     else if (arg.startsWith("--markdown=")) opts.markdownPath = arg.slice("--markdown=".length);
     else {
@@ -915,14 +1227,23 @@ function parseArgs(argv) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
+  if (opts.only && !ERAS.some((era) => era.id === opts.only)) {
+    console.error(`FATAL: --only=${opts.only} is not an era id (${ERAS.map((e) => e.id).join(", ")}).`);
+    process.exit(2);
+  }
 
   // Unconditional fatal check, independent of mode — mirrors token-audit's
   // validateAllowlist().
   const { json: overridesJson, overrideIds, curatedConsumableIds, consumableNameOverrides } = loadOverrides();
 
+  const eras = opts.only ? ERAS.filter((era) => era.id === opts.only) : ERAS;
+  // The curated-consumable pass resolves names across the progression eras, so
+  // it only means something when all of them were fetched.
+  const runConsumablePass = !opts.only;
+
   let buildResolutions;
   try {
-    buildResolutions = await resolveAllBuilds(ERAS, opts);
+    buildResolutions = await resolveAllBuilds(eras, opts);
   } catch (err) {
     if (err instanceof BuildResolutionError) {
       console.error(`FATAL: ${err.message}`);
@@ -933,9 +1254,24 @@ async function main() {
 
   const erasData = [];
   const consumableNamesByEra = []; // [{ eraId, names: Map<id, name> }] — same insertion order as ERAS
-  for (const era of ERAS) {
+  for (const era of eras) {
     const build = buildResolutions.get(era.id).build;
-    const tables = await fetchAllTables(build, opts);
+    const tables = await fetchAllTables(build, opts, era.tables);
+    if (era.standalone) {
+      // The overrides file describes the progression eras' gaps, so none of its
+      // ids are excluded here.
+      const data = {
+        enchantNames: deriveEnchantNames(tables, new Set()),
+        ...deriveForeverConsumables(tables),
+        talents: deriveForeverTalents(tables),
+      };
+      erasData.push({
+        era,
+        data,
+        counts: Object.fromEntries(Object.entries(data).map(([name, map]) => [name, map.size])),
+      });
+      continue;
+    }
     const enchantNames = deriveEnchantNames(tables, overrideIds);
     const { gemNames, gemStats } = deriveGemData(tables, overrideIds);
     for (const info of gemStats.values()) {
@@ -957,7 +1293,7 @@ async function main() {
   }
 
   const findings = erasData.flatMap(({ era, counts }) => checkFloors(era.id, counts));
-  const collisions = computeCollisions(erasData);
+  const collisions = computeCollisions(erasData.filter(({ era }) => !era.standalone));
 
   // ─── Consumable-name resolution (Task 1) ──────────────────────────────────
   // Classic+TBC wins any collision (first-resolved-era wins), NOT "newest
@@ -1016,13 +1352,13 @@ async function main() {
     .map(Number)
     .filter((id) => !resolvedConsumableNames.has(id));
   const consumableFloor = curatedConsumableIds.length;
-  if (unresolvedConsumableIds.length > 0) {
+  if (runConsumablePass && unresolvedConsumableIds.length > 0) {
     findings.push(
       `consumables: ${unresolvedConsumableIds.length} curated id(s) with no resolvable name from any era ` +
         `and no consumableNames override: ${unresolvedConsumableIds.join(", ")}`,
     );
   }
-  if (resolvedConsumableNames.size < consumableFloor) {
+  if (runConsumablePass && resolvedConsumableNames.size < consumableFloor) {
     findings.push(
       `consumables: ${resolvedConsumableNames.size} resolved-or-overridden names, below floor of ${consumableFloor}`,
     );
@@ -1044,21 +1380,23 @@ async function main() {
   const changedValues = computeChangedValues(previousSidecar, currentValuesSnapshot);
 
   const reportText = buildReport({
-    eras: ERAS,
+    eras,
     buildResolutions,
     erasData,
     findings,
     collisions,
     opts,
-    consumables: {
-      resolvedCount: resolvedConsumableNames.size,
-      floor: consumableFloor,
-      collisions: consumableCollisions,
-      overriddenCount: [...resolvedConsumableNames.values()].filter((v) => v.verifiedIn.length === 0).length,
-    },
+    consumables: runConsumablePass
+      ? {
+          resolvedCount: resolvedConsumableNames.size,
+          floor: consumableFloor,
+          collisions: consumableCollisions,
+          overriddenCount: [...resolvedConsumableNames.values()].filter((v) => v.verifiedIn.length === 0).length,
+        }
+      : null,
     previousSidecar,
     changedValues,
-    unverifiedRows,
+    unverifiedRows: runConsumablePass ? unverifiedRows : [],
   });
 
   if (opts.markdownPath) {
@@ -1081,14 +1419,24 @@ async function main() {
   }
 
   for (const { era, data } of erasData) {
-    const filePath = emitEraModule(era, buildResolutions.get(era.id), data);
+    const emit = era.standalone ? emitForeverModule : emitEraModule;
+    const filePath = emit(era, buildResolutions.get(era.id), data);
     console.log(`Wrote ${path.relative(REPO_ROOT, filePath)}`);
   }
 
-  const consumablesFilePath = emitConsumablesModule(resolvedConsumableNames);
-  console.log(`Wrote ${path.relative(REPO_ROOT, consumablesFilePath)}`);
+  if (runConsumablePass) {
+    const consumablesFilePath = emitConsumablesModule(resolvedConsumableNames);
+    console.log(`Wrote ${path.relative(REPO_ROOT, consumablesFilePath)}`);
+  }
 
-  writePreviousRunSidecar(buildResolutions, ERAS, currentValuesSnapshot);
+  // A single-era run keeps the other eras' baseline, so the next full run still
+  // reports what changed in them.
+  writePreviousRunSidecar(
+    buildResolutions,
+    eras,
+    { ...(previousSidecar?.values ?? {}), ...currentValuesSnapshot },
+    previousSidecar?.builds,
+  );
 
   process.exit(0);
 }

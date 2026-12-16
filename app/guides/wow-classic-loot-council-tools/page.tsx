@@ -1,21 +1,12 @@
-import type { Metadata } from "next";
 import Link from "next/link";
+import { pageMetadata } from "@/lib/page-metadata";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: "Best Loot Council Tools for WoW Classic",
   description:
-    "Compare the top loot council and raid loot management tools for WoW Classic guilds — features, setup, and how to combine them with log analysis for fair loot distribution.",
-  alternates: {
-    canonical:
-      "https://parseforge.gg/guides/wow-classic-loot-council-tools",
-  },
-  openGraph: {
-    title: "Best Loot Council Tools for WoW Classic | ParseForge",
-    description:
-      "A practical comparison of loot council tools for WoW Classic guilds, plus how to use log data to make fair loot decisions.",
-    url: "https://parseforge.gg/guides/wow-classic-loot-council-tools",
-  },
-};
+    "What to look for in a loot council tool for your WoW Classic or WoW Forever guild, and how to combine one with log analysis for fair loot distribution.",
+  path: "/guides/wow-classic-loot-council-tools",
+});
 
 const breadcrumbJsonLd = {
   "@context": "https://schema.org",
@@ -169,7 +160,7 @@ export default function LootCouncilToolsGuide() {
                 href="/guides/how-to-analyze-wow-classic-logs"
                 className="text-gold-from hover:underline"
               >
-                How to Analyze WoW Classic Logs
+                How to Analyze WoW Forever &amp; Classic Logs
               </Link>
             </li>
             <li>
@@ -177,7 +168,7 @@ export default function LootCouncilToolsGuide() {
                 href="/guides/raid-preparation-checklist"
                 className="text-gold-from hover:underline"
               >
-                WoW Classic Raid Preparation Checklist
+                WoW Forever &amp; Classic Raid Preparation Checklist
               </Link>
             </li>
           </ul>

@@ -310,7 +310,7 @@ export const Particles: React.FC<ParticlesProps> = ({
 
   return (
     <div
-      className={cn("pointer-events-none", className)}
+      className={cn("pointer-events-none motion-reduce:hidden", className)}
       ref={canvasContainerRef}
       aria-hidden="true"
       {...props}

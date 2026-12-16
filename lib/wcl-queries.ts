@@ -19,6 +19,7 @@ export const REPORT_META_QUERY = `
           fightPercentage
         }
         masterData {
+          gameVersion
           actors(type: "Player") {
             id
             name
@@ -70,6 +71,14 @@ export const TOP_PLAYER_DATA_QUERY = `
           fightIDs: $fightIDs
           sourceID: $sourceID
         )
+        combatantInfo: events(
+          fightIDs: $fightIDs
+          sourceID: $sourceID
+          dataType: CombatantInfo
+          limit: 1
+        ) {
+          data
+        }
         fights(fightIDs: $fightIDs) {
           id
           startTime
@@ -86,7 +95,8 @@ export const PLAYER_FULL_DATA_QUERY_HEALING = `
     reportData {
       report(code: $code) {
         playerDetails(fightIDs: $fightIDs)
-        rankings(fightIDs: $fightIDs)
+        # Without playerMetric, WCL ranks healers on their damage.
+        rankings(fightIDs: $fightIDs, playerMetric: hps)
         healing: table(
           dataType: Healing
           fightIDs: $fightIDs
@@ -155,6 +165,14 @@ export const TOP_PLAYER_DATA_QUERY_HEALING = `
           fightIDs: $fightIDs
           sourceID: $sourceID
         )
+        combatantInfo: events(
+          fightIDs: $fightIDs
+          sourceID: $sourceID
+          dataType: CombatantInfo
+          limit: 1
+        ) {
+          data
+        }
         fights(fightIDs: $fightIDs) {
           id
           startTime
@@ -189,6 +207,8 @@ export const RAID_OVERVIEW_QUERY = `
           dataType: Deaths
           fightIDs: $fightIDs
         )
+        zone { id name expansion { id } }
+        masterData { gameVersion }
         fights(fightIDs: $fightIDs) {
           id
           name
@@ -263,11 +283,11 @@ export const TIMELINE_CASTS_QUERY = `
           fightIDs: $fightIDs
           sourceID: $sourceID
         )
+        # No sourceID: a death's source is the environment, the player is its target.
         deathEvents: events(
           fightIDs: $fightIDs
-          sourceID: $sourceID
           dataType: Deaths
-          limit: 10
+          limit: 100
         ) {
           data
         }
@@ -354,12 +374,13 @@ export const PLAYER_FULL_DATA_QUERY = `
 
 // ─── Encounter & Actor Lookup Queries ────────────────────────────────
 
-/** Fallback query when client doesn't provide encounterID */
+/** The boss a fight was against and the game the report is from */
 export const ENCOUNTER_META_QUERY = `
   query GetEncounterID($code: String!, $fightIDs: [Int!]!) {
     reportData {
       report(code: $code) {
         zone { id name expansion { id } }
+        masterData { gameVersion }
         fights(fightIDs: $fightIDs) {
           id
           encounterID

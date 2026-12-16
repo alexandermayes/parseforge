@@ -2,7 +2,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { TalentAnalysis, TalentConsensusAnalysis, TalentTreeSummary } from "@/lib/wcl-types";
+import { TalentAnalysis, TalentConsensusAnalysis, TalentDiff, TalentTreeSummary } from "@/lib/wcl-types";
 
 function TalentConsensus({ data }: { data: TalentConsensusAnalysis }) {
   if (data.sampleSize === 0 || data.talents.length === 0) return null;
@@ -20,7 +20,7 @@ function TalentConsensus({ data }: { data: TalentConsensusAnalysis }) {
         <div className="flex items-center justify-between flex-wrap gap-2">
           <CardTitle className="text-lg">Talent Consensus</CardTitle>
           <Badge variant="outline" className={matchColor}>
-            {data.matchPercentage}% match ({data.sampleSize} players)
+            {data.matchPercentage}% match ({data.sampleSize} ranked player{data.sampleSize !== 1 ? "s" : ""})
           </Badge>
         </div>
       </CardHeader>
@@ -59,13 +59,19 @@ function TalentConsensus({ data }: { data: TalentConsensusAnalysis }) {
                   </span>
                 </div>
                 <span className="text-center">
-                  {t.playerHasTalent ? (
-                    <span className="text-status-good">{"\u2713"}</span>
-                  ) : (
-                    <span className={t.percentage >= 50 ? "text-status-bad" : "text-muted-foreground"}>
-                      {"\u2717"}
-                    </span>
-                  )}
+                  <span
+                    aria-hidden
+                    className={
+                      t.playerHasTalent
+                        ? "text-status-good"
+                        : t.percentage >= 50
+                          ? "text-status-bad"
+                          : "text-muted-foreground"
+                    }
+                  >
+                    {t.playerHasTalent ? "\u2713" : "\u2717"}
+                  </span>
+                  <span className="sr-only">{t.playerHasTalent ? "Taken" : "Not taken"}</span>
                 </span>
               </div>
             );
@@ -73,6 +79,35 @@ function TalentConsensus({ data }: { data: TalentConsensusAnalysis }) {
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+function MatchBadge({ data }: { data: TalentAnalysis }) {
+  if (data.matchPercentage === null) return null;
+  if (data.totalDiffs === 0) return <Badge variant="status_good">Matching</Badge>;
+  return (
+    <Badge variant="outline">
+      {data.matchPercentage}% match, {data.totalDiffs} point{data.totalDiffs !== 1 ? "s" : ""} different
+    </Badge>
+  );
+}
+
+function TalentDiffTable({ diffs }: { diffs: TalentDiff[] }) {
+  return (
+    <div className="space-y-2">
+      <div className="grid grid-cols-[1fr_50px_50px] gap-2 text-label border-b border-border/50 pb-2">
+        <span>Talent</span>
+        <span className="text-center">You</span>
+        <span className="text-center">Them</span>
+      </div>
+      {diffs.map((d) => (
+        <div key={d.guid} className="grid grid-cols-[1fr_50px_50px] gap-2 text-sm py-0.5">
+          <span className="truncate">{d.name}</span>
+          <span className="text-center font-mono">{d.playerPoints}</span>
+          <span className="text-center font-mono text-arcane-from">{d.topPoints}</span>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -85,16 +120,15 @@ function TreeComparison({ data, treeSummary }: { data: TalentAnalysis; treeSumma
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <CardTitle className="text-lg">Talent Build</CardTitle>
-          {hasTopComparison && data.totalDiffs > 0 ? (
-            <Badge variant="status_warn">
-              {data.totalDiffs} point{data.totalDiffs !== 1 ? "s" : ""} different
-            </Badge>
-          ) : hasTopComparison ? (
-            <Badge variant="status_good">Matching</Badge>
-          ) : null}
+          <MatchBadge data={data} />
         </div>
       </CardHeader>
       <CardContent>
+        {data.topPlayer && (
+          <p className="text-sm text-muted-foreground mb-3">
+            Compared with {data.topPlayer.name}, the top-ranked player whose build is closest to yours.
+          </p>
+        )}
         {/* Spec summary */}
         <div className="flex items-center gap-3 mb-4">
           <div className="text-sm">
@@ -105,7 +139,7 @@ function TreeComparison({ data, treeSummary }: { data: TalentAnalysis; treeSumma
             <>
               <span className="text-muted-foreground">vs</span>
               <div className="text-sm">
-                <span className="text-muted-foreground">Top: </span>
+                <span className="text-muted-foreground">{data.topPlayer?.name ?? "Top"}: </span>
                 <span className="font-mono font-medium">{topDistribution.join(" / ")}</span>
               </div>
             </>
@@ -117,7 +151,6 @@ function TreeComparison({ data, treeSummary }: { data: TalentAnalysis; treeSumma
           {treeNames.map((name, i) => {
             const player = playerDistribution[i] ?? 0;
             const top = hasTopComparison ? (topDistribution[i] ?? 0) : 0;
-            const diff = hasTopComparison ? top - player : 0;
             const maxPts = Math.max(player, top, 1);
 
             return (
@@ -128,11 +161,6 @@ function TreeComparison({ data, treeSummary }: { data: TalentAnalysis; treeSumma
                     <span>{player} pts</span>
                     {hasTopComparison && (
                       <span className="text-muted-foreground">vs {top}</span>
-                    )}
-                    {diff !== 0 && (
-                      <span className={diff > 0 ? "text-status-good" : "text-status-bad"}>
-                        {diff > 0 ? "+" : ""}{diff}
-                      </span>
                     )}
                   </div>
                 </div>
@@ -161,12 +189,18 @@ function TreeComparison({ data, treeSummary }: { data: TalentAnalysis; treeSumma
           <span className="flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-sm bg-gold-from inline-block" /> You ({data.playerSpec})
           </span>
-          {hasTopComparison && (
+          {hasTopComparison && data.topPlayer && (
             <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-sm bg-arcane-from inline-block" /> Top ({data.topSpec})
+              <span className="w-2.5 h-2.5 rounded-sm bg-arcane-from inline-block" /> {data.topPlayer.name} ({data.topPlayer.spec})
             </span>
           )}
         </div>
+
+        {data.diffs.length > 0 && (
+          <div className="mt-5">
+            <TalentDiffTable diffs={data.diffs} />
+          </div>
+        )}
       </CardContent>
     </Card>
   );
@@ -181,54 +215,36 @@ export default function TalentComparison({
 }) {
   return (
     <div className="space-y-4">
-      {/* Existing talent diff table */}
       {data.treeSummary ? (
         <TreeComparison data={data} treeSummary={data.treeSummary} />
+      ) : data.topPlayer ? (
+        <Card>
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <CardTitle className="text-lg">Talent Build</CardTitle>
+              <MatchBadge data={data} />
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              Compared with {data.topPlayer.name} ({data.topPlayer.spec}), the top-ranked player whose build is closest to yours.
+            </p>
+            {data.diffs.length > 0 && <TalentDiffTable diffs={data.diffs} />}
+          </CardContent>
+        </Card>
       ) : (
         <Card>
           <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-lg">Talents</CardTitle>
-              <Badge variant="status_warn">
-                {data.totalDiffs} point{data.totalDiffs !== 1 ? "s" : ""} different
-              </Badge>
-            </div>
+            <CardTitle className="text-lg">Talent Build</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-2">
-              <div className="grid grid-cols-[1fr_60px_60px_60px] gap-2 text-label border-b border-border pb-2">
-                <span>Talent</span>
-                <span className="text-center">You</span>
-                <span className="text-center">Top</span>
-                <span className="text-center">Diff</span>
-              </div>
-              {data.diffs.map((d) => (
-                <div
-                  key={d.guid}
-                  className="grid grid-cols-[1fr_60px_60px_60px] gap-2 text-sm py-0.5"
-                >
-                  <span className="truncate">{d.name}</span>
-                  <span className="text-center font-mono">{d.playerPoints}</span>
-                  <span className="text-center font-mono">{d.topPoints}</span>
-                  <span
-                    className={`text-center font-mono ${
-                      d.diff > 0 ? "text-status-good" : "text-status-bad"
-                    }`}
-                  >
-                    {d.diff > 0 ? "+" : ""}
-                    {d.diff}
-                  </span>
-                </div>
-              ))}
-            </div>
-            <p className="mt-3 text-xs text-muted-foreground">
-              Your spec: {data.playerSpec} &middot; Top player spec: {data.topSpec}
+            <p className="text-sm text-muted-foreground">
+              This log doesn&apos;t record a talent build for this player on this pull.
             </p>
           </CardContent>
         </Card>
       )}
 
-      {/* Talent Consensus */}
       {consensus && <TalentConsensus data={consensus} />}
     </div>
   );

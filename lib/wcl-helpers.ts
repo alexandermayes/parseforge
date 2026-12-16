@@ -1,14 +1,61 @@
-import type { WCLPlayerDetails } from "./wcl-types";
+import { classifyRole, type PlayerGroup } from "./constants";
+import type { RaidRole, WCLPlayerDetails } from "./wcl-types";
+
+const PLAYER_GROUPS: PlayerGroup[] = ["tanks", "healers", "dps"];
 
 /**
- * Flatten the nested playerDetails response from WCL into a flat array.
- * Handles both the direct `{ playerDetails: Record<string, WCLPlayerDetails[]> }`
- * format and the full response wrapper.
+ * Flatten playerDetails' tanks / healers / dps groups into one list, keeping
+ * the group on each player and listing nobody twice.
  */
 export function flattenPlayerDetails(
   raw: { data?: { playerDetails?: Record<string, WCLPlayerDetails[]> } } | undefined
 ): WCLPlayerDetails[] {
-  return Object.values(raw?.data?.playerDetails ?? {}).flat();
+  const groups = raw?.data?.playerDetails ?? {};
+  const players = new Map<number, WCLPlayerDetails>();
+  for (const group of PLAYER_GROUPS) {
+    for (const player of groups[group] ?? []) {
+      if (!players.has(player.id)) players.set(player.id, { ...player, group });
+    }
+  }
+  return [...players.values()];
+}
+
+/** The parts of a report's `rankings` blob we read. */
+export interface WCLReportRankings {
+  data?: Array<{
+    fightID?: number;
+    partition?: number;
+    roles?: Record<
+      string,
+      { characters?: Array<{ name: string; class?: string; rankPercent?: number | null }> }
+    >;
+  }>;
+}
+
+/** Warcraft Logs' own percentile for one player's parse, or null when it is not ranked. */
+export function findRankPercent(
+  rankings: WCLReportRankings | undefined,
+  fightId: number,
+  player: { name: string; className: string },
+): number | null {
+  const fight = rankings?.data?.find((entry) => entry.fightID === fightId);
+  for (const role of Object.values(fight?.roles ?? {})) {
+    for (const character of role.characters ?? []) {
+      if (
+        character.name === player.name &&
+        (character.class === undefined || character.class === player.className) &&
+        typeof character.rankPercent === "number"
+      ) {
+        return character.rankPercent;
+      }
+    }
+  }
+  return null;
+}
+
+/** Raid role for a player taken from playerDetails. */
+export function playerRole(player: WCLPlayerDetails): RaidRole {
+  return classifyRole(player.type, parsePlayerSpec(player), player.group);
 }
 
 /**

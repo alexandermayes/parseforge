@@ -1,6 +1,7 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import type { ReportMeta } from "@/lib/wcl-types";
 import type { CLAResult } from "@/lib/cla-types";
+import { MAX_CLA_FIGHTS } from "@/lib/constants";
 import posthog from "posthog-js";
 
 type TabMode = "player" | "raid" | "cla";
@@ -16,10 +17,19 @@ export function useCLA(
   const [loading, setLoading] = useState(false);
   const [fightSelection, setFightSelection] = useState<number | "all">("all");
 
+  // "fight" checks the selected pull; "kills" checks every boss kill at once.
+  const [scope, setScope] = useState<"fight" | "kills">("fight");
+
+  const killIds = useMemo(
+    () => (report?.fights ?? []).filter((f) => f.kill).map((f) => f.id).slice(0, MAX_CLA_FIGHTS),
+    [report],
+  );
+
   // Clear results when fight changes
   useEffect(() => {
     setResult(null);
     setError(null);
+    setScope("fight");
   }, [selectedFight]);
 
   // Clear error when switching to CLA tab (allows auto-retry)
@@ -38,12 +48,10 @@ export function useCLA(
     setError(null);
     setResult(null);
 
-    const fightIds = selectedFight
-      ? [selectedFight]
-      : report.fights.filter((f) => f.kill).map((f) => f.id);
+    const fightIds = scope === "fight" && selectedFight ? [selectedFight] : killIds;
 
     if (fightIds.length === 0) {
-      setError("No fights selected");
+      setError("This report has no boss kills to check.");
       setLoading(false);
       return;
     }
@@ -57,7 +65,7 @@ export function useCLA(
 
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error ?? "CLA analysis failed");
+        setError(data.error ?? "Couldn't check this raid. Try again.");
         posthog.capture("cla_error", { report_code: reportCode, error: data.error });
       } else {
         setResult(data);
@@ -65,12 +73,18 @@ export function useCLA(
         posthog.capture("cla_complete", { report_code: reportCode, fight_count: fightIds.length });
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "CLA request failed");
+      setError(err instanceof Error ? err.message : "Couldn't check this raid. Try again.");
       posthog.capture("cla_error", { report_code: reportCode, error: err instanceof Error ? err.message : "unknown" });
     } finally {
       setLoading(false);
     }
-  }, [reportCode, selectedFight, report]);
+  }, [reportCode, selectedFight, report, scope, killIds]);
+
+  const checkAllKills = useCallback(() => {
+    setScope("kills");
+    setResult(null);
+    setError(null);
+  }, []);
 
   // Auto-run when CLA tab is active and report is loaded
   const shouldAutoRun = activeTab === "cla" && !!report && !result && !loading && !error;
@@ -78,5 +92,14 @@ export function useCLA(
     if (shouldAutoRun) run();
   }, [shouldAutoRun, run]);
 
-  return { result, error, loading, fightSelection, setFightSelection, run };
+  return {
+    result,
+    error,
+    loading,
+    fightSelection,
+    setFightSelection,
+    run,
+    killCount: killIds.length,
+    checkAllKills,
+  };
 }

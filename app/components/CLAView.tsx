@@ -2,6 +2,8 @@
 
 import type { CLAResult } from "@/lib/cla-types";
 import { useUrlTabState } from "@/lib/use-url-tab-state";
+import { classColor } from "@/lib/constants";
+import { formatFightTime } from "@/lib/utils";
 import CLABuffTable from "./CLABuffTable";
 import { CLAGearIssuesView, CLAGearListing } from "./CLAGearIssues";
 import CLAClassBuffs from "./CLAClassBuffs";
@@ -12,6 +14,7 @@ type CLASubTab = "buffs" | "gear-issues" | "gear-listing" | "class-buffs" | "buf
 interface Props {
   data: CLAResult;
   selectedFightId: number | "all";
+  onCheckAllKills?: () => void;
 }
 
 export function CLALoading() {
@@ -31,14 +34,14 @@ const CLA_SUB_TABS: readonly CLASubTab[] = [
   "buff-comparison",
 ];
 
-export default function CLAView({ data, selectedFightId }: Props) {
+export default function CLAView({ data, selectedFightId, onCheckAllKills }: Props) {
   // Deep-linked sub-tab (shared links land on the right CLA section).
   const [subTab, setSubTab] = useUrlTabState("clatab", "buffs", CLA_SUB_TABS);
 
   return (
     <div className="space-y-4 animate-fade-in">
       {/* Sub-tab switcher */}
-      <div className="glass flex gap-1 p-1 rounded-lg w-fit">
+      <div className="glass flex flex-wrap gap-1 p-1 rounded-lg w-fit">
         {([
           { key: "buffs" as const, label: "Buff / Consumable Tracking" },
           { key: "gear-issues" as const, label: "Gear Issues" },
@@ -49,6 +52,7 @@ export default function CLAView({ data, selectedFightId }: Props) {
           <button
             key={key}
             onClick={() => setSubTab(key)}
+            aria-pressed={subTab === key}
             className={`relative px-3 py-1 rounded-md text-sm font-medium transition-all duration-200 ${
               subTab === key
                 ? "bg-surface-2 text-foreground shadow-sm tab-active-gold"
@@ -63,18 +67,15 @@ export default function CLAView({ data, selectedFightId }: Props) {
       {/* Fight info header */}
       {selectedFightId === "all" ? (
         <p className="text-body text-muted-foreground">
-          Showing averages across {data.fights.length} fight{data.fights.length > 1 ? "s" : ""}
+          Averages across {data.fights.length} boss kill{data.fights.length > 1 ? "s" : ""}
         </p>
       ) : (
         (() => {
           const fight = data.fights.find((f) => f.id === selectedFightId);
           if (!fight) return null;
-          const dur = `${Math.floor(fight.duration / 60000)}:${String(
-            Math.floor((fight.duration % 60000) / 1000)
-          ).padStart(2, "0")}`;
           return (
             <p className="text-body text-muted-foreground">
-              {fight.name} &middot; {dur}
+              {fight.name} &middot; {formatFightTime(fight.duration)}
             </p>
           );
         })()
@@ -85,28 +86,28 @@ export default function CLAView({ data, selectedFightId }: Props) {
         <CLABuffTable
           players={data.players}
           selectedFightId={selectedFightId}
-          wowheadDomain={data.wowheadDomain}
+          gameVersion={data.gameVersion}
         />
       )}
 
       {subTab === "gear-issues" && (
         <CLAGearIssuesView
           players={data.players}
-          wowheadDomain={data.wowheadDomain}
+          gameVersion={data.gameVersion}
         />
       )}
 
       {subTab === "gear-listing" && (
         <CLAGearListing
           players={data.players}
-          wowheadDomain={data.wowheadDomain}
+          gameVersion={data.gameVersion}
         />
       )}
 
       {subTab === "class-buffs" && (
         <CLAClassBuffs
           players={data.players}
-          wowheadDomain={data.wowheadDomain}
+          gameVersion={data.gameVersion}
         />
       )}
 
@@ -114,22 +115,23 @@ export default function CLAView({ data, selectedFightId }: Props) {
         <CLABuffComparison
           players={data.players}
           fights={data.fights}
+          onCheckAllKills={onCheckAllKills}
         />
       )}
 
       {/* Talent warnings */}
       {data.players.some((p) => p.talentIssue) && (
         <div className="glass rounded-lg p-3 space-y-1">
-          <p className="text-xs font-medium text-status-warn">Incomplete Talent Builds</p>
+          <h3 className="text-xs font-medium text-status-warn">Unspent Talent Points</h3>
           {data.players
             .filter((p) => p.talentIssue)
             .map((p) => (
               <p key={p.sourceId} className="text-sm">
-                <span className="font-medium" style={{ color: undefined }}>
+                <span className="font-medium" style={{ color: classColor(p.className) }}>
                   {p.name}
                 </span>
                 <span className="text-muted-foreground ml-1">
-                  — Missing {p.talentIssue!.expected - p.talentIssue!.actual} talent points ({p.talentIssue!.actual}/{p.talentIssue!.expected})
+                  — {p.talentIssue!.expected - p.talentIssue!.actual} unspent ({p.talentIssue!.actual}/{p.talentIssue!.expected})
                 </span>
               </p>
             ))}

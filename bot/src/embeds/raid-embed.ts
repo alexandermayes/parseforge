@@ -7,7 +7,7 @@ import {
 import type { RaidOverviewResult, RaidPlayerMetrics, RaidRole } from "../types.js";
 import { PARSEFORGE_GOLD, ROLE_EMOJI } from "../util/constants.js";
 import { formatNumber, formatDuration } from "../util/format.js";
-import { buildWCLUrl } from "../util/parse-url.js";
+import { buildLogsUrl } from "../util/parse-url.js";
 
 const MAX_PLAYERS_PER_ROLE = 10;
 
@@ -55,8 +55,9 @@ export function buildRaidEmbed(
 
   const flaskCount = players.filter((p) => p.consumables.flask).length;
   const foodCount = players.filter((p) => p.consumables.food).length;
-  const wepCount = players.filter((p) => p.consumables.weaponEnhancement).length;
   const total = players.length;
+  const checksWeapons = players.some((p) => p.consumables.weaponEnhancement !== null);
+  const wepCount = players.filter((p) => p.consumables.weaponEnhancement).length;
 
   const embed = new EmbedBuilder()
     .setTitle(`${encounterName}`)
@@ -64,7 +65,7 @@ export function buildRaidEmbed(
       [
         `**Duration:** ${formatDuration(fightDuration)} | **Players:** ${total} | **Deaths:** ${totalDeaths} | **Avg iLvl:** ${avgIlvl}`,
         "",
-        `**Consumables:** Flask ${flaskCount}/${total} | Food ${foodCount}/${total} | Wep Enh ${wepCount}/${total}`,
+        `**Consumables:** Flask ${flaskCount}/${total} | Food ${foodCount}/${total}${checksWeapons ? ` | Wep Enh ${wepCount}/${total}` : ""}`,
         "",
         ...roleFields,
       ].join("\n"),
@@ -83,7 +84,7 @@ export function buildRaidEmbed(
     new ButtonBuilder()
       .setLabel("View on WarcraftLogs")
       .setStyle(ButtonStyle.Link)
-      .setURL(buildWCLUrl(reportCode, fightId)),
+      .setURL(buildLogsUrl(result.gameVersion, reportCode, fightId)),
   );
 
   return { embeds: [embed], components: [row] };

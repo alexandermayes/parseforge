@@ -19,3 +19,19 @@ export function formatFightTime(ms: number): string {
   const sec = totalSec % 60;
   return `${min}:${String(sec).padStart(2, "0")}`;
 }
+
+/** 1 -> "1st", 2 -> "2nd", 91 -> "91st", 12 -> "12th". */
+export function formatOrdinal(n: number): string {
+  return `${n}${ordinalSuffix(n)}`;
+}
+
+export function ordinalSuffix(n: number): string {
+  const lastTwo = Math.abs(n) % 100;
+  if (lastTwo >= 11 && lastTwo <= 13) return "th";
+  return ["th", "st", "nd", "rd"][lastTwo % 10] ?? "th";
+}
+
+/** Boss health left on a wipe. Warcraft Logs sends it as 0-100, e.g. 12.34 -> "12.3%". */
+export function formatBossPercent(bossPercentage: number): string {
+  return `${Number(bossPercentage.toFixed(1))}%`;
+}

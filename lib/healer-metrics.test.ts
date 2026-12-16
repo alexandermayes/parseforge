@@ -123,6 +123,7 @@ const fight = report.fights[0];
 
 function buildRaidOverviewFromFixture() {
   return buildRaidOverview({
+    gameVersion: "tbc",
     playerDetails,
     damageEntries: report.damage.data.entries,
     healingEntries: report.healing.data.entries,
@@ -161,6 +162,7 @@ describe("buildRaidOverview / computeHealerMetrics cross-surface parity (D-08)",
       combatantInfo: { stats: {}, talents: [], gear: [], specIDs: [] },
     };
     const overview = buildRaidOverview({
+    gameVersion: "tbc",
       playerDetails: [...playerDetails, zeroHealerPlayer],
       damageEntries: report.damage.data.entries,
       healingEntries: report.healing.data.entries,

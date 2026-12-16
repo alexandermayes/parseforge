@@ -17,7 +17,7 @@ export async function handleRaid(
   if (!parsed) {
     logEvent("command_run", { command: "raid", outcome: "invalid_url" });
     await interaction.editReply(
-      "Invalid WarcraftLogs URL. Paste a link like `https://classic.warcraftlogs.com/reports/ABC123#fight=5`",
+      "Invalid WarcraftLogs URL. Paste a link like `https://forever.warcraftlogs.com/reports/ABC123#fight=5`",
     );
     return;
   }

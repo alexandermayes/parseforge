@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { buildRaidOverview } from "./raid-overview-engine";
 import type { DeathEvent } from "./raid-overview-engine";
-import { computeAwards, AWARD_POOL, MAX_AWARDS_SHOWN, MAX_WINNER_NAMES } from "./awards-engine";
+import { computeAwards, AWARD_POOL, MAX_AWARDS_SHOWN, MAX_WINNER_NAMES, fitWinners } from "./awards-engine";
 import { formatFightTime } from "./utils";
 import type {
   RaidOverviewResult,
@@ -43,6 +43,7 @@ const RECORDED_DEATH_EVENTS = demoRaidDeathEvents.reportData.report.deathEvents
 
 function realOverview(): RaidOverviewResult {
   return buildRaidOverview({
+    gameVersion: "tbc",
     playerDetails: PLAYER_DETAILS,
     damageEntries: report.damage.data.entries,
     healingEntries: report.healing.data.entries,
@@ -95,6 +96,7 @@ function makeHealer(overrides: Partial<HealerMetrics> = {}): HealerMetrics {
 
 function makeOverview(overrides: Partial<RaidOverviewResult> = {}): RaidOverviewResult {
   return {
+    gameVersion: "tbc",
     encounterName: "Test Boss",
     fightDuration: 60000,
     players: [makePlayer()],
@@ -328,7 +330,7 @@ describe("computeAwards — gcd-tourist", () => {
     const award = result.awards.find((a) => a.id === "gcd-tourist");
     expect(award).toBeTruthy();
     expect(award!.winners).toEqual([{ name: "Low", className: "Warrior", sourceId: 1 }]);
-    expect(award!.stat).toBe("70.0 active");
+    expect(award!.stat).toBe("70.0% active");
   });
 
   it("does not fire when every non-healer with throughput is at or above 80% activity", () => {
@@ -893,5 +895,30 @@ describe("AWARD_POOL — pool-wide invariants", () => {
     const snapshot = structuredClone(overview);
     computeAwards(overview, { name: "Test Boss", outcome: null });
     expect(overview).toEqual(snapshot);
+  });
+});
+
+describe("fitWinners", () => {
+  const winner = (name: string) => ({ name, className: "Shaman", sourceId: name.length });
+
+  it("leaves short names alone", () => {
+    const row = { winners: ["Bob", "Alice", "Carl"].map(winner), extraWinnerCount: 2 };
+    expect(fitWinners(row, 30)).toEqual(row);
+  });
+
+  it("moves two-part names that would overlap into the count", () => {
+    const row = {
+      winners: ["Mummel Shambulance", "Ecko Angron", "Zaylez Stormfist"].map(winner),
+      extraWinnerCount: 1,
+    };
+    const fitted = fitWinners(row, 30);
+    expect(fitted.winners.map((w) => w.name)).toEqual(["Mummel Shambulance"]);
+    expect(fitted.extraWinnerCount).toBe(3);
+  });
+
+  it("always shows the first winner, and copes with none", () => {
+    const long = { winners: [winner("Abcdefghijkl Mnopqrstuvwx")], extraWinnerCount: 0 };
+    expect(fitWinners(long, 10)).toEqual(long);
+    expect(fitWinners({ winners: [], extraWinnerCount: 0 }, 10)).toEqual({ winners: [], extraWinnerCount: 0 });
   });
 });

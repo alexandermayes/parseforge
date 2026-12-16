@@ -1,3 +1,5 @@
+import type { GameVersionId } from "./game-versions";
+
 // ─── WCL API Response Types ──────────────────────────────────────────
 
 export interface WCLFight {
@@ -26,9 +28,11 @@ export interface WCLReportData {
   owner: { name: string };
   startTime: number;
   endTime: number;
-  zone: { id: number; name: string; expansion?: { id: number } };
+  /** Null on reports with no ranked zone, e.g. dungeon-only logs. */
+  zone: { id: number; name: string; expansion?: { id: number } } | null;
   fights: WCLFight[];
   masterData: {
+    gameVersion?: number;
     actors: WCLActor[];
   };
 }
@@ -71,8 +75,10 @@ export interface WCLCombatantInfoEvent {
     gems?: Array<{ id: number; itemLevel: number; icon?: string }>;
     setID?: number;
   }>;
+  /** Buffs active at the pull: bare spell ids or objects, depending on the game. */
+  auras?: Array<number | { ability: number; source?: number; stacks?: number; icon?: string; name?: string }>;
   talents: Array<{ id: number; icon: string }>;
-  talentTree?: Array<{ id: number; icon: string }>;
+  talentTree?: Array<{ id: number; rank?: number; icon?: string }>;
   specID?: number;
 }
 
@@ -141,6 +147,8 @@ export interface WCLPlayerDetails {
   type: string;
   icon: string;
   specs: (string | { spec: string; count: number })[];
+  /** Which of playerDetails' three groups the player came from; set by flattenPlayerDetails. */
+  group?: "tanks" | "healers" | "dps";
   minItemLevel: number;
   maxItemLevel: number;
   combatantInfo: WCLCombatantInfo;
@@ -228,6 +236,8 @@ export interface TopPlayerFullData {
   throughputEntries: WCLDamageEntry[];
   buffEntries: WCLBuffEntry[];
   castEntries: WCLCastEntry[];
+  /** Gear, buffs and talents at the pull of the ranked kill. */
+  combatantInfo?: WCLCombatantInfoEvent;
   /** Populated only on the healer fetch path — WCLRanking carries no overheal/uptime fields (RESEARCH.md Pitfall 2). */
   healerRow?: HealerTableRow;
 }
@@ -235,16 +245,12 @@ export interface TopPlayerFullData {
 export interface TalentConsensusEntry {
   name: string;
   id: number;
-  icon: string;
-  frequency: number;
-  totalPlayers: number;
   percentage: number;
   playerHasTalent: boolean;
 }
 
 export interface TalentConsensusAnalysis {
   talents: TalentConsensusEntry[];
-  playerSpec: string;
   sampleSize: number;
   matchPercentage: number;
 }
@@ -308,9 +314,13 @@ export interface MetricPercentileAnalysis {
 
 export interface DpsComparison {
   playerDps: number;
+  /** Median of the ranked parses fetched (the encounter's top 100), not of everyone. */
   medianDps: number;
   topDps: number;
-  percentile: number;
+  /** Warcraft Logs' own percentile for this parse; null when it is not ranked (wipes, private logs). */
+  percentile: number | null;
+  /** Ranked parses behind medianDps and topDps; 0 means there was nothing to compare with. */
+  sampleSize: number;
   gapToMedian: number;
   gapToTop: number;
   fightDuration: number;
@@ -323,24 +333,18 @@ export interface GearSlotComparison {
   topItem: WCLGearItem | null;
   isSame: boolean;
   playerEnchant: string | null;
-  playerEnchantId: number | null;
-  topEnchant: string | null;
   missingEnchant: boolean;
 }
 
 export interface GearAnalysis {
   slots: GearSlotComparison[];
   playerAvgIlvl: number;
-  topAvgIlvl: number;
   missingEnchants: number;
-  missingGems: number;
-  wowheadDomain: string;
 }
 
 export interface TalentDiff {
   name: string;
   guid: number;
-  icon: string;
   playerPoints: number;
   topPoints: number;
   diff: number;
@@ -353,10 +357,16 @@ export interface TalentTreeSummary {
 }
 
 export interface TalentAnalysis {
+  /** Talents that differ; empty where logs record only points per tree. */
   diffs: TalentDiff[];
   playerSpec: string;
-  topSpec: string;
+  /** The ranked player whose build is closest to this one; null when none could be compared. */
+  topPlayer: { name: string; spec: string } | null;
+  /** Share of points spent in the same place as that player, 0-100. */
+  matchPercentage: number | null;
+  /** Points spent somewhere else than that player. */
   totalDiffs: number;
+  /** Set for games with three-tree classes. */
   treeSummary?: TalentTreeSummary;
 }
 
@@ -412,6 +422,7 @@ export interface ImprovementSuggestion {
 }
 
 export interface AnalysisResult {
+  gameVersion: GameVersionId;
   playerName: string;
   playerClass: string;
   playerSpec: string;
@@ -427,7 +438,6 @@ export interface AnalysisResult {
   suggestions: ImprovementSuggestion[];
   consumables: ConsumableStatus;
   topPlayerName: string;
-  topPlayerRank: number;
   topPlayerNames: string[];
   topPlayersCount: number;
   talentConsensus: TalentConsensusAnalysis;
@@ -443,9 +453,11 @@ export interface AnalysisResult {
 export type RaidRole = "Tank" | "Healer" | "Caster" | "Physical";
 
 export interface ConsumableStatus {
+  /** A flask, or the elixirs that stand in for one in the raid's game. */
   flask: boolean;
   food: boolean;
-  weaponEnhancement: boolean;
+  /** Null where the game has no oils, stones or other weapon buffs. */
+  weaponEnhancement: boolean | null;
 }
 
 export interface DeathDetail {
@@ -498,6 +510,7 @@ export interface HealerMetrics {
 }
 
 export interface RaidOverviewResult {
+  gameVersion: GameVersionId;
   encounterName: string;
   fightDuration: number;
   players: RaidPlayerMetrics[];
@@ -578,10 +591,6 @@ export interface AnalyzeRequest {
   reportCode: string;
   fightId: number;
   sourceId: number;
-  encounterID?: number;
-  encounterName?: string;
-  zoneName?: string;
-  zoneExpansionId?: number;
 }
 
 export interface ParsedWCLUrl {
@@ -594,7 +603,8 @@ export interface ReportMeta {
   title: string;
   owner: string;
   zone: string;
-  zoneExpansionId?: number;
+  /** Which game the report is from (lib/game-versions.ts). */
+  gameVersion: GameVersionId;
   fights: Array<{
     id: number;
     name: string;

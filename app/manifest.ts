@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "ParseForge",
     short_name: "ParseForge",
     description:
-      "Analyze your WoW Classic raid logs against top-ranked players",
+      "Compare your WoW Forever and Classic raid logs with top-ranked players",
     start_url: "/",
     display: "standalone",
     background_color: "#0c0c0f",

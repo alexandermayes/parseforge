@@ -1,20 +1,12 @@
-import type { Metadata } from "next";
 import Link from "next/link";
+import { pageMetadata } from "@/lib/page-metadata";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: "Terms of Service",
   description:
-    "The terms for using ParseForge — a free, informational WoW Classic / TBC raid-log analyzer not affiliated with Blizzard or Warcraft Logs.",
-  alternates: {
-    canonical: "https://parseforge.gg/terms",
-  },
-  openGraph: {
-    title: "Terms of Service | ParseForge",
-    description:
-      "The terms for using ParseForge, a free, informational WoW Classic / TBC raid-log analyzer.",
-    url: "https://parseforge.gg/terms",
-  },
-};
+    "The terms for using ParseForge, a free, informational raid-log analyzer for WoW Forever and WoW Classic that is not affiliated with Blizzard or Warcraft Logs.",
+  path: "/terms",
+});
 
 const breadcrumbJsonLd = {
   "@context": "https://schema.org",

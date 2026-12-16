@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import posthog from "posthog-js";
 import { MessageCircle, ExternalLink } from "lucide-react";
@@ -18,12 +19,31 @@ const ICONS: Record<CrossPromoDestination, typeof MessageCircle> = {
   lootlistplus: ExternalLink,
 };
 
+const SITE_LINKS = [
+  { href: "/wow-forever", label: "WoW Forever" },
+  { href: "/tbc-audit", label: "TBC Audit" },
+  { href: "/guides", label: "Guides" },
+  { href: "/privacy", label: "Privacy" },
+  { href: "/terms", label: "Terms" },
+];
+
 export default function Footer() {
   const pathname = usePathname();
 
   return (
     <footer className="border-t border-border mt-8">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 space-y-2">
+        <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-4 text-xs">
+          {SITE_LINKS.map(({ href, label }) => (
+            <Link
+              key={href}
+              href={href}
+              className="inline-flex items-center min-h-11 text-muted-foreground hover:text-foreground transition-interactive"
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
         <div className="flex flex-wrap items-center justify-center gap-4 text-xs">
           {CROSS_PROMO_LINKS.map((link) => {
             const Icon = ICONS[link.destination];

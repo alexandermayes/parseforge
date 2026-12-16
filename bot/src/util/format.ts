@@ -11,10 +11,11 @@ export function formatDuration(ms: number): string {
   return `${minutes}:${seconds.toString().padStart(2, "0")}`;
 }
 
-export function formatPercentile(p: number): string {
+export function formatPercentile(p: number | null): string {
+  if (p === null) return "Not ranked";
   if (p >= 95) return `**${p}** (Legendary)`;
   if (p >= 75) return `**${p}** (Epic)`;
   if (p >= 50) return `**${p}** (Rare)`;
-  if (p >= 25) return `**${p}** (Common)`;
-  return `**${p}** (Grey)`;
+  if (p >= 25) return `**${p}** (Uncommon)`;
+  return `**${p}** (Common)`;
 }

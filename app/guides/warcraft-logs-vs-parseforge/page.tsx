@@ -1,20 +1,12 @@
-import type { Metadata } from "next";
 import Link from "next/link";
+import { pageMetadata } from "@/lib/page-metadata";
 
-export const metadata: Metadata = {
-  title: "Warcraft Logs vs ParseForge — What's the Difference?",
+export const metadata = pageMetadata({
+  title: "Warcraft Logs vs ParseForge",
   description:
-    "Warcraft Logs stores your raid data. ParseForge analyzes it. Learn how they complement each other and when to use which tool for WoW Classic raid improvement.",
-  alternates: {
-    canonical: "https://parseforge.gg/guides/warcraft-logs-vs-parseforge",
-  },
-  openGraph: {
-    title: "Warcraft Logs vs ParseForge | ParseForge",
-    description:
-      "How ParseForge and Warcraft Logs work together to help you improve your WoW Classic raid performance.",
-    url: "https://parseforge.gg/guides/warcraft-logs-vs-parseforge",
-  },
-};
+    "Warcraft Logs stores your raid data. ParseForge analyzes it. Learn how they complement each other and when to use which for WoW Forever and WoW Classic raids.",
+  path: "/guides/warcraft-logs-vs-parseforge",
+});
 
 const breadcrumbJsonLd = {
   "@context": "https://schema.org",
@@ -94,7 +86,7 @@ export default function WCLvsParseForgeGuide() {
           <ul className="space-y-2 text-muted-foreground leading-relaxed list-disc list-inside">
             <li>
               <strong className="text-foreground">Percentile context</strong> —
-              your DPS/HPS compared to top players for your spec on that boss
+              your DPS/HPS next to the top players of your spec on that boss
             </li>
             <li>
               <strong className="text-foreground">Gear audit</strong> — missing
@@ -110,7 +102,7 @@ export default function WCLvsParseForgeGuide() {
             </li>
             <li>
               <strong className="text-foreground">Talent comparison</strong> —
-              your build vs. the consensus build used by top-ranked players
+              your build next to the builds top-ranked players use
             </li>
             <li>
               <strong className="text-foreground">Raid overview</strong> — a
@@ -150,7 +142,7 @@ export default function WCLvsParseForgeGuide() {
                 <tr className="border-b border-white/[0.04]">
                   <td className="px-4 py-2">Raw event timeline</td>
                   <td className="px-4 py-2 text-status-good">Yes</td>
-                  <td className="px-4 py-2">No</td>
+                  <td className="px-4 py-2">Your casts and deaths</td>
                 </tr>
                 <tr className="border-b border-white/[0.04]">
                   <td className="px-4 py-2">Global rankings</td>
@@ -217,7 +209,7 @@ export default function WCLvsParseForgeGuide() {
                 href="/guides/how-to-analyze-wow-classic-logs"
                 className="text-gold-from hover:underline"
               >
-                How to Analyze WoW Classic Logs
+                How to Analyze WoW Forever &amp; Classic Logs
               </Link>
             </li>
             <li>

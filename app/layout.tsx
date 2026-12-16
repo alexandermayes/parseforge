@@ -22,19 +22,18 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL("https://parseforge.gg"),
   title: {
-    // Reverted from "Free WoW TBC Log Analyzer & Raid Audit". `tbc audit`
-    // looked like generic tool intent, but it's navigational for the
-    // competitor tbc-audit.com: 0.58% CTR at position 4.7, ~10x below what
-    // that position should yield, while every qualified variant
-    // (`wow tbc audit`, `raid audit tbc`) converts 5-20x better. Chasing it
-    // cost the title length that "Classic" needs — `wow classic log
-    // analyzer` converts at 33%. Audit intent lives on /tbc-audit instead.
-    default: "Free WoW Classic & TBC Log Analyzer — ParseForge",
+    // WoW Forever leads, but "Classic" and "TBC" stay: `wow classic log
+    // analyzer` converts at 33%. Don't chase `tbc audit` here. It looks like
+    // tool intent but is navigational for the competitor tbc-audit.com (0.58%
+    // CTR at position 4.7); audit intent lives on /tbc-audit.
+    default: "WoW Forever, Classic & TBC Log Analyzer — ParseForge",
     template: "%s | ParseForge",
   },
   description:
-    "Paste a Warcraft Logs URL to audit your TBC or Classic raid in seconds — compare DPS and HPS against top parses, and catch missing gear, gems, enchants, buffs, and consumables.",
+    "Free WoW Forever, Classic and TBC log analyzer. Paste a Warcraft Logs URL to compare your parse with top players and catch missing enchants, buffs and consumables.",
   keywords: [
+    "WoW Forever",
+    "WoW Forever logs",
     "WoW Classic",
     "Warcraft Logs",
     "WoW log analyzer",
@@ -63,23 +62,23 @@ export const metadata: Metadata = {
     locale: "en_US",
     url: "https://parseforge.gg",
     siteName: "ParseForge",
-    title: "ParseForge — Free WoW Classic & TBC Log Analyzer",
+    title: "ParseForge — WoW Forever, Classic & TBC Log Analyzer",
     description:
-      "Free WoW Classic & TBC log analyzer — paste a Warcraft Logs URL to compare your raid DPS against top players, audit gear and buffs, and get improvement tips.",
+      "Free log analyzer for WoW Forever, Classic and TBC. Paste a Warcraft Logs URL to compare your raid DPS with top players, audit gear and buffs, and get improvement tips.",
     images: [
       {
         url: "https://parseforge.gg/opengraph-image",
         width: 1200,
         height: 630,
-        alt: "ParseForge — WoW Classic Log Analyzer",
+        alt: "ParseForge, the WoW Forever and Classic log analyzer",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "ParseForge — Free WoW Classic & TBC Log Analyzer",
+    title: "ParseForge — WoW Forever, Classic & TBC Log Analyzer",
     description:
-      "Free WoW Classic & TBC log analyzer — paste a Warcraft Logs URL to compare your raid DPS against top players, audit gear and buffs, and get improvement tips.",
+      "Free log analyzer for WoW Forever, Classic and TBC. Paste a Warcraft Logs URL to compare your raid DPS with top players, audit gear and buffs, and get improvement tips.",
     images: ["https://parseforge.gg/opengraph-image"],
   },
 };

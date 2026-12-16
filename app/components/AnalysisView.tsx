@@ -54,11 +54,9 @@ export default function AnalysisView({
   const comparisonLabel =
     data.topPlayersCount > 1
       ? `Avg Top ${data.topPlayersCount} (${data.topPlayerNames.join(", ")})`
-      : data.topPlayerNames.length > 0
-        ? `#1 ${data.topPlayerNames[0]}`
-        : `#1 ${data.topPlayerName}`;
-
-  const wowheadDomain = data.gear.wowheadDomain || "tbc";
+      : data.topPlayersCount === 1
+        ? `#1 ${data.topPlayerName}`
+        : null;
 
   // Deep-linked sub-tab so shared scorecard links land on the right section.
   const [tab, setTab] = useUrlTabState("ptab", "dps", [
@@ -86,10 +84,12 @@ export default function AnalysisView({
         <Badge variant="outline" style={{ borderColor: playerColor, color: playerColor }}>
           {data.playerSpec} {data.playerClass}
         </Badge>
-        <span className="text-muted-foreground">vs</span>
-        <span className="text-sm text-muted-foreground">
-          {comparisonLabel}
-        </span>
+        {comparisonLabel && (
+          <>
+            <span className="text-muted-foreground">vs</span>
+            <span className="text-sm text-muted-foreground">{comparisonLabel}</span>
+          </>
+        )}
         <span className="text-muted-foreground">&middot;</span>
         <span className="text-sm text-muted-foreground">
           {data.encounterName}
@@ -122,14 +122,14 @@ export default function AnalysisView({
         </TabsContent>
 
         <TabsContent value="abilities" className="mt-4 space-y-4">
-          <AbilityBreakdown data={data.abilities} wowheadDomain={wowheadDomain} />
+          <AbilityBreakdown data={data.abilities} gameVersion={data.gameVersion} />
           {data.abilityPriority.length > 0 && (
-            <AbilityPriorityHeatmap data={data.abilityPriority} wowheadDomain={wowheadDomain} />
+            <AbilityPriorityHeatmap data={data.abilityPriority} gameVersion={data.gameVersion} />
           )}
         </TabsContent>
 
         <TabsContent value="gear" className="mt-4">
-          <GearComparison data={data.gear} popularity={data.gearPopularity} />
+          <GearComparison data={data.gear} popularity={data.gearPopularity} gameVersion={data.gameVersion} />
         </TabsContent>
 
         <TabsContent value="talents" className="mt-4">
@@ -137,11 +137,11 @@ export default function AnalysisView({
         </TabsContent>
 
         <TabsContent value="buffs" className="mt-4">
-          <BuffUptimeComparison data={data.buffs} wowheadDomain={wowheadDomain} />
+          <BuffUptimeComparison data={data.buffs} gameVersion={data.gameVersion} />
         </TabsContent>
 
         <TabsContent value="casts" className="mt-4">
-          <CastEfficiency data={data.casts} wowheadDomain={wowheadDomain} />
+          <CastEfficiency data={data.casts} gameVersion={data.gameVersion} />
         </TabsContent>
 
         <TabsContent value="timeline" className="mt-4">
@@ -149,7 +149,7 @@ export default function AnalysisView({
             result={timeline.result}
             loading={timeline.loading}
             error={timeline.error}
-            wowheadDomain={wowheadDomain}
+            gameVersion={data.gameVersion}
             onFilterToggle={timeline.captureFilterUsed}
           />
         </TabsContent>

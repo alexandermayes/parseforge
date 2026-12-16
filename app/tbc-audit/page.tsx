@@ -1,8 +1,17 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { Gem, FlaskConical, Sparkles, ScrollText } from "lucide-react";
-import ReportUrlForm from "@/app/components/ReportUrlForm";
 import AdSlot from "@/app/components/AdSlot";
+import {
+  BreadcrumbJsonLd,
+  CheckCards,
+  FaqSection,
+  GearCheckList,
+  type CheckCard,
+  type FaqItem,
+  type GearCheck,
+} from "@/app/components/AuditSections";
+import ReportUrlForm from "@/app/components/ReportUrlForm";
+import { pageMetadata } from "@/lib/page-metadata";
 
 // Dedicated landing page for `tbc audit` search intent. GSC (Jul 2026) shows
 // ~3.3k impressions/28d at position ~4.9 for that query with the homepage as
@@ -10,29 +19,23 @@ import AdSlot from "@/app/components/AdSlot";
 // these searchers want an auditing tool, which is exactly the Buff & Gear
 // Audit tab. This page targets that intent directly instead of making the
 // general-purpose homepage compete for it.
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   // Keep short: the root layout appends " | ParseForge" (13 chars), so this
   // must stay under ~47 to survive SERP truncation at ~60.
   title: "WoW TBC Raid Audit — Free Buff & Gear Checker",
   description:
     "Free TBC raid audit. Paste a Warcraft Logs URL to check every raider for missing enchants, empty gem sockets, flasks, food buffs, weapon oils, and raid buffs.",
-  alternates: {
-    canonical: "https://parseforge.gg/tbc-audit",
-  },
-  openGraph: {
-    title: "WoW TBC Raid Audit — Free Buff & Gear Checker | ParseForge",
-    description:
-      "Paste a Warcraft Logs URL to audit your whole TBC raid for missing enchants, gems, flasks, food, weapon oils, and raid buffs.",
-    url: "https://parseforge.gg/tbc-audit",
-  },
-};
+  path: "/tbc-audit",
+  shareDescription:
+    "Paste a Warcraft Logs URL to audit your whole TBC raid for missing enchants, gems, flasks, food, weapon oils, and raid buffs.",
+});
 
-const GEAR_CHECKS = [
+const GEAR_CHECKS: GearCheck[] = [
   {
     label: "Missing enchants",
     severity: "CRITICAL",
     detail:
-      "Every enchantable slot is checked against what the player actually had equipped during the pull.",
+      "Chest, cloak, wrists, gloves, legs, boots and main-hand weapon, checked against what the player had equipped during the pull.",
   },
   {
     label: "Empty gem sockets",
@@ -43,7 +46,7 @@ const GEAR_CHECKS = [
     label: "Wrong gem type",
     severity: "WARNING",
     detail:
-      "Gems that don't match the socket color or the player's role — a stamina gem in a caster's gear, for example.",
+      "Gems whose stats don't suit the player's role, such as a spell power gem in a warrior's gear.",
   },
   {
     label: "Missing weapon oil or sharpening stone",
@@ -59,7 +62,7 @@ const GEAR_CHECKS = [
   },
 ];
 
-const CONSUMABLE_CHECKS = [
+const CONSUMABLE_CHECKS: CheckCard[] = [
   {
     icon: FlaskConical,
     title: "Flasks & elixirs",
@@ -78,14 +81,14 @@ const CONSUMABLE_CHECKS = [
   {
     icon: Gem,
     title: "Talent builds",
-    body: "Incomplete builds — a TBC raider should have all 61 talent points spent, and unspent points are easy to miss for weeks.",
+    body: "Raiders who pulled with talent points unspent. A TBC raider should have all 61 spent, and it is easy to miss for weeks.",
   },
 ];
 
-const FAQ = [
+const FAQ: FaqItem[] = [
   {
     q: "What does the TBC raid audit check?",
-    a: "Gear (missing enchants, empty or mismatched gem sockets, missing weapon oils and sharpening stones, under-leveled items), consumables (flasks, battle and guardian elixirs, food buffs, scrolls), raid buffs from every buff-giving class, and incomplete talent builds. Every check runs for the whole raid at once, per pull.",
+    a: "Gear (missing enchants, empty sockets, gems that don't suit the role, missing weapon oils and sharpening stones, under-leveled items), consumables (flasks, battle and guardian elixirs, food buffs, scrolls), raid buffs from every buff-giving class, and incomplete talent builds. Every check runs for the whole raid at once, per pull.",
   },
   {
     q: "Is it free?",
@@ -104,62 +107,15 @@ const FAQ = [
     a: "Yes. The audit runs raid-wide by default, and you can also open any individual character to see their gear, consumables, buff uptime, and talent build on their own.",
   },
   {
-    q: "Does it work for Classic Era and Wrath too?",
-    a: "Yes. ParseForge supports Classic Era, Season of Discovery, The Burning Crusade, Wrath of the Lich King, Cataclysm Classic, and Anniversary realms. The consumable, enchant, and talent databases switch to match the expansion your log came from.",
+    q: "Does it work for WoW Forever, Classic Era and Wrath too?",
+    a: "Yes. ParseForge supports WoW Forever, Classic Era, Season of Discovery, The Burning Crusade, Wrath of the Lich King, Cataclysm, Mists of Pandaria, and Anniversary realms. The consumable, enchant, and talent databases switch to match the game your log came from.",
   },
 ];
-
-const breadcrumbJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  itemListElement: [
-    {
-      "@type": "ListItem",
-      position: 1,
-      name: "Home",
-      item: "https://parseforge.gg",
-    },
-    {
-      "@type": "ListItem",
-      position: 2,
-      name: "TBC Raid Audit",
-      item: "https://parseforge.gg/tbc-audit",
-    },
-  ],
-};
-
-const faqJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  mainEntity: FAQ.map((f) => ({
-    "@type": "Question",
-    name: f.q,
-    acceptedAnswer: { "@type": "Answer", text: f.a },
-  })),
-};
-
-function severityClass(severity: string) {
-  switch (severity) {
-    case "CRITICAL":
-      return "badge-bad";
-    case "WARNING":
-      return "badge-warn";
-    default:
-      return "badge-info";
-  }
-}
 
 export default function TbcAuditPage() {
   return (
     <main className="mx-auto max-w-3xl py-16 space-y-14">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
-      />
+      <BreadcrumbJsonLd name="TBC Raid Audit" path="/tbc-audit" />
 
       <header className="space-y-5">
         <h1 className="text-3xl font-bold tracking-tight text-gradient-gold">
@@ -171,7 +127,7 @@ export default function TbcAuditPage() {
           oils, raid buffs, and unspent talent points. Free, no account, no
           addon.
         </p>
-        <ReportUrlForm />
+        <ReportUrlForm gameVersion="tbc" />
       </header>
 
       <section className="space-y-5">
@@ -183,22 +139,7 @@ export default function TbcAuditPage() {
           raider actually had on during the pull — not what they were wearing
           when they last logged out.
         </p>
-        <ul className="space-y-3">
-          {GEAR_CHECKS.map((c) => (
-            <li
-              key={c.label}
-              className="rounded-xl border border-white/[0.06] bg-surface-1 p-4"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold text-foreground">{c.label}</span>
-                <span className={severityClass(c.severity)}>{c.severity}</span>
-              </div>
-              <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed">
-                {c.detail}
-              </p>
-            </li>
-          ))}
-        </ul>
+        <GearCheckList checks={GEAR_CHECKS} />
       </section>
 
       <AdSlot id="tbc-audit-mid" />
@@ -207,24 +148,7 @@ export default function TbcAuditPage() {
         <h2 className="text-xl font-bold tracking-tight text-foreground">
           Consumable, buff & talent checks
         </h2>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {CONSUMABLE_CHECKS.map((c) => (
-            <div
-              key={c.title}
-              className="rounded-xl border border-white/[0.06] bg-surface-1 p-5"
-            >
-              <div className="flex items-start gap-3">
-                <c.icon className="mt-0.5 h-5 w-5 shrink-0 text-gold-from" />
-                <div className="space-y-1">
-                  <h3 className="font-semibold text-foreground">{c.title}</h3>
-                  <p className="text-sm text-muted-foreground leading-relaxed">
-                    {c.body}
-                  </p>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
+        <CheckCards cards={CONSUMABLE_CHECKS} />
       </section>
 
       <section className="space-y-4">
@@ -239,8 +163,8 @@ export default function TbcAuditPage() {
             tab to see the whole raid at once.
           </li>
           <li>
-            Filter to a single pull, or to one raider, to work through what came
-            back.
+            Pick a single pull, or check every kill of the night at once, to work
+            through what came back.
           </li>
         </ol>
         <p className="text-sm text-muted-foreground leading-relaxed">
@@ -251,31 +175,22 @@ export default function TbcAuditPage() {
         </p>
       </section>
 
-      <section className="space-y-5">
-        <h2 className="text-xl font-bold tracking-tight text-foreground">
-          Frequently asked questions
-        </h2>
-        <div className="space-y-4">
-          {FAQ.map((f) => (
-            <div key={f.q} className="space-y-1.5">
-              <h3 className="font-semibold text-foreground">{f.q}</h3>
-              <p className="text-sm text-muted-foreground leading-relaxed">
-                {f.a}
-              </p>
-            </div>
-          ))}
-        </div>
-      </section>
+      <FaqSection items={FAQ} />
 
       <section className="space-y-3 border-t border-white/[0.06] pt-10">
-        <h2 className="text-lg font-semibold text-foreground">Related guides</h2>
+        <h2 className="text-lg font-semibold text-foreground">Related</h2>
         <ul className="space-y-2 text-sm leading-relaxed">
+          <li>
+            <Link href="/wow-forever" className="text-gold-from hover:underline">
+              WoW Forever Log Analyzer
+            </Link>
+          </li>
           <li>
             <Link
               href="/guides/raid-preparation-checklist"
               className="text-gold-from hover:underline"
             >
-              WoW Classic Raid Preparation Checklist
+              Raid Preparation Checklist
             </Link>{" "}
             <span className="text-muted-foreground">
               — what to fix before the audit finds it
@@ -286,7 +201,7 @@ export default function TbcAuditPage() {
               href="/guides/how-to-analyze-wow-classic-logs"
               className="text-gold-from hover:underline"
             >
-              How to Analyze WoW Classic Logs
+              How to Analyze Your Logs
             </Link>{" "}
             <span className="text-muted-foreground">
               — the full report walkthrough

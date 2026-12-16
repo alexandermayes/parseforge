@@ -2,7 +2,7 @@
 created: 2026-09-13
 source: developer request (session 2026-09-13), following Blizzard's "World of Warcraft Forever" announcement
 resolves_phase:
-resolved:
+resolved: 2026-12-16
 ---
 
 # Add World of Warcraft Forever support when logs become available
@@ -39,3 +39,14 @@ When triggered, scope will likely include:
 Sequencing: fits naturally as an insertion after whichever phase is active when
 WCL support lands (decimal phase, e.g. 3.1 / 4.1), or as part of Phase 6
 Discoverability if timing aligns. Decide at that point via `/gsd-phase`.
+
+## Resolution (2026-12-16)
+
+Shipped on `feat/wow-forever`, two weeks after the raids opened. Game detection
+(`lib/game-versions.ts`), a generated Forever data module, era-scoped lookups in
+every engine, a `/wow-forever` page, navigation by game, and the Discord bot all
+cover it.
+
+Still open: no recorded Forever fixtures (`lib/__fixtures__`), because recording
+needs Warcraft Logs API credentials on the developer's machine. The Forever tests
+use hand-built inputs until then.

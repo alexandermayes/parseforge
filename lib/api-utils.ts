@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCached, setCache, WCLError } from "./wcl-client";
-import { usingSharedCache, cacheLock, cacheUnlock } from "./kv-cache";
+import { cacheLock, cacheUnlock } from "./kv-cache";
 import { ANALYSIS_CACHE_TTL } from "./constants";
 import { logEvent, routeFromCacheKey } from "./observability";
 
@@ -57,15 +57,21 @@ export function badRequest(message: string): NextResponse {
   return NextResponse.json({ error: message }, { status: 400 });
 }
 
+// Part of every cached result's key. Raise it whenever a result's shape or
+// meaning changes: cached results outlive a deploy, and a page must never be
+// handed one built by the previous release.
+const RESULT_VERSION = 2;
+
 /**
  * Wraps an API route handler with cache check and error handling.
  * Returns cached result if available, otherwise runs the handler,
  * caches the result, and returns it. Catches errors and returns 500.
  */
 export async function cachedApiHandler<T>(
-  cacheKey: string,
+  resultKey: string,
   handler: () => Promise<T | NextResponse>,
 ): Promise<NextResponse> {
+  const cacheKey = `${resultKey}-v${RESULT_VERSION}`;
   const route = routeFromCacheKey(cacheKey);
   const start = Date.now();
 
@@ -109,15 +115,17 @@ export async function cachedApiHandler<T>(
     }
   };
 
-  // Without shared Redis there's nothing to coordinate across instances — run
-  // directly, exactly as before.
-  if (!usingSharedCache) return runAndCache();
-
   // Single-flight: only the lock holder fans out to WCL for this key. Everyone
   // else waits for the cache to fill, collapsing a stampede (50 people opening
   // the same freshly-shared report at once) into one upstream computation.
-  const acquired = await cacheLock(cacheKey);
-  if (!acquired) {
+  const lock = await cacheLock(cacheKey);
+
+  // No Redis, or Redis is down or over its quota: there is nothing to
+  // coordinate with and the cache will never fill, so waiting would only add
+  // CACHE_WAIT_MS to every request.
+  if (lock === "unavailable") return runAndCache();
+
+  if (lock === "held") {
     const waited = await waitForCache<T>(cacheKey);
     if (waited) {
       logEvent("api_request", { route, cache: "wait_hit", outcome: "ok", ms: Date.now() - start });

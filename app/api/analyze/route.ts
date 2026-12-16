@@ -10,9 +10,16 @@ import {
 } from "@/lib/wcl-queries";
 import { buildAnalysisResult } from "@/lib/analysis-engine";
 import { fetchTopPlayers } from "@/lib/wcl-fetchers";
-import { TOP_PLAYERS_TO_FETCH, getWowheadDomain, isHealerSpec } from "@/lib/constants";
-import { GEM_STAT_DB, GEM_NAME_DB } from "@/lib/cla-constants";
-import { flattenPlayerDetails, parsePlayerSpec } from "@/lib/wcl-helpers";
+import { TOP_PLAYERS_TO_FETCH } from "@/lib/constants";
+import { getGameData } from "@/lib/game-data";
+import { reportGameVersion } from "@/lib/game-versions";
+import {
+  findRankPercent,
+  flattenPlayerDetails,
+  parsePlayerSpec,
+  playerRole as raidRole,
+  type WCLReportRankings,
+} from "@/lib/wcl-helpers";
 import {
   AnalyzeRequest,
   WCLRankingsData,
@@ -23,6 +30,7 @@ import {
   WCLFight,
   WCLCombatantInfoEvent,
   WCLGearItem,
+  WCLReportData,
   HealerTableRow,
   HealerComparison,
 } from "@/lib/wcl-types";
@@ -36,8 +44,8 @@ interface PlayerFullDataResponse {
           playerDetails: Record<string, WCLPlayerDetails[]>;
         };
       };
-      // WCL report rankings blob — only `partition` is consumed (phase scoping)
-      rankings?: { data?: Array<{ fightID?: number; partition?: number }> };
+      // Percentiles, plus the partition that scopes comparisons to a phase
+      rankings?: WCLReportRankings;
       damage?: { data: { entries: WCLDamageEntry[] } };
       healing?: { data: { entries: WCLDamageEntry[] } };
       // Un-scoped per-player Healing row (sourceID omitted) — the only shape
@@ -52,6 +60,15 @@ interface PlayerFullDataResponse {
   };
 }
 
+interface EncounterMetaResponse {
+  reportData: {
+    report: Pick<WCLReportData, "zone"> & {
+      masterData?: { gameVersion?: number };
+      fights: Array<{ id: number; encounterID: number; name: string }>;
+    };
+  };
+}
+
 interface RankingsResponse {
   worldData: {
     encounter: {
@@ -60,14 +77,12 @@ interface RankingsResponse {
   };
 }
 
-
 export async function POST(request: NextRequest) {
   const parsed = await parseBody<AnalyzeRequest>(
     request, ["reportCode", "fightId", "sourceId"]
   );
   if ("error" in parsed) return parsed.error;
-  const body = parsed.body;
-  const { reportCode, fightId, sourceId } = body;
+  const { reportCode, fightId, sourceId } = parsed.body;
 
   const limited = await checkCallerRateLimit(request, "analyze");
   if (limited) return limited;
@@ -82,10 +97,19 @@ export async function POST(request: NextRequest) {
   return cachedApiHandler(`analyze-${reportCode}-${fightId}-${sourceId}`, async () => {
     // Step 1: We need player details first to detect role, so fetch with DPS query initially
     // and re-fetch with healing query if needed
-    const playerData = await wclQuery<PlayerFullDataResponse>(
-      PLAYER_FULL_DATA_QUERY,
-      { code: reportCode, fightIDs: [fightId], sourceID: sourceId }
-    );
+    const [playerData, metaData] = await Promise.all([
+      wclQuery<PlayerFullDataResponse>(PLAYER_FULL_DATA_QUERY, {
+        code: reportCode,
+        fightIDs: [fightId],
+        sourceID: sourceId,
+      }),
+      // Which boss and which game, read from the log itself: results are cached
+      // for everyone, so they must not depend on what one caller sent.
+      wclQuery<EncounterMetaResponse>(ENCOUNTER_META_QUERY, {
+        code: reportCode,
+        fightIDs: [fightId],
+      }),
+    ]);
 
     const report = playerData.reportData.report;
     const fight = report.fights[0];
@@ -105,7 +129,17 @@ export async function POST(request: NextRequest) {
     const playerClass = player.type;
     const playerSpec = parsePlayerSpec(player);
 
-    const playerRole = isHealerSpec(playerSpec) ? "healer" as const : "dps" as const;
+    const playerRole = raidRole(player) === "Healer" ? "healer" as const : "dps" as const;
+
+    const meta = metaData.reportData.report;
+    const gameVersion = reportGameVersion(meta);
+    const { encounterID, name: encounterName } = meta.fights[0] ?? {};
+    if (!encounterID) {
+      return NextResponse.json(
+        { error: "Could not determine encounter ID" },
+        { status: 400 }
+      );
+    }
 
     // If healer, re-fetch with healing query to get Healing table instead of DamageDone
     let throughputEntries: WCLDamageEntry[];
@@ -144,6 +178,7 @@ export async function POST(request: NextRequest) {
         detailsGearById.set(item.id, item);
       }
     }
+    const { gemNames, gemStats } = getGameData(gameVersion);
     const playerGear: WCLGearItem[] = (combatantInfoEvent?.gear ?? []).map((g, i) => {
       // Null/empty entries in the sparse gear array → skip with placeholder
       if (!g || g.id === 0) {
@@ -165,9 +200,10 @@ export async function POST(request: NextRequest) {
         temporaryEnchantName: detailItem?.temporaryEnchantName ?? undefined,
         gems: g.gems?.filter((gem) => gem.id >= 20000).map((gem) => {
           const detailGem = detailItem?.gems?.find((dg) => dg.id === gem.id);
-          const gemDbEntry = GEM_STAT_DB.get(gem.id);
-          const gemNameEntry = GEM_NAME_DB.get(gem.id);
-          return { ...gem, name: detailGem?.name ?? gemDbEntry?.name ?? gemNameEntry ?? undefined };
+          return {
+            ...gem,
+            name: detailGem?.name ?? gemStats.get(gem.id)?.name ?? gemNames.get(gem.id),
+          };
         }),
         setID: g.setID,
       };
@@ -185,41 +221,6 @@ export async function POST(request: NextRequest) {
     const totalDamage = throughputEntries.reduce((s, e) => s + e.total, 0);
 
     // Step 2: Get encounter rankings for this class/spec
-    // Use client-provided encounter data when available (avoids extra WCL query)
-    let encounterID = body.encounterID;
-    let encounterName = body.encounterName;
-    // Prefer the WCL expansion id (authoritative) over the abbreviated zone name,
-    // which can't be matched reliably (e.g. "SSC / TK" → would fall back to classic).
-    let wowheadDomain =
-      body.zoneExpansionId != null || body.zoneName
-        ? getWowheadDomain(body.zoneName, body.zoneExpansionId)
-        : undefined;
-
-    if (!encounterID || !encounterName || !wowheadDomain) {
-      // Fallback: fetch from WCL if client didn't provide encounter/zone data
-      const reportMetaData = await wclQuery<{
-        reportData: {
-          report: {
-            zone: { id: number; name: string; expansion?: { id: number } };
-            fights: Array<{ id: number; encounterID: number; name: string }>;
-          };
-        };
-      }>(ENCOUNTER_META_QUERY, { code: reportCode, fightIDs: [fightId] });
-
-      const reportZone = reportMetaData.reportData.report.zone;
-      const fightMeta = reportMetaData.reportData.report.fights[0];
-      encounterID = fightMeta?.encounterID;
-      encounterName = fightMeta?.name;
-      wowheadDomain = getWowheadDomain(reportZone?.name, reportZone?.expansion?.id);
-    }
-
-    if (!encounterID) {
-      return NextResponse.json(
-        { error: "Could not determine encounter ID" },
-        { status: 400 }
-      );
-    }
-
     // Scope rankings to the report's own partition (raid phase). Without it,
     // WCL falls back to the zone's default partition, which can compare an
     // earlier-phase log against later-phase-geared top parses (inflated DPS).
@@ -291,11 +292,17 @@ export async function POST(request: NextRequest) {
 
     // Step 4: Build analysis
     const result = buildAnalysisResult({
+      gameVersion,
       playerName: player.name,
       playerClass,
       playerSpec,
       playerRole,
       encounterName: encounterName ?? "Unknown",
+      rankPercent: findRankPercent(combatantInfoData.rankings, fightId, {
+        name: player.name,
+        className: playerClass,
+      }),
+      playerInfo: combatantInfoEvent,
       fightDuration,
       playerTotalDamage: totalDamage,
       playerGear,
@@ -305,8 +312,6 @@ export async function POST(request: NextRequest) {
       playerCastTable: castEntries,
       topPlayersData,
       rankings: rankingsData.rankings,
-      totalRankingCount: rankingsData.count,
-      wowheadDomain,
       healerComparison,
     });
 

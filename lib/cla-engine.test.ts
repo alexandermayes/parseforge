@@ -1,9 +1,12 @@
 import { describe, it, expect } from "vitest";
 import {
   buildCLAResult,
+  analyzeClassBuffs,
   analyzeConsumables,
   analyzeGearIssues,
 } from "./cla-engine";
+import { getGameData } from "./game-data";
+import { GAME_VERSIONS } from "./game-versions";
 import type { WCLBuffEntry, WCLCombatantInfoEvent, WCLPlayerDetails } from "./wcl-types";
 import demoRaidOverview from "./__fixtures__/demo-raid-overview.json";
 import demoRaidCombatantInfo from "./__fixtures__/demo-raid-combatant-info.json";
@@ -43,7 +46,7 @@ describe("analyzeGearIssues — missing enchants", () => {
   it("flags every enchantable slot with no permanent enchant, by slot name, matching the recorded gear exactly", () => {
     // Samkin (source 12) — the demo report's own featured DPS player.
     const samkin = combatantFor(12);
-    const issues = analyzeGearIssues(samkin, undefined, "tbc");
+    const issues = analyzeGearIssues("tbc", samkin, "Physical");
     const missing = issues.filter((i) => i.issueType === "missing_enchant");
     expect(missing).toHaveLength(3);
     expect(missing.map((i) => i.slotName).sort()).toEqual(["Back", "Feet", "Wrist"]);
@@ -53,7 +56,7 @@ describe("analyzeGearIssues — missing enchants", () => {
   it("flags exactly one missing-enchant slot for a player whose recorded gear has only one real gap", () => {
     // Zulakeyah (source 32, Restoration Shaman).
     const zulakeyah = combatantFor(32);
-    const issues = analyzeGearIssues(zulakeyah, undefined, "tbc");
+    const issues = analyzeGearIssues("tbc", zulakeyah, "Healer");
     const missing = issues.filter((i) => i.issueType === "missing_enchant");
     expect(missing).toHaveLength(1);
     expect(missing[0].slotName).toBe("Back");
@@ -67,7 +70,7 @@ describe("analyzeGearIssues — missing enchants", () => {
 // data used elsewhere in this file for gear/gem/class-buff checks) and cannot
 // stand in for it. These two cases are therefore small synthetic inputs built
 // from a real production flask id (17626, "Flask of Supreme Power" — see
-// lib/constants.ts FLASK_BUFF_IDS), not fixture-derived ones.
+// CONSUMABLE_DB in lib/cla-constants.ts), not fixture-derived ones.
 
 describe("analyzeConsumables — flask presence", () => {
   const FIGHT_DURATION = FIGHT.endTime - FIGHT.startTime;
@@ -83,13 +86,13 @@ describe("analyzeConsumables — flask presence", () => {
         totalUses: 1,
       },
     ];
-    const result = analyzeConsumables(buffs, FIGHT_DURATION);
+    const result = analyzeConsumables("tbc", buffs, FIGHT_DURATION);
     expect(result.flask.present).toBe(true);
     expect(result.flask.spellId).toBe(17626);
   });
 
   it("flags a missing flask when the buffs table carries no flask/elixir id at all", () => {
-    const result = analyzeConsumables([], FIGHT_DURATION);
+    const result = analyzeConsumables("tbc", [], FIGHT_DURATION);
     expect(result.flask.present).toBe(false);
   });
 });
@@ -111,7 +114,7 @@ const CLA_RESULT = buildCLAResult({
   fights: FIGHTS,
   buffData: BUFF_DATA,
   combatantData: COMBATANT_DATA,
-  wowheadDomain: "tbc",
+  gameVersion: "tbc",
 });
 
 function playerResult(sourceId: number) {
@@ -121,14 +124,21 @@ function playerResult(sourceId: number) {
 }
 
 describe("gem type mismatch detection (via buildCLAResult, real recorded gems)", () => {
+  // Ileria (source 7) is a Protection Paladin with a real recorded spell-power
+  // gem (Infused Amethyst, id 31116) in the Shoulder slot, which
+  // lib/generated/'s GEM_STAT_DB flags bad for Physical.
   it("reports a gem whose stat type is penalised for the player's role as a mismatch", () => {
-    // Ileria (source 7, Protection Paladin -> Physical role) has a real
-    // recorded spell-power gem (Infused Amethyst, id 31116) in the Shoulder
-    // slot, which lib/generated/'s GEM_STAT_DB flags bad for Physical.
-    const ileria = playerResult(7);
-    const gemIssues = ileria.gearIssues.filter((i) => i.issueType === "wrong_gem_type");
+    const gemIssues = analyzeGearIssues("tbc", combatantFor(7), "Physical").filter(
+      (i) => i.issueType === "wrong_gem_type",
+    );
     expect(gemIssues).toHaveLength(1);
     expect(gemIssues[0].description).toContain("spell power");
+  });
+
+  it("takes the role from the log, so a tanking paladin's threat gems are not called wrong", () => {
+    const ileria = playerResult(7);
+    expect(ileria.role).toBe("Tank");
+    expect(ileria.gearIssues.some((i) => i.issueType === "wrong_gem_type")).toBe(false);
   });
 
   it("stays silent for a player whose recorded gems carry no role-penalised stat", () => {
@@ -163,5 +173,63 @@ describe("class buff availability (via buildCLAResult, real recorded auras)", ()
 describe("buildCLAResult snapshot", () => {
   it("matches the full recorded-fixture output", () => {
     expect(CLA_RESULT).toMatchSnapshot();
+  });
+});
+
+// ─── WoW Forever ─────────────────────────────────────────────────────
+// Synthetic: no Forever report has been recorded as a fixture yet. Ids come
+// from the generated Forever data, never typed by hand.
+
+describe("WoW Forever raid check", () => {
+  const { consumables } = getGameData("forever");
+  const consumableId = (name: string) => [...consumables].find(([, info]) => info.name === name)![0];
+  const buff = (name: string): WCLBuffEntry => ({
+    name,
+    guid: consumableId(name),
+    type: 1,
+    abilityIcon: "",
+    totalUptime: 100_000,
+    totalUses: 1,
+  });
+  // Every slot filled, nothing enchanted.
+  const bareGear = Array.from({ length: 19 }, (_, slot) => ({
+    id: 1000 + slot,
+    quality: 4,
+    icon: "",
+    itemLevel: 66,
+  }));
+  const pull = { ...combatantFor(12), gear: bareGear };
+
+  it("lists every elixir a raider ran and counts one as enough", () => {
+    const row = analyzeConsumables(
+      "forever",
+      [buff("Elixir of Greater Agility"), buff("Elixir of Fire Power")],
+      100_000,
+    );
+    expect(row.elixirs.map((e) => e.spellName).sort()).toEqual([
+      "Elixir of Fire Power",
+      "Elixir of Greater Agility",
+    ]);
+    expect(row.battleElixir.present).toBe(false);
+    // Elixir at 100%, no food and no weapon buff.
+    expect(row.averageUptime).toBe(33.3);
+  });
+
+  it("checks the slots Forever can enchant, and never asks for gems", () => {
+    const issues = analyzeGearIssues("forever", pull, "Physical");
+    const slots = issues.filter((i) => i.issueType === "missing_enchant").map((i) => i.slotIndex);
+    expect(slots.sort((a, b) => a - b)).toEqual(
+      [...GAME_VERSIONS.forever.enchantableSlots].sort((a, b) => a - b),
+    );
+    expect(issues.some((i) => i.issueType === "empty_socket" || i.issueType === "wrong_gem_type")).toBe(false);
+  });
+
+  it("says a long raid buff was not recorded, and only calls Battle Shout missing", () => {
+    const seen = new Set([consumableId("Elixir of Greater Agility")]);
+    const buffs = analyzeClassBuffs("forever", "Physical", [seen]);
+    expect(buffs.find((b) => b.buffFamily === "Power Word: Fortitude")?.severity).toBe("unknown");
+    expect(buffs.find((b) => b.buffFamily === "Battle Shout")?.severity).toBe("missing");
+    expect(buffs.filter((b) => b.severity === "missing")).toHaveLength(1);
+    expect(buffs.some((b) => b.buffFamily === "Commanding Shout")).toBe(false);
   });
 });

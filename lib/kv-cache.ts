@@ -46,14 +46,20 @@ function memSet(key: string, value: unknown, ttlMs: number): void {
 }
 
 // ─── Upstash Redis REST (command-as-JSON-array form) ─────────────────
+
+// A cache slower than this is not worth waiting for.
+const REDIS_TIMEOUT_MS = 3_000;
+
 async function redisCmd(command: (string | number)[]): Promise<{ result: unknown }> {
   const res = await fetch(REDIS_URL, {
     method: "POST",
     headers: { Authorization: `Bearer ${REDIS_TOKEN}` },
     body: JSON.stringify(command),
     cache: "no-store",
+    signal: AbortSignal.timeout(REDIS_TIMEOUT_MS),
   });
-  if (!res.ok) throw new Error(`Redis ${res.status}`);
+  // The body names the cause, such as "max requests limit exceeded".
+  if (!res.ok) throw new Error(`Redis ${res.status}: ${(await res.text()).slice(0, 200)}`);
   return res.json();
 }
 
@@ -109,9 +115,15 @@ export async function cacheDelete(key: string): Promise<void> {
 // mid-computation the lock auto-expires instead of wedging the key forever.
 const LOCK_TTL_SEC = 20;
 
-/** Try to acquire the lock for `key`. Returns true only if we got it. */
-export async function cacheLock(key: string): Promise<boolean> {
-  if (!usingSharedCache) return false;
+/**
+ * Try to acquire the lock for `key`.
+ *
+ * "held" means another request is computing this key, so waiting for the cache
+ * to fill pays off. "unavailable" means Redis could not answer: nobody is
+ * known to be computing and the cache will not fill, so callers must not wait.
+ */
+export async function cacheLock(key: string): Promise<"acquired" | "held" | "unavailable"> {
+  if (!usingSharedCache) return "unavailable";
   try {
     const { result } = await redisCmd([
       "SET",
@@ -122,12 +134,10 @@ export async function cacheLock(key: string): Promise<boolean> {
       LOCK_TTL_SEC,
     ]);
     // SET ... NX returns "OK" when the key was set, null when it already exists.
-    return result === "OK";
+    return result === "OK" ? "acquired" : "held";
   } catch (err) {
-    // On error, report "not acquired" so the caller waits/falls through rather
-    // than wrongly assuming exclusive ownership.
     console.error(`[kv-cache] cacheLock ${key} failed: ${(err as Error).message}`);
-    return false;
+    return "unavailable";
   }
 }
 
@@ -145,9 +155,9 @@ export async function cacheUnlock(key: string): Promise<void> {
 // Same atomic SET NX primitive as cacheLock, but adapted for a permanent
 // "posted once, ever" marker rather than a short-lived lock — no EX ttl.
 //
-// The catch branch deliberately diverges from cacheLock's: cacheLock returns
-// false on error meaning "not acquired, fall through and compute anyway"
-// (fail-open, correct for a cache). Here false means "treat as already
+// The catch branch deliberately diverges from cacheLock's: cacheLock reports
+// "unavailable" on error, meaning "compute anyway" (fail-open, correct for a
+// cache). Here false means "treat as already
 // claimed, do not post" (fail-closed). The bias is chosen on purpose: a
 // Redis blip that costs one missed announcement is recoverable; one that
 // reposts the homepage demo report on every page view is not.

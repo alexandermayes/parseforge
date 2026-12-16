@@ -79,6 +79,7 @@ function buildRoutes() {
     "/privacy",
     "/tbc-audit",
     "/terms",
+    "/wow-forever",
   ].sort();
 }
 

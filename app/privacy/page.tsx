@@ -1,20 +1,12 @@
-import type { Metadata } from "next";
 import Link from "next/link";
+import { pageMetadata } from "@/lib/page-metadata";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: "Privacy Policy",
   description:
     "How ParseForge handles your data — Warcraft Logs report processing, Upstash caching, PostHog analytics, consent choices, and your privacy rights.",
-  alternates: {
-    canonical: "https://parseforge.gg/privacy",
-  },
-  openGraph: {
-    title: "Privacy Policy | ParseForge",
-    description:
-      "How ParseForge handles your data — report processing, caching, analytics, and your privacy rights.",
-    url: "https://parseforge.gg/privacy",
-  },
-};
+  path: "/privacy",
+});
 
 const breadcrumbJsonLd = {
   "@context": "https://schema.org",
@@ -48,7 +40,7 @@ export default function PrivacyPolicyPage() {
             Privacy Policy
           </h1>
           <p className="text-sm text-muted-foreground">
-            Last updated: 2026-09-21
+            Last updated: 2026-12-16
           </p>
           <p className="text-muted-foreground text-lg">
             ParseForge is a small, free tool. This page explains what data we
@@ -60,8 +52,8 @@ export default function PrivacyPolicyPage() {
         <section className="space-y-4">
           <h2 className="text-xl font-semibold">Who we are</h2>
           <p className="text-muted-foreground">
-            ParseForge (parseforge.gg) is a free WoW Classic / TBC raid-log
-            analyzer, operated by an individual, not a company. If you have
+            ParseForge (parseforge.gg) is a free raid-log analyzer for WoW
+            Forever and WoW Classic, operated by an individual, not a company. If you have
             questions about this policy or your data, email{" "}
             <a
               href="mailto:info@lootlistplus.com"
@@ -147,8 +139,8 @@ export default function PrivacyPolicyPage() {
             platform, implementing the IAB Transparency &amp; Consent
             Framework (TCF) v2.2. Google AdSense serves display ads on the
             report-analysis pages (parseforge.gg/analyze/&hellip;) and the
-            raid-audit page (parseforge.gg/tbc-audit). The homepage and the
-            guides carry no ads.
+            raid-audit page (parseforge.gg/tbc-audit). No other page carries
+            ads.
           </p>
           <p className="text-muted-foreground">
             The ad script can see the page URL and the general browser

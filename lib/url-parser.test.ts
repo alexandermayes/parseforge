@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseWCLUrl, buildWCLUrl } from "./url-parser";
+import { parseWCLUrl } from "./url-parser";
 
 const CODE = "aBcD1234EfGh5678"; // 16 chars, valid
 
@@ -12,6 +12,12 @@ describe("parseWCLUrl", () => {
     expect(
       parseWCLUrl(`https://classic.warcraftlogs.com/reports/${CODE}#fight=5&source=12`),
     ).toEqual({ code: CODE, fightId: 5, sourceId: 12 });
+  });
+
+  it("parses a WoW Forever report link", () => {
+    expect(
+      parseWCLUrl(`https://forever.warcraftlogs.com/reports/${CODE}?fight=15&type=damage-done&source=3`),
+    ).toEqual({ code: CODE, fightId: 15, sourceId: 3 });
   });
 
   it("parses query-style fight/source", () => {
@@ -45,21 +51,5 @@ describe("parseWCLUrl", () => {
     expect(parseWCLUrl("")).toBeNull();
     expect(parseWCLUrl("short")).toBeNull();
     expect(parseWCLUrl("https://example.com/foo")).toBeNull();
-  });
-});
-
-describe("buildWCLUrl", () => {
-  it("builds a bare report URL", () => {
-    expect(buildWCLUrl(CODE)).toBe(`https://classic.warcraftlogs.com/reports/${CODE}`);
-  });
-
-  it("appends fight and source as a hash", () => {
-    expect(buildWCLUrl(CODE, 5, 12)).toBe(
-      `https://classic.warcraftlogs.com/reports/${CODE}#fight=5&source=12`,
-    );
-  });
-
-  it("appends only fight when source is absent", () => {
-    expect(buildWCLUrl(CODE, 5)).toBe(`https://classic.warcraftlogs.com/reports/${CODE}#fight=5`);
   });
 });

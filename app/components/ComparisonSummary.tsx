@@ -11,6 +11,7 @@ import { Copy, Check, Link2 } from "lucide-react";
 import { ShineBorder } from "@/components/ui/shine-border";
 import { NumberTicker } from "@/components/ui/number-ticker";
 import { buildPlayerShareUrl } from "@/lib/share-links";
+import { formatOrdinal, ordinalSuffix } from "@/lib/utils";
 import posthog from "posthog-js";
 
 const priorityStyles: Record<string, string> = {
@@ -128,10 +129,11 @@ function PerformanceBreakdown({ data, previousSnapshot }: { data: MetricPercenti
 function formatForDiscord(data: AnalysisResult, shareUrl?: string): string {
   const metricLabel = data.playerRole === "healer" ? "HPS" : "DPS";
   const dpsVal = data.dps.playerDps.toLocaleString();
-  const pct = `${data.dps.percentile}th`;
+  const pct = data.dps.percentile === null ? "Not ranked" : formatOrdinal(data.dps.percentile);
   const flask = data.consumables.flask ? "Yes" : "No";
   const food = data.consumables.food ? "Yes" : "No";
-  const wepEnh = data.consumables.weaponEnhancement ? "Yes" : "No";
+  const { weaponEnhancement } = data.consumables;
+  const wepEnh = weaponEnhancement === null ? "" : `Wep Enh: ${weaponEnhancement ? "Yes" : "No"} | `;
   const enchants =
     data.gear.missingEnchants > 0
       ? `${data.gear.missingEnchants} missing`
@@ -140,13 +142,15 @@ function formatForDiscord(data: AnalysisResult, shareUrl?: string): string {
 
   const compLabel =
     data.topPlayersCount > 1
-      ? `vs Avg Top ${data.topPlayersCount}`
-      : `vs #1 ${data.topPlayerName}`;
+      ? ` vs Avg Top ${data.topPlayersCount}`
+      : data.topPlayersCount === 1
+        ? ` vs #1 ${data.topPlayerName}`
+        : "";
 
   const scorecard = [
-    `**${data.playerName}** — ${data.playerSpec} ${data.playerClass} — ${data.encounterName} ${compLabel}`,
+    `**${data.playerName}** — ${data.playerSpec} ${data.playerClass} — ${data.encounterName}${compLabel}`,
     `${metricLabel}: **${dpsVal}** | Percentile: **${pct}** | iLvl: **${ilvl}**`,
-    `Flask: ${flask} | Food: ${food} | Wep Enh: ${wepEnh} | Enchants: ${enchants}`,
+    `Flask: ${flask} | Food: ${food} | ${wepEnh}Enchants: ${enchants}`,
   ].join("\n");
 
   // Add metric scores
@@ -245,7 +249,9 @@ export default function ComparisonSummary({
 
   // Determine status colors for each scorecard cell
   const pctStatus =
-    dps.percentile >= 75 ? "good" : dps.percentile >= 50 ? "warn" : "bad";
+    dps.percentile === null
+      ? "neutral"
+      : dps.percentile >= 75 ? "good" : dps.percentile >= 50 ? "warn" : "bad";
   const flaskStatus = consumables.flask ? "good" : "bad";
   const foodStatus = consumables.food ? "good" : "bad";
   const wepEnhStatus = consumables.weaponEnhancement ? "good" : "bad";
@@ -331,32 +337,41 @@ export default function ComparisonSummary({
               Percentile
             </span>
             <span className="text-sm font-semibold">
-              <NumberTicker value={dps.percentile} className="text-sm font-semibold" />th
+              {dps.percentile === null ? (
+                "Not ranked"
+              ) : (
+                <>
+                  <NumberTicker value={dps.percentile} className="text-sm font-semibold" />
+                  {ordinalSuffix(dps.percentile)}
+                </>
+              )}
             </span>
-            {previousSnapshot && (
+            {previousSnapshot?.percentile != null && dps.percentile !== null && (
               <DeltaBadge value={dps.percentile - previousSnapshot.percentile} />
             )}
           </div>
           <ScorecardCell
             label="Flask"
-            value={consumables.flask ? "\u2713" : "\u2717"}
+            value={consumables.flask ? "Yes" : "No"}
             status={flaskStatus}
           />
           <ScorecardCell
             label="Food"
-            value={consumables.food ? "\u2713" : "\u2717"}
+            value={consumables.food ? "Yes" : "No"}
             status={foodStatus}
           />
-          <ScorecardCell
-            label="Wep Enh"
-            value={consumables.weaponEnhancement ? "\u2713" : "\u2717"}
-            status={wepEnhStatus}
-          />
+          {consumables.weaponEnhancement !== null && (
+            <ScorecardCell
+              label="Wep Enh"
+              value={consumables.weaponEnhancement ? "Yes" : "No"}
+              status={wepEnhStatus}
+            />
+          )}
           <ScorecardCell
             label="Enchants"
             value={
               gear.missingEnchants === 0
-                ? "\u2713 All"
+                ? "All"
                 : `${gear.missingEnchants} missing`
             }
             status={enchantStatus}
@@ -371,12 +386,12 @@ export default function ComparisonSummary({
         </div>
 
         {/* Performance Breakdown */}
-        {metricPercentiles && <PerformanceBreakdown data={metricPercentiles} previousSnapshot={previousSnapshot} />}
+        {metricPercentiles.metrics.length > 0 && <PerformanceBreakdown data={metricPercentiles} previousSnapshot={previousSnapshot} />}
 
         {/* Suggestions */}
         {suggestions.length === 0 ? (
           <p className="text-sm text-status-good">
-            Great performance! No significant improvements identified.
+            Nothing stood out to fix on this pull.
           </p>
         ) : (
           <div className="space-y-3">

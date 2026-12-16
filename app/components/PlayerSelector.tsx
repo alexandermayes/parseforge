@@ -28,7 +28,7 @@ export default function PlayerSelector({ players, selectedSourceId, onSelect }: 
       value={selectedSourceId?.toString() ?? ""}
       onValueChange={(v) => onSelect(parseInt(v, 10))}
     >
-      <SelectTrigger className="w-full sm:w-64">
+      <SelectTrigger className="w-full sm:w-64" aria-label="Player">
         <SelectValue placeholder="Select a player..." />
       </SelectTrigger>
       <SelectContent>

@@ -1,15 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ShimmerButton } from "@/components/ui/shimmer-button";
 import { parseWCLUrl } from "@/lib/url-parser";
 import { DEMO_REPORT, demoReportPath } from "@/lib/demo-report";
+import { buildLogsUrl, type GameVersionId } from "@/lib/game-versions";
 import posthog from "posthog-js";
 
-export default function ReportUrlForm() {
+export default function ReportUrlForm({
+  gameVersion = "forever",
+}: {
+  /** Which game's link to show as the example. Any game's link works. */
+  gameVersion?: GameVersionId;
+}) {
+  const inputId = useId();
+  const errorId = useId();
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -22,7 +30,7 @@ export default function ReportUrlForm() {
     const parsed = parseWCLUrl(url);
     if (!parsed) {
       setError(
-        "Invalid Warcraft Logs URL. Paste a URL like: https://classic.warcraftlogs.com/reports/ABC123"
+        `That isn't a Warcraft Logs report link. It should look like ${buildLogsUrl(gameVersion, "ABC123")}`
       );
       posthog.capture("report_url_invalid", { url });
       return;
@@ -52,13 +60,19 @@ export default function ReportUrlForm() {
 
   return (
     <form onSubmit={handleSubmit} className="w-full space-y-4">
-      <div className="flex gap-2">
+      <label htmlFor={inputId} className="sr-only">
+        Warcraft Logs report URL
+      </label>
+      <div className="flex flex-col gap-2 sm:flex-row">
         <Input
+          id={inputId}
           type="text"
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           placeholder="Paste Warcraft Logs report URL..."
-          className="flex-1 h-12 bg-surface-1 text-base focus-visible:glow-border-gold"
+          className="h-12 sm:flex-1 bg-surface-1 text-base focus-visible:glow-border-gold"
           disabled={loading}
         />
         <ShimmerButton
@@ -74,7 +88,7 @@ export default function ReportUrlForm() {
         </ShimmerButton>
       </div>
       {error && (
-        <Alert variant="destructive">
+        <Alert variant="destructive" id={errorId}>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
@@ -86,14 +100,14 @@ export default function ReportUrlForm() {
           disabled={loading}
           className="font-medium text-gold-from hover:underline disabled:opacity-50 disabled:pointer-events-none"
         >
-          See a live example &rarr;
+          See a live TBC example &rarr;
         </button>
       </p>
       <p className="text-caption">
-        Supports Classic Era, Season of Discovery, TBC, Wrath, Cataclysm, and
-        Anniversary reports. Example:{" "}
-        <code className="rounded bg-surface-2 px-1.5 py-0.5 text-xs">
-          https://classic.warcraftlogs.com/reports/ABC123#fight=5&source=12
+        Works with WoW Forever, Classic, TBC, Wrath, Cataclysm and Mists reports.
+        Example:{" "}
+        <code className="inline-block max-w-full rounded bg-surface-2 px-1.5 py-0.5 text-xs break-all">
+          {buildLogsUrl(gameVersion, "ABC123", 5, 12)}
         </code>
       </p>
     </form>

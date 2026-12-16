@@ -26,7 +26,10 @@ import { useReportMeta, useFightPlayers } from "./hooks/useReportMeta";
 import { useRaidOverview } from "./hooks/useRaidOverview";
 import { usePlayerAnalysis } from "./hooks/usePlayerAnalysis";
 import { useCLA } from "./hooks/useCLA";
+import { MAX_CLA_FIGHTS } from "@/lib/constants";
 import { buildReportShareUrl, parseShareRef } from "@/lib/share-links";
+import { buildLogsUrl, getGameVersion } from "@/lib/game-versions";
+import { Badge } from "@/components/ui/badge";
 
 type TabMode = "player" | "raid" | "cla";
 
@@ -91,7 +94,7 @@ export default function AnalyzeClient({ reportCode }: { reportCode: string }) {
 
   // ─── Analysis mode hooks ──────────────────────────────────────────
   const raid = useRaidOverview(reportCode, selectedFight, activeTab);
-  const player = usePlayerAnalysis(reportCode, selectedFight, selectedSource, activeTab, report);
+  const player = usePlayerAnalysis(reportCode, selectedFight, selectedSource, activeTab);
   const cla = useCLA(reportCode, report, selectedFight, activeTab);
 
   // The Raid tab's awards panel needs the selected fight's kill/wipe outcome;
@@ -114,6 +117,9 @@ export default function AnalyzeClient({ reportCode }: { reportCode: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [switchTab, updateUrlParam, player.clear]
   );
+
+  // A log of nothing but trash loads fine and then has nothing to show.
+  const hasBossFights = !!report && report.fights.length > 0;
 
   const [copied, setCopied] = useState(false);
 
@@ -170,13 +176,13 @@ export default function AnalyzeClient({ reportCode }: { reportCode: string }) {
     <main className="py-6 space-y-6">
       {/* Report header */}
       <div className="flex items-start justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-heading-lg truncate">
             {reportLoading ? (
               <Skeleton className="h-7 w-64" />
             ) : report ? (
               <a
-                href={`https://classic.warcraftlogs.com/reports/${reportCode}`}
+                href={buildLogsUrl(report.gameVersion, reportCode)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-gradient-gold hover:underline"
@@ -188,9 +194,12 @@ export default function AnalyzeClient({ reportCode }: { reportCode: string }) {
             )}
           </h1>
           {report && (
-            <p className="text-caption mt-1">
-              by {report.owner} &middot; {report.zone}
-            </p>
+            <div className="flex flex-wrap items-center gap-2 mt-1">
+              <Badge variant="outline">{getGameVersion(report.gameVersion).label}</Badge>
+              <p className="text-caption">
+                by {report.owner} &middot; {report.zone}
+              </p>
+            </div>
           )}
         </div>
         {report && (
@@ -236,9 +245,18 @@ export default function AnalyzeClient({ reportCode }: { reportCode: string }) {
         </Alert>
       )}
 
+      {report && !hasBossFights && (
+        <Alert>
+          <AlertDescription>
+            This log has no boss fights in it. ParseForge analyzes boss pulls, so
+            paste a log that includes at least one.
+          </AlertDescription>
+        </Alert>
+      )}
+
       {/* Tab switcher */}
-      {report && (
-        <div className="relative glass flex gap-1 p-1 rounded-lg w-fit">
+      {hasBossFights && (
+        <div className="relative glass flex flex-wrap gap-1 p-1 rounded-lg w-fit">
           <ShineBorder
             shineColor={["var(--gold-from)", "var(--arcane-from)"]}
             borderWidth={1}
@@ -254,6 +272,7 @@ export default function AnalyzeClient({ reportCode }: { reportCode: string }) {
             <button
               key={key}
               onClick={() => switchTab(key)}
+              aria-pressed={activeTab === key}
               className={`relative px-3 py-1 rounded-md text-sm font-medium transition-all duration-200 ${
                 activeTab === key
                   ? "bg-surface-2 text-foreground shadow-sm tab-active-gold"
@@ -267,12 +286,10 @@ export default function AnalyzeClient({ reportCode }: { reportCode: string }) {
       )}
 
       {/* Selectors */}
-      {report && (
+      {hasBossFights && (
         <div className="flex flex-wrap items-end gap-4 min-h-[4.5rem]">
           <div className="space-y-1">
-            <label className="text-heading-sm text-muted-foreground">
-              Fight
-            </label>
+            <p className="text-heading-sm text-muted-foreground">Fight</p>
             <FightSelector
               fights={report.fights}
               selectedFightId={selectedFight}
@@ -287,9 +304,7 @@ export default function AnalyzeClient({ reportCode }: { reportCode: string }) {
 
           {activeTab === "player" && (
             <div className="space-y-1">
-              <label className="text-heading-sm text-muted-foreground">
-                Player
-              </label>
+              <p className="text-heading-sm text-muted-foreground">Player</p>
               <PlayerSelector
                 players={fightPlayers ?? report.players}
                 selectedSourceId={selectedSource}
@@ -417,20 +432,24 @@ export default function AnalyzeClient({ reportCode }: { reportCode: string }) {
       {/* CLA tab content */}
       {activeTab === "cla" && (
         <>
-          {cla.result && !cla.loading && cla.result.fights.length > 1 && (
+          {cla.result && !cla.loading && cla.killCount > 1 && (
             <div className="space-y-1">
-              <label className="text-heading-sm text-muted-foreground">
-                Fight View
-              </label>
+              <p className="text-heading-sm text-muted-foreground">Showing</p>
               <Select
                 value={String(cla.fightSelection)}
-                onValueChange={(v) => cla.setFightSelection(v === "all" ? "all" : parseInt(v, 10))}
+                onValueChange={(v) => {
+                  if (v !== "all") cla.setFightSelection(parseInt(v, 10));
+                  else if (cla.result!.fights.length > 1) cla.setFightSelection("all");
+                  else cla.checkAllKills();
+                }}
               >
-                <SelectTrigger className="w-64">
-                  <SelectValue placeholder="Select fight view..." />
+                <SelectTrigger className="w-full sm:w-64" aria-label="Fights shown">
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Bosses (Average)</SelectItem>
+                  <SelectItem value="all">
+                    {cla.killCount === MAX_CLA_FIGHTS ? "First" : "All"} {cla.killCount} boss kills (average)
+                  </SelectItem>
                   {cla.result.fights.map((f) => (
                     <SelectItem key={f.id} value={String(f.id)}>
                       {f.name}
@@ -447,7 +466,11 @@ export default function AnalyzeClient({ reportCode }: { reportCode: string }) {
           )}
           {cla.loading && <CLALoading />}
           {cla.result && !cla.loading && (
-            <CLAView data={cla.result} selectedFightId={cla.fightSelection} />
+            <CLAView
+              data={cla.result}
+              selectedFightId={cla.fightSelection}
+              onCheckAllKills={cla.killCount > 1 ? cla.checkAllKills : undefined}
+            />
           )}
         </>
       )}

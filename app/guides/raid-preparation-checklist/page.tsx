@@ -1,21 +1,12 @@
-import type { Metadata } from "next";
 import Link from "next/link";
+import { pageMetadata } from "@/lib/page-metadata";
 
-export const metadata: Metadata = {
-  title: "WoW Classic Raid Preparation Checklist",
+export const metadata = pageMetadata({
+  title: "WoW Forever & Classic Raid Prep Checklist",
   description:
-    "Complete raid prep checklist for WoW Classic — consumables, enchants, gems, talents, world buffs, and how to verify everything with ParseForge before raid night.",
-  alternates: {
-    canonical:
-      "https://parseforge.gg/guides/raid-preparation-checklist",
-  },
-  openGraph: {
-    title: "WoW Classic Raid Preparation Checklist | ParseForge",
-    description:
-      "Everything you need before raid night — consumables, enchants, gems, talents, and verification.",
-    url: "https://parseforge.gg/guides/raid-preparation-checklist",
-  },
-};
+    "Complete raid prep checklist for WoW Forever and WoW Classic: consumables, enchants, gems, talents, world buffs, and how to verify it all before raid night.",
+  path: "/guides/raid-preparation-checklist",
+});
 
 const breadcrumbJsonLd = {
   "@context": "https://schema.org",
@@ -36,7 +27,7 @@ const breadcrumbJsonLd = {
     {
       "@type": "ListItem",
       position: 3,
-      name: "WoW Classic Raid Preparation Checklist",
+      name: "WoW Forever & Classic Raid Preparation Checklist",
       item: "https://parseforge.gg/guides/raid-preparation-checklist",
     },
   ],
@@ -58,7 +49,7 @@ export default function RaidPrepGuide() {
             &larr; All Guides
           </Link>
           <h1 className="text-3xl font-bold tracking-tight text-gradient-gold">
-            WoW Classic Raid Preparation Checklist
+            WoW Forever &amp; Classic Raid Preparation Checklist
           </h1>
           <p className="text-muted-foreground text-lg">
             A no-nonsense checklist for everything you should have sorted before
@@ -93,8 +84,9 @@ export default function RaidPrepGuide() {
             <li className="flex items-start gap-2">
               <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-from" />
               <span>
-                Every enchantable slot has an enchant — head, shoulders, chest,
-                wrists, gloves, legs, boots, and weapons.
+                Every enchantable slot has an enchant: head, shoulders, cloak,
+                chest, wrists, gloves, legs, boots, and weapons. WoW Forever
+                adds the neck.
               </span>
             </li>
             <li className="flex items-start gap-2">
@@ -107,7 +99,7 @@ export default function RaidPrepGuide() {
             <li className="flex items-start gap-2">
               <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-from" />
               <span>
-                Temporary weapon enchants (sharpening stones, wizard oil) are
+                Temporary weapon enchants (sharpening stones, oils, poisons) are
                 stocked in your bags.
               </span>
             </li>
@@ -115,12 +107,13 @@ export default function RaidPrepGuide() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Gems (TBC / WotLK / Cata)</h2>
+          <h2 className="text-xl font-semibold">Gems (TBC and later)</h2>
           <ul className="space-y-2 text-muted-foreground">
             <li className="flex items-start gap-2">
               <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-from" />
               <span>
                 No empty gem sockets. Even a cheap gem beats an empty slot.
+                (WoW Forever and Classic Era gear has no sockets.)
               </span>
             </li>
             <li className="flex items-start gap-2">
@@ -152,7 +145,7 @@ export default function RaidPrepGuide() {
             <li className="flex items-start gap-2">
               <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-from" />
               <span>
-                Glyphs (WotLK / Cata) are correctly set for PvE content.
+                Glyphs (Wrath and later) are correctly set for PvE content.
               </span>
             </li>
           </ul>
@@ -241,7 +234,7 @@ export default function RaidPrepGuide() {
           <ul className="space-y-1.5 text-sm">
             <li>
               <Link href="/guides/how-to-analyze-wow-classic-logs" className="text-gold-from hover:underline">
-                How to Analyze WoW Classic Logs
+                How to Analyze WoW Forever &amp; Classic Logs
               </Link>
             </li>
             <li>

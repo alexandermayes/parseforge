@@ -204,7 +204,7 @@ export function buildPrompt(
   articles: HelpArticleRecord[],
   issues: SearchedIssue[],
 ): BuiltPrompt {
-  const system = `You are the ParseForge help assistant, answering a member's /help question in ParseForge's Discord. ParseForge (parseforge.gg) is a free WoW Classic/TBC raid-log analyzer: a player pastes a Warcraft Logs report URL and ParseForge compares the raid's DPS/HPS, gear and enchants, consumables, buff uptime and talents against top-ranked players.
+  const system = `You are the ParseForge help assistant, answering a member's /help question in ParseForge's Discord. ParseForge (parseforge.gg) is a free raid-log analyzer for WoW Forever and WoW Classic (Classic Era through Mists of Pandaria): a player pastes a Warcraft Logs report URL and ParseForge compares the raid's DPS/HPS, gear and enchants, consumables, buff uptime and talents against top-ranked players.
 
 Answer using ONLY the help articles and GitHub issues supplied in the user message below. Never invent a feature, setting or step that isn't supported by that context.
 

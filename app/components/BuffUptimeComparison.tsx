@@ -4,10 +4,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { BuffAnalysis } from "@/lib/wcl-types";
 import SpellLink, { buildRankedNames } from "./SpellLink";
+import type { GameVersionId } from "@/lib/game-versions";
 import { useWowheadTooltips } from "@/lib/use-wowhead";
 import { useMemo } from "react";
 
-export default function BuffUptimeComparison({ data, wowheadDomain = "tbc" }: { data: BuffAnalysis; wowheadDomain?: string }) {
+export default function BuffUptimeComparison({ data, gameVersion }: { data: BuffAnalysis; gameVersion: GameVersionId }) {
   useWowheadTooltips([data]);
   const rankedNames = useMemo(() => buildRankedNames(data.buffs), [data.buffs]);
 
@@ -41,7 +42,7 @@ export default function BuffUptimeComparison({ data, wowheadDomain = "tbc" }: { 
               <div key={b.guid} className="space-y-1">
                 <div className="flex justify-between text-sm">
                   <span className={b.isMissing ? "text-status-bad" : ""}>
-                    <SpellLink name={rankedNames.get(b.guid) ?? b.name} guid={b.guid} domain={wowheadDomain} className={b.isMissing ? "text-status-bad" : ""} />
+                    <SpellLink name={rankedNames.get(b.guid) ?? b.name} guid={b.guid} gameVersion={gameVersion} className={b.isMissing ? "text-status-bad" : ""} />
                     {b.isMissing && " (missing)"}
                   </span>
                   <span className="text-xs text-muted-foreground">

@@ -55,7 +55,10 @@ export interface TimelineEngineFight {
  */
 export interface TimelineDeathEvent {
   timestamp: number;
-  sourceID: number;
+  /** Who died. `sourceID` on a death event is the killer. */
+  targetID: number;
+  /** Set on a hunter's Feign Death, which is logged as a death. */
+  feign?: boolean;
 }
 
 export interface TimelineEngineInput {
@@ -190,7 +193,7 @@ export function buildCastTimeline(input: TimelineEngineInput): CastTimelineResul
   // ── Death marker — at most one row, merged chronologically ──
   let rows = rowsWithIdle;
   if (deathEvents && deathEvents.length > 0) {
-    const playerDeaths = deathEvents.filter((event) => event.sourceID === sourceId);
+    const playerDeaths = deathEvents.filter((event) => event.targetID === sourceId && !event.feign);
     if (playerDeaths.length > 0) {
       const earliest = playerDeaths.reduce((a, b) => (a.timestamp <= b.timestamp ? a : b));
       const deathRow: TimelineRow = {

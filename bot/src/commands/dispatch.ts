@@ -80,8 +80,11 @@ export async function handleChatInput(
 // matched substring — without it, `match[0]` would stop at the report code
 // and every pasted link would look fight-less (Rule 1 bug fix: the original
 // gateway's regex never captured the suffix it needed).
+//
+// Only the Warcraft Logs sites for games ParseForge reads. `www` hosts retail
+// reports, which it does not.
 const WCL_URL_REGEX =
-  /https?:\/\/(?:classic\.)?warcraftlogs\.com\/reports\/[a-zA-Z0-9]+(?:[#?][^\s]*)?/;
+  /https?:\/\/(?:(?:forever|classic|fresh|vanilla|sod)\.)?warcraftlogs\.com\/reports\/[a-zA-Z0-9]+(?:[#?][^\s]*)?/;
 const CHANNEL_COOLDOWN_MS = 30_000;
 
 /** Structural subset of discord.js's `Message` — lets tests pass a plain fake. */

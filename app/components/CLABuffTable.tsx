@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react";
 import type { CLAPlayerResult, CLAConsumableRow, CLAConsumableDetail } from "@/lib/cla-types";
 import { classColor, ROLE_SORT_ORDER } from "@/lib/constants";
+import { getGameVersion, type GameVersionId } from "@/lib/game-versions";
 import { AlertTriangle } from "lucide-react";
 import SortableTableHead from "./SortableTableHead";
 import RoleBadge from "./RoleBadge";
@@ -13,6 +14,7 @@ type SortKey =
   | "flask"
   | "battleElixir"
   | "guardianElixir"
+  | "elixirs"
   | "food"
   | "weaponEnhancement"
   | "scrolls"
@@ -23,7 +25,7 @@ type SortDir = "asc" | "desc";
 interface Props {
   players: CLAPlayerResult[];
   selectedFightId: number | "all";
-  wowheadDomain?: string;
+  gameVersion: GameVersionId;
 }
 
 function uptimeColor(pct: number): string {
@@ -57,6 +59,20 @@ function ConsumableCell({ detail }: { detail: CLAConsumableDetail }) {
   );
 }
 
+/** Elixirs in a game without a battle / guardian split, where a raider can run several. */
+function ElixirsCell({ elixirs }: { elixirs: CLAConsumableDetail[] }) {
+  if (elixirs.length === 0) return <span className="text-status-bad font-mono">0%</span>;
+  const best = Math.max(...elixirs.map((e) => e.uptimePercent));
+  return (
+    <span title={elixirs.map((e) => `${e.spellName} (${e.uptimePercent.toFixed(0)}%)`).join("\n")}>
+      <span className={`font-mono tabular-nums ${uptimeColor(best)}`}>{best.toFixed(0)}%</span>
+      {elixirs.length > 1 && (
+        <span className="text-xs text-muted-foreground ml-1">&times;{elixirs.length}</span>
+      )}
+    </span>
+  );
+}
+
 /** Average a CLAConsumableRow field across multiple fights */
 function averageConsumables(
   player: CLAPlayerResult,
@@ -68,7 +84,7 @@ function averageConsumables(
       spellName: "", isSuboptimal: false, suboptimalReason: "",
     };
     return {
-      flask: empty, battleElixir: empty, guardianElixir: empty,
+      flask: empty, battleElixir: empty, guardianElixir: empty, elixirs: [],
       food: empty, weaponEnhancement: empty, scrolls: [], averageUptime: 0,
     };
   }
@@ -92,22 +108,20 @@ function averageConsumables(
     };
   };
 
-  const scrollMap = new Map<number, { total: number; count: number; detail: CLAConsumableDetail }>();
-  for (const fd of fightData) {
-    for (const scroll of fd.consumables.scrolls) {
-      const existing = scrollMap.get(scroll.spellId);
-      if (existing) {
-        existing.total += scroll.uptimePercent;
-        existing.count++;
-      } else {
-        scrollMap.set(scroll.spellId, { total: scroll.uptimePercent, count: 1, detail: scroll });
-      }
+  const avgList = (
+    getter: (c: CLAConsumableRow) => CLAConsumableDetail[],
+  ): CLAConsumableDetail[] => {
+    const byId = new Map<number, { total: number; detail: CLAConsumableDetail }>();
+    for (const detail of fightData.flatMap((fd) => getter(fd.consumables))) {
+      const existing = byId.get(detail.spellId);
+      if (existing) existing.total += detail.uptimePercent;
+      else byId.set(detail.spellId, { total: detail.uptimePercent, detail });
     }
-  }
-  const scrolls = Array.from(scrollMap.values()).map((s) => ({
-    ...s.detail,
-    uptimePercent: Math.round((s.total / n) * 10) / 10,
-  }));
+    return Array.from(byId.values()).map(({ total, detail }) => ({
+      ...detail,
+      uptimePercent: Math.round((total / n) * 10) / 10,
+    }));
+  };
 
   const avgUptime =
     fightData.reduce((s, fd) => s + fd.consumables.averageUptime, 0) / n;
@@ -118,24 +132,23 @@ function averageConsumables(
     guardianElixir: avgDetail((c) => c.guardianElixir),
     food: avgDetail((c) => c.food),
     weaponEnhancement: avgDetail((c) => c.weaponEnhancement),
-    scrolls,
+    elixirs: avgList((c) => c.elixirs),
+    scrolls: avgList((c) => c.scrolls),
     averageUptime: Math.round(avgUptime * 10) / 10,
   };
 }
 
+/** Null when the raider took no part in the selected fight. */
 function getPlayerConsumables(
   player: CLAPlayerResult,
   selectedFightId: number | "all",
-): CLAConsumableRow {
-  if (selectedFightId === "all") {
-    return averageConsumables(player);
-  }
-  const fd = player.fightData.find((f) => f.fightId === selectedFightId);
-  return fd?.consumables ?? averageConsumables(player);
+): CLAConsumableRow | null {
+  if (selectedFightId === "all") return averageConsumables(player);
+  return player.fightData.find((f) => f.fightId === selectedFightId)?.consumables ?? null;
 }
 
-export default function CLABuffTable({ players, selectedFightId, wowheadDomain }: Props) {
-  const hasWeaponEnhancements = wowheadDomain !== "mists";
+export default function CLABuffTable({ players, selectedFightId, gameVersion }: Props) {
+  const { hasWeaponEnhancements, splitsElixirs } = getGameVersion(gameVersion);
   const [sortKey, setSortKey] = useState<SortKey>("role");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
 
@@ -149,10 +162,10 @@ export default function CLABuffTable({ players, selectedFightId, wowheadDomain }
   };
 
   const sortedPlayers = useMemo(() => {
-    const withData = players.map((p) => ({
-      player: p,
-      consumables: getPlayerConsumables(p, selectedFightId),
-    }));
+    const withData = players.flatMap((player) => {
+      const consumables = getPlayerConsumables(player, selectedFightId);
+      return consumables ? [{ player, consumables }] : [];
+    });
 
     withData.sort((a, b) => {
       let cmp = 0;
@@ -175,6 +188,9 @@ export default function CLABuffTable({ players, selectedFightId, wowheadDomain }
           break;
         case "guardianElixir":
           cmp = ac.guardianElixir.uptimePercent - bc.guardianElixir.uptimePercent;
+          break;
+        case "elixirs":
+          cmp = ac.elixirs.length - bc.elixirs.length;
           break;
         case "food":
           cmp = ac.food.uptimePercent - bc.food.uptimePercent;
@@ -210,8 +226,14 @@ export default function CLABuffTable({ players, selectedFightId, wowheadDomain }
             />
             <SortableTableHead label="Role" sortKey="role" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} />
             <SortableTableHead label="Flask" sortKey="flask" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} align="center" />
-            <SortableTableHead label="Battle Elixir" sortKey="battleElixir" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} align="center" />
-            <SortableTableHead label="Guard Elixir" sortKey="guardianElixir" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} align="center" />
+            {splitsElixirs ? (
+              <>
+                <SortableTableHead label="Battle Elixir" sortKey="battleElixir" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} align="center" />
+                <SortableTableHead label="Guard Elixir" sortKey="guardianElixir" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} align="center" />
+              </>
+            ) : (
+              <SortableTableHead label="Elixirs" sortKey="elixirs" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} align="center" />
+            )}
             <SortableTableHead label="Food" sortKey="food" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} align="center" />
             {hasWeaponEnhancements && <SortableTableHead label="Wep Enh" sortKey="weaponEnhancement" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} align="center" />}
             <SortableTableHead label="Scrolls" sortKey="scrolls" currentSort={sortKey} currentDir={sortDir} onSort={handleSort} align="center" />
@@ -238,20 +260,30 @@ export default function CLABuffTable({ players, selectedFightId, wowheadDomain }
                   <RoleBadge role={player.role} />
                 </td>
                 <td className="px-3 py-2 text-center">
-                  {!consumables.flask.present && (consumables.battleElixir.present || consumables.guardianElixir.present)
+                  {!consumables.flask.present && (consumables.battleElixir.present || consumables.guardianElixir.present || consumables.elixirs.length > 0)
                     ? <span className="text-muted-foreground/50">—</span>
                     : <ConsumableCell detail={consumables.flask} />}
                 </td>
-                <td className="px-3 py-2 text-center">
-                  {!consumables.battleElixir.present && consumables.flask.present
-                    ? <span className="text-muted-foreground/50">—</span>
-                    : <ConsumableCell detail={consumables.battleElixir} />}
-                </td>
-                <td className="px-3 py-2 text-center">
-                  {!consumables.guardianElixir.present && consumables.flask.present
-                    ? <span className="text-muted-foreground/50">—</span>
-                    : <ConsumableCell detail={consumables.guardianElixir} />}
-                </td>
+                {splitsElixirs ? (
+                  <>
+                    <td className="px-3 py-2 text-center">
+                      {!consumables.battleElixir.present && consumables.flask.present
+                        ? <span className="text-muted-foreground/50">—</span>
+                        : <ConsumableCell detail={consumables.battleElixir} />}
+                    </td>
+                    <td className="px-3 py-2 text-center">
+                      {!consumables.guardianElixir.present && consumables.flask.present
+                        ? <span className="text-muted-foreground/50">—</span>
+                        : <ConsumableCell detail={consumables.guardianElixir} />}
+                    </td>
+                  </>
+                ) : (
+                  <td className="px-3 py-2 text-center">
+                    {consumables.elixirs.length === 0 && consumables.flask.present
+                      ? <span className="text-muted-foreground/50">—</span>
+                      : <ElixirsCell elixirs={consumables.elixirs} />}
+                  </td>
+                )}
                 <td className="px-3 py-2 text-center">
                   <ConsumableCell detail={consumables.food} />
                 </td>
