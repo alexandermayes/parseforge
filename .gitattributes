@@ -1,0 +1,2 @@
+# Keep Unix line endings on every OS: scripts and tests read these files byte for byte.
+* text=auto eol=lf
