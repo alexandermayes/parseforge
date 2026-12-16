@@ -1,6 +1,6 @@
 # ParseForge
 
-Analyze your WoW Classic raid logs. Paste a Warcraft Logs report URL and get actionable feedback on DPS, gear, consumables, and more — compared against top-ranked players.
+Analyze your WoW Forever and WoW Classic raid logs. Paste a Warcraft Logs report URL and get actionable feedback on DPS, gear, consumables, and more — compared against top-ranked players.
 
 **[parseforge.gg](https://parseforge.gg)**
 

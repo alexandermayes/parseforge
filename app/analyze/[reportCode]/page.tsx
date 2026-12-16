@@ -3,19 +3,13 @@ import { notFound } from "next/navigation";
 import AnalyzeClient from "./AnalyzeClient";
 import ReportSummary from "./ReportSummary";
 import { getReportMeta, announceAnalyzeRender } from "@/lib/report-meta";
+import { reportHeadline, reportPageTitle, reportSubject } from "@/lib/report-title";
 
 type Params = Promise<{ reportCode: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 function first(v: string | string[] | undefined): string | undefined {
   return Array.isArray(v) ? v[0] : v;
-}
-
-// WCL report titles are user-supplied and often junk ("??", blank) — fall back
-// to the zone so titles/headings never show noise.
-function headlineFor(title: string, zone: string): string {
-  const t = title?.trim();
-  return t && !/^[?\s.]+$/.test(t) ? t : zone;
 }
 
 // generateMetadata fetches report meta via the request-cached getReportMeta, so
@@ -45,7 +39,7 @@ export async function generateMetadata({
   const canonical = `https://parseforge.gg/analyze/${reportCode}`;
 
   const generic =
-    "WoW Classic raid performance analysis — DPS percentiles, gear audits, buff tracking, and improvement suggestions.";
+    "WoW Forever and Classic raid performance analysis: DPS percentiles, gear audits, buff tracking, and improvement suggestions.";
 
   if (result.status !== "ok") {
     return {
@@ -69,9 +63,8 @@ export async function generateMetadata({
   }
 
   const { meta } = result;
-  const headline = headlineFor(meta.title, meta.zone);
-  const title = `${headline} — WoW Classic Raid Analysis`;
-  const description = `Player-by-player analysis of ${headline} in ${meta.zone} — DPS/HPS percentiles, gear and enchant audits, buff uptime, and improvement tips for ${meta.players.length} raiders.`;
+  const title = reportPageTitle(meta);
+  const description = `Player-by-player analysis of ${reportSubject(meta)}: DPS/HPS percentiles, gear and enchant audits, buff uptime, and improvement tips for ${meta.players.length} raiders.`;
 
   return {
     title,
@@ -86,7 +79,7 @@ export async function generateMetadata({
       url: canonical,
       title,
       description,
-      images: [{ url: ogUrl, width: 1200, height: 630, alt: `${headline} raid analysis` }],
+      images: [{ url: ogUrl, width: 1200, height: 630, alt: `${reportHeadline(meta)} raid analysis` }],
     },
     twitter: {
       card: "summary_large_image",

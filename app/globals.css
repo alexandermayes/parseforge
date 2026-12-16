@@ -109,17 +109,6 @@
     transform: translateZ(0) rotate(360deg);
     }
   }
-  --animate-meteor: meteor 5s linear infinite
-;
-  @keyframes meteor {
-  0% {
-    transform: rotate(var(--angle)) translateX(0);
-    opacity: 1;}
-  70% {
-    opacity: 1;}
-  100% {
-    transform: rotate(var(--angle)) translateX(-500px);
-    opacity: 0;}}
   --animate-shiny-text: shiny-text 8s infinite;
   @keyframes shiny-text {
   0%, 90%, 100% {
@@ -406,17 +395,6 @@
 
 /* ─── Progress Bar Utilities ───────────────────────────────────────── */
 
-.bar-track {
-  width: 100%;
-  border-radius: 9999px;
-  background: var(--surface-2);
-  overflow: hidden;
-}
-
-.bar-primary {
-  height: 0.625rem; /* h-2.5 */
-}
-
 .bar-sm {
   height: 0.375rem; /* h-1.5 */
 }
@@ -433,14 +411,6 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
-}
-
-.surface-card-elevated {
-  background: color-mix(in oklch, var(--surface-1) 80%, transparent);
-  backdrop-filter: blur(20px);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-elevated);
 }
 
 /* ─── Transition Standard ──────────────────────────────────────────── */
@@ -474,13 +444,6 @@
   background-clip: text;
 }
 
-.text-gradient-arcane {
-  background: linear-gradient(135deg, var(--arcane-from), var(--arcane-to));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
 /* ─── Gradient Backgrounds ──────────────────────────────────────────── */
 
 .bg-gradient-gold {
@@ -492,18 +455,6 @@
 }
 
 /* ─── Glow Effects ──────────────────────────────────────────────────── */
-
-.glow-gold {
-  box-shadow: 0 0 24px var(--glow-gold), 0 0 48px oklch(from var(--glow-gold) l c h / 15%);
-}
-
-.glow-gold-sm {
-  box-shadow: 0 0 12px oklch(from var(--glow-gold) l c h / 20%);
-}
-
-.glow-arcane {
-  box-shadow: 0 0 24px var(--glow-arcane), 0 0 48px oklch(from var(--glow-arcane) l c h / 15%);
-}
 
 .glow-border-gold {
   border-color: var(--gold-from) !important;
@@ -573,30 +524,6 @@
   z-index: 50 !important;
 }
 
-/* ─── Hero Glow ─────────────────────────────────────────────────────── */
-
-.hero-glow {
-  position: relative;
-}
-
-.hero-glow::before {
-  content: "";
-  position: absolute;
-  top: -120px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 600px;
-  height: 400px;
-  background: radial-gradient(ellipse at center, oklch(from var(--glow-gold) l c h / 12%) 0%, oklch(from var(--glow-arcane) l c h / 6%) 40%, transparent 70%);
-  pointer-events: none;
-  z-index: 0;
-}
-
-.hero-glow > * {
-  position: relative;
-  z-index: 1;
-}
-
 /* ─── Tab Active Gold ───────────────────────────────────────────────── */
 
 .tab-active-gold {
@@ -625,22 +552,7 @@
   background: linear-gradient(90deg, oklch(from var(--status-info) calc(l - 0.05) c h), oklch(from var(--status-info) calc(l + 0.05) c h));
 }
 
-.progress-gradient-arcane {
-  background: linear-gradient(90deg, var(--arcane-from), var(--arcane-to));
-}
-
 /* ─── Keyframes ─────────────────────────────────────────────────────── */
-
-@keyframes fade-in-up {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
 
 @keyframes fade-in {
   from { opacity: 0; }
@@ -656,20 +568,7 @@
   }
 }
 
-@keyframes glow-pulse {
-  0%, 100% {
-    box-shadow: 0 0 12px oklch(from var(--glow-gold) l c h / 20%);
-  }
-  50% {
-    box-shadow: 0 0 24px oklch(from var(--glow-gold) l c h / 40%);
-  }
-}
-
 /* ─── Animation Classes ─────────────────────────────────────────────── */
-
-.animate-fade-in-up {
-  animation: fade-in-up 0.5s ease-out both;
-}
 
 .animate-fade-in {
   animation: fade-in 0.3s ease-out both;
@@ -684,4 +583,20 @@
   );
   background-size: 200% 100%;
   animation: shimmer 1.5s ease-in-out infinite;
+}
+
+/* ─── Reduced Motion ────────────────────────────────────────────────── */
+
+/* Visitors who ask their system for less motion get the finished state with no
+   movement. Animations run from JavaScript honour the same setting through
+   MotionConfig in app/components/ThemeProvider.tsx. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

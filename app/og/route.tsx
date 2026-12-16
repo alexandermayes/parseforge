@@ -2,7 +2,9 @@ import { ImageResponse } from "next/og";
 import type { NextRequest } from "next/server";
 import { CLASS_COLORS_HEX } from "@/lib/constants";
 import { isValidReportCode } from "@/lib/api-utils";
-import { formatFightTime } from "@/lib/utils";
+import { getGameVersion } from "@/lib/game-versions";
+import { reportHeadline } from "@/lib/report-title";
+import { formatBossPercent, formatFightTime } from "@/lib/utils";
 import type { AnalysisResult, ReportMeta, RaidOverviewResult, AwardsResult } from "@/lib/wcl-types";
 import { computeAwards, MIN_AWARDS_FOR_CARD } from "@/lib/awards-engine";
 
@@ -100,7 +102,8 @@ function PlayerCard({ data, outcome }: { data: AnalysisResult; outcome: PlayerCa
   const grade = data.metricPercentiles?.overallGrade ?? "—";
   const gradeColor = GRADE_HEX[grade] ?? MUTED;
   const score = data.metricPercentiles?.overallScore ?? 0;
-  const pct = Math.round(data.dps?.percentile ?? 0);
+  // Null when Warcraft Logs has not ranked the parse. Never shown as a zero.
+  const percentile = data.dps?.percentile ?? null;
   const dps = data.dps?.playerDps ?? 0;
   const unit = data.playerRole === "healer" ? "HPS" : "DPS";
 
@@ -109,7 +112,9 @@ function PlayerCard({ data, outcome }: { data: AnalysisResult; outcome: PlayerCa
   const compLabel =
     data.topPlayersCount > 1
       ? `vs top ${data.topPlayersCount} ${data.playerSpec} ${data.playerClass}s`
-      : `vs #1 ${data.topPlayerName}`;
+      : data.topPlayersCount === 1
+        ? `vs #1 ${data.topPlayerName}`
+        : getGameVersion(data.gameVersion).label;
 
   // The one proof line. Reads only data.healer (already computed by
   // lib/healer-metrics.ts) or the shared metricPercentiles entry — never a
@@ -160,7 +165,7 @@ function PlayerCard({ data, outcome }: { data: AnalysisResult; outcome: PlayerCa
                     background: "#f871711a",
                   }}
                 >
-                  {`WIPE ${Math.round(outcome.bossPercentage / 100)}%`}
+                  {`WIPE ${formatBossPercent(outcome.bossPercentage)}`}
                 </div>
               )
             )}
@@ -179,7 +184,9 @@ function PlayerCard({ data, outcome }: { data: AnalysisResult; outcome: PlayerCa
             </div>
             <div style={{ display: "flex", flexDirection: "column" }}>
               <span style={{ fontSize: "20px", color: FAINT }}>Percentile</span>
-              <span style={{ fontSize: "48px", fontWeight: 700, color: gradeColor }}>{pct}</span>
+              <span style={{ fontSize: "48px", fontWeight: 700, color: percentile === null ? MUTED : gradeColor }}>
+                {percentile ?? "Not ranked"}
+              </span>
             </div>
           </div>
           <div style={{ display: "flex", gap: "28px", marginTop: "20px", fontSize: "22px", color: MUTED, whiteSpace: "nowrap" }}>
@@ -279,7 +286,7 @@ function AwardsCard({ awards }: { awards: AwardsResult }) {
                   border: "2px solid #f8717166",
                 }}
               >
-                {`WIPE ${(outcome.bossPercentage / 100).toFixed(1)}%`}
+                {`WIPE ${formatBossPercent(outcome.bossPercentage)}`}
               </div>
             )
           )}
@@ -339,13 +346,12 @@ function AwardsCard({ awards }: { awards: AwardsResult }) {
 }
 
 function ReportCard({ meta, reportCode }: { meta: ReportMeta | null; reportCode: string }) {
-  // WCL report titles are user-supplied and often junk ("??", blank). Fall back
-  // to the zone, then a generic label, so the card never shows noise.
-  const rawTitle = meta?.title?.trim();
-  const hasTitle = !!rawTitle && !/^[?\s.]+$/.test(rawTitle);
   const headline =
-    hasTitle ? rawTitle! : meta?.zone?.trim() || (reportCode ? `Report ${reportCode}` : "WoW Classic Raid Log");
-  const subtitle = hasTitle ? meta?.zone?.trim() : undefined;
+    (meta && reportHeadline(meta)) || (reportCode ? `Report ${reportCode}` : "WoW Raid Log Analysis");
+  const game = meta ? getGameVersion(meta.gameVersion).label : undefined;
+  const subtitle = [meta?.zone, game]
+    .filter((part, i, all) => part && part !== headline && all.indexOf(part) === i)
+    .join(" · ");
   return (
     <Shell>
       <div style={{ display: "flex", flex: 1, flexDirection: "column", justifyContent: "center", gap: "16px" }}>
@@ -379,6 +385,9 @@ function ReportCard({ meta, reportCode }: { meta: ReportMeta | null; reportCode:
 export async function GET(request: NextRequest) {
   const size = { width: 1200, height: 630 };
   const headers = { "cache-control": "public, max-age=600, s-maxage=600, stale-while-revalidate=86400" };
+  // A card drawn because something failed must not be what everyone who shares
+  // the link sees for the next day.
+  const fallbackHeaders = { "cache-control": "public, max-age=60, s-maxage=60" };
 
   try {
     const { searchParams } = new URL(request.url);
@@ -453,9 +462,13 @@ export async function GET(request: NextRequest) {
 
     // Otherwise (raid/cla view, or analysis unavailable): report-level card.
     const meta = await fetchJson<ReportMeta>(`${origin}/api/report/${reportCode}`);
-    return new ImageResponse(<ReportCard meta={meta} reportCode={reportCode} />, { ...size, headers });
+    const wantedScorecard = view === "awards" || Number.isInteger(sourceId);
+    return new ImageResponse(<ReportCard meta={meta} reportCode={reportCode} />, {
+      ...size,
+      headers: meta && !wantedScorecard ? headers : fallbackHeaders,
+    });
   } catch {
     // Never fail an unfurl — fall back to a branded report card.
-    return new ImageResponse(<ReportCard meta={null} reportCode="" />, { ...size, headers });
+    return new ImageResponse(<ReportCard meta={null} reportCode="" />, { ...size, headers: fallbackHeaders });
   }
 }

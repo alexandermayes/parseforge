@@ -1,22 +1,13 @@
 import Link from "next/link";
 import { LandingHero } from "./components/LandingHero";
 import FeaturedReports from "./components/FeaturedReports";
+import { SUPPORTED_GAMES_TEXT } from "@/lib/game-versions";
+import { GUIDES, guidePath } from "@/lib/guides";
 
 // ISR: regenerate hourly so the server-rendered report links below stay fresh
 // without a redeploy, and so the WCL meta fan-out in FeaturedReports runs at most
 // once per hour rather than per request.
 export const revalidate = 3600;
-
-// Direct homepage → guide-article links. The Navbar only links the /guides hub;
-// linking each article from the site's highest-authority page passes authority
-// straight to the individual guides so the thinner ones get indexed.
-const GUIDES = [
-  { href: "/guides/how-to-analyze-wow-classic-logs", title: "How to Analyze WoW Classic Logs" },
-  { href: "/guides/improve-dps-wow-classic", title: "How to Improve Your DPS in WoW Classic" },
-  { href: "/guides/raid-preparation-checklist", title: "WoW Classic Raid Preparation Checklist" },
-  { href: "/guides/wow-classic-loot-council-tools", title: "Best Loot Council Tools for WoW Classic" },
-  { href: "/guides/warcraft-logs-vs-parseforge", title: "Warcraft Logs vs ParseForge" },
-];
 
 const jsonLd = {
   "@context": "https://schema.org",
@@ -24,7 +15,7 @@ const jsonLd = {
   name: "ParseForge",
   url: "https://parseforge.gg",
   description:
-    "Free WoW Classic log analyzer. Compare your raid performance against top-ranked players — DPS, gear, consumables, buffs, and talents.",
+    "Free WoW Forever, Classic and TBC log analyzer. Compare your raid performance against top-ranked players: DPS, gear, consumables, buffs, and talents.",
   applicationCategory: "GameApplication",
   operatingSystem: "Any",
   offers: {
@@ -60,9 +51,9 @@ export default function Home() {
           <p className="text-sm text-muted-foreground leading-relaxed">
             ParseForge analyzes your Warcraft Logs reports and compares your
             performance against top-ranked players on every boss fight. Paste any
-            WoW Classic report URL to get a full performance breakdown — DPS
-            percentile, gear audit, consumable tracking, buff uptime, talent
-            comparison, and cast efficiency.
+            WoW Forever or WoW Classic report URL to get a full performance
+            breakdown: DPS percentile, gear audit, consumable tracking, buff
+            uptime, talent comparison, and cast efficiency.
           </p>
         </div>
 
@@ -85,6 +76,20 @@ export default function Home() {
 
         <div className="space-y-3">
           <h2 className="text-lg font-semibold text-foreground">
+            WoW Forever Raid Logs
+          </h2>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            Raiding Onyxia&apos;s Lair, Hyjal Summit or The Barrow Deeps? The{" "}
+            <Link href="/wow-forever" className="text-gold-from hover:underline">
+              WoW Forever log analyzer
+            </Link>{" "}
+            uses the game&apos;s own enchants, consumables and talents, down to
+            the new neck enchants.
+          </p>
+        </div>
+
+        <div className="space-y-3">
+          <h2 className="text-lg font-semibold text-foreground">
             TBC Raid Audit
           </h2>
           <p className="text-sm text-muted-foreground leading-relaxed">
@@ -100,11 +105,11 @@ export default function Home() {
 
         <div className="space-y-3">
           <h2 className="text-lg font-semibold text-foreground">
-            Supported Versions
+            Supported Games
           </h2>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Classic Era, Season of Discovery, The Burning Crusade, Wrath of the
-            Lich King, Cataclysm Classic, and Anniversary realms.
+            {SUPPORTED_GAMES_TEXT}. ParseForge reads the game from the log, so
+            there is nothing to select.
           </p>
         </div>
 
@@ -114,9 +119,9 @@ export default function Home() {
           <h2 className="text-lg font-semibold text-foreground">Guides</h2>
           <ul className="space-y-2 text-sm leading-relaxed">
             {GUIDES.map((g) => (
-              <li key={g.href}>
+              <li key={g.slug}>
                 <Link
-                  href={g.href}
+                  href={guidePath(g)}
                   className="text-gold-from hover:underline"
                 >
                   {g.title}

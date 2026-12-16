@@ -1,4 +1,6 @@
 import { classColor } from "@/lib/constants";
+import { buildLogsUrl } from "@/lib/game-versions";
+import { reportPageTitle, reportSubject } from "@/lib/report-title";
 import type { ReportMeta } from "@/lib/wcl-types";
 
 function formatDuration(ms: number): string {
@@ -34,9 +36,6 @@ export default function ReportSummary({
   const bosses = meta.fights;
   const kills = bosses.filter((f) => f.kill).length;
   const combatMs = bosses.reduce((sum, f) => sum + (f.duration || 0), 0);
-  const rawTitle = meta.title?.trim();
-  const hasTitle = !!rawTitle && !/^[?\s.]+$/.test(rawTitle);
-  const headline = hasTitle ? rawTitle! : meta.zone;
 
   return (
     <section
@@ -45,12 +44,11 @@ export default function ReportSummary({
     >
       <div className="space-y-2">
         <h2 className="text-heading-sm text-foreground">
-          {headline} — WoW Classic raid analysis
+          {reportPageTitle(meta)}
         </h2>
         <p className="text-muted-foreground max-w-2xl">
           Performance analysis of{" "}
-          <span className="text-foreground">{headline}</span> in {meta.zone},
-          logged by {meta.owner}. This report covers {bosses.length}{" "}
+          <span className="text-foreground">{reportSubject(meta)}</span>, logged by {meta.owner}. This report covers {bosses.length}{" "}
           {bosses.length === 1 ? "encounter" : "encounters"}
           {bosses.length > 0 && <> ({kills} killed)</>} and {meta.players.length}{" "}
           {meta.players.length === 1 ? "raider" : "raiders"}. ParseForge compares
@@ -104,7 +102,7 @@ export default function ReportSummary({
       <p className="text-xs text-muted-foreground">
         Source:{" "}
         <a
-          href={`https://classic.warcraftlogs.com/reports/${reportCode}`}
+          href={buildLogsUrl(meta.gameVersion, reportCode)}
           target="_blank"
           rel="noopener noreferrer"
           className="text-gold-from hover:underline"

@@ -1,20 +1,12 @@
-import type { Metadata } from "next";
 import Link from "next/link";
+import { pageMetadata } from "@/lib/page-metadata";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: "How to Improve Your DPS in WoW Classic",
   description:
-    "Practical tips to increase your DPS in WoW Classic raids — consumables, enchants, rotation, buff uptime, and how to benchmark against top players with ParseForge.",
-  alternates: {
-    canonical: "https://parseforge.gg/guides/improve-dps-wow-classic",
-  },
-  openGraph: {
-    title: "How to Improve Your DPS in WoW Classic | ParseForge",
-    description:
-      "Practical tips to increase your DPS in WoW Classic raids — consumables, enchants, rotation, and benchmarking.",
-    url: "https://parseforge.gg/guides/improve-dps-wow-classic",
-  },
-};
+    "Practical tips to increase your DPS in WoW Classic and WoW Forever raids: consumables, enchants, rotation, buff uptime, and how to benchmark against top players.",
+  path: "/guides/improve-dps-wow-classic",
+});
 
 const breadcrumbJsonLd = {
   "@context": "https://schema.org",
@@ -60,9 +52,9 @@ export default function ImproveDpsGuide() {
             How to Improve Your DPS in WoW Classic
           </h1>
           <p className="text-muted-foreground text-lg">
-            Parsing higher in WoW Classic isn&apos;t just about mashing buttons
-            faster. Most DPS gains come from preparation, uptime, and
-            eliminating mistakes — not raw skill.
+            Parsing higher in WoW Classic or WoW Forever isn&apos;t just about
+            mashing buttons faster. Most DPS gains come from preparation, uptime,
+            and eliminating mistakes, not raw skill.
           </p>
         </header>
 
@@ -87,8 +79,8 @@ export default function ImproveDpsGuide() {
             Missing enchants and empty gem sockets are the most common
             performance leaks. Even temporary gear should be enchanted if
             you&apos;re raiding with it. ParseForge&apos;s gear audit flags
-            every empty slot and mismatched gem color so nothing slips through
-            the cracks.
+            every missing enchant, empty socket, and gem that doesn&apos;t suit
+            your role. WoW Forever has no gems, but it does have neck enchants.
           </p>
         </section>
 
@@ -124,8 +116,8 @@ export default function ImproveDpsGuide() {
           </h2>
           <p className="text-muted-foreground leading-relaxed">
             Off-meta talent builds can cost you several percent of DPS.
-            ParseForge compares your talents against the consensus build used by
-            top players for your spec and encounter. One misplaced talent point
+            ParseForge compares your talents with the builds top players of your
+            spec used on the same encounter. One misplaced talent point
             usually isn&apos;t a dealbreaker, but a fundamentally different build
             can be.
           </p>
@@ -138,8 +130,9 @@ export default function ImproveDpsGuide() {
           <p className="text-muted-foreground leading-relaxed">
             Class buffs, debuffs on the boss, and self-buffs all need to stay
             active. A Warlock who lets Curse of Elements drop, or a Warrior who
-            forgets Battle Shout, hurts the entire raid. Track your uptime
-            in ParseForge to see exactly when buffs fell off and why.
+            forgets Battle Shout, hurts the entire raid. ParseForge puts your
+            uptime next to the top players&apos; so you can see which buffs you
+            let drop.
           </p>
         </section>
 
@@ -173,12 +166,12 @@ export default function ImproveDpsGuide() {
           <ul className="space-y-1.5 text-sm">
             <li>
               <Link href="/guides/how-to-analyze-wow-classic-logs" className="text-gold-from hover:underline">
-                How to Analyze WoW Classic Logs
+                How to Analyze WoW Forever &amp; Classic Logs
               </Link>
             </li>
             <li>
               <Link href="/guides/raid-preparation-checklist" className="text-gold-from hover:underline">
-                WoW Classic Raid Preparation Checklist
+                WoW Forever &amp; Classic Raid Preparation Checklist
               </Link>
             </li>
           </ul>

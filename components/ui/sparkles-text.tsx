@@ -1,6 +1,6 @@
 "use client"
 
-import { CSSProperties, ReactElement, useEffect, useState } from "react"
+import { CSSProperties, useEffect, useState } from "react"
 import { motion } from "motion/react"
 
 import { cn } from "@/lib/utils"
@@ -19,7 +19,7 @@ const Sparkle: React.FC<Sparkle> = ({ id, x, y, color, delay, scale }) => {
   return (
     <motion.svg
       key={id}
-      className="pointer-events-none absolute z-20"
+      className="motion-reduce:hidden pointer-events-none absolute z-20"
       initial={{ opacity: 0, left: x, top: y }}
       animate={{
         opacity: [0, 1, 0],
@@ -40,13 +40,8 @@ const Sparkle: React.FC<Sparkle> = ({ id, x, y, color, delay, scale }) => {
 }
 
 interface SparklesTextProps {
-  /**
-   * @default <div />
-   * @type ReactElement
-   * @description
-   * The component to be rendered as the text
-   * */
-  as?: ReactElement
+  /** Element to render, so a title can be a real heading. */
+  as?: "div" | "h1"
 
   /**
    * @default ""
@@ -85,6 +80,7 @@ interface SparklesTextProps {
 }
 
 export const SparklesText: React.FC<SparklesTextProps> = ({
+  as: Tag = "div",
   children,
   colors = { first: "#9E7AFF", second: "#FE8BBB" },
   className,
@@ -129,7 +125,7 @@ export const SparklesText: React.FC<SparklesTextProps> = ({
   }, [colors.first, colors.second, sparklesCount])
 
   return (
-    <div
+    <Tag
       className={cn("text-6xl font-bold", className)}
       {...props}
       style={
@@ -145,6 +141,6 @@ export const SparklesText: React.FC<SparklesTextProps> = ({
         ))}
         <strong>{children}</strong>
       </span>
-    </div>
+    </Tag>
   )
 }

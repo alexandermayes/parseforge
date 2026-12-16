@@ -433,6 +433,8 @@ Plans:
 **Plans**: TBD
 **UI hint**: no
 
+**Superseded (2026-12-16)**: Forever launched before this phase ran, so `feat/wow-forever` delivered full support directly: detection, generated data, engines, pages and bot. Criteria 2–5 are met by that work (the PostHog property is named `game_version`). Criterion 1, the unblock detector, is moot: the zones exist. See `.planning/todos/completed/wow-forever-support.md` for what is still open.
+
 **Notes**: Deliberately data-free — no `game-data.forever.ts` is written by default (`--enable-forever` flag only). R0-2's fixtures extension and F0-1's probe are **one script, two consumers** (see PARSEFORGE-RANKINGS-SPEC §7 R0-2); if Phase 4 lands R0-2 first, F0-1 extends it rather than duplicating it.
 
 ## Progress

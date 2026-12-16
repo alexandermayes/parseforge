@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getRecentReports } from "@/lib/kv-cache";
 import { getReportMeta } from "@/lib/report-meta";
 import { DEMO_REPORT } from "@/lib/demo-report";
+import { reportPageTitle } from "@/lib/report-title";
 
 // Server-rendered list of public report pages, so crawlers reach `/analyze/*`
 // from the homepage (the client `RecentReports` in the hero is localStorage-only
@@ -15,13 +16,6 @@ const MAX_SHOWN = 5;
 // Over-fetch candidates so transient meta failures don't shrink the list below
 // MAX_SHOWN when there are enough reports to fill it.
 const MAX_ATTEMPTS = MAX_SHOWN + 2;
-
-// WCL report titles are user-supplied and often junk ("??", blank) — fall back
-// to the zone so anchor text never shows noise. Mirrors the analyze page.
-function headline(title: string, zone: string): string {
-  const t = title?.trim();
-  return t && !/^[?\s.]+$/.test(t) ? t : zone;
-}
 
 export default async function FeaturedReports() {
   const recent = await getRecentReports(MAX_ATTEMPTS * 2);
@@ -50,9 +44,7 @@ export default async function FeaturedReports() {
         Recently Analyzed Reports
       </h2>
       <div className="grid gap-2">
-        {shown.map(({ code, meta }) => {
-          const h = headline(meta.title, meta.zone);
-          return (
+        {shown.map(({ code, meta }) => (
             <Link
               key={code}
               href={`/analyze/${code}`}
@@ -60,7 +52,7 @@ export default async function FeaturedReports() {
             >
               <div className="min-w-0">
                 <p className="text-sm font-medium truncate">
-                  {h} — WoW Classic Raid Analysis
+                  {reportPageTitle(meta)}
                 </p>
                 <p className="text-caption text-muted-foreground truncate">
                   {meta.zone} &middot; {meta.players.length} raiders
@@ -70,8 +62,7 @@ export default async function FeaturedReports() {
                 View &rarr;
               </span>
             </Link>
-          );
-        })}
+        ))}
       </div>
     </div>
   );

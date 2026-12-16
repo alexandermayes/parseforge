@@ -12,6 +12,7 @@
  * awards, so the card is referenced, never rebuilt (see lib/awards-engine.ts).
  */
 
+import { getGameVersion, reportGameVersion } from "@/lib/game-versions";
 import { usingSharedCache, markAnnouncedOnce } from "@/lib/kv-cache";
 import { logEvent } from "@/lib/observability";
 import { buildDiscordAnnounceUrl, buildAwardsOgPath } from "@/lib/share-links";
@@ -23,9 +24,9 @@ import type { WCLFight, WCLReportData } from "@/lib/wcl-types";
 const PROD_ORIGIN = "https://parseforge.gg";
 
 /**
- * Decimal equivalent of the brand gold `#D4A843` that app/og/route.tsx's
- * GOLD constant already uses. Keep these two paired — if the brand hex ever
- * changes, update both.
+ * Decimal equivalent of the brand gold that app/og/route.tsx's GOLD constant
+ * already uses. Keep these two paired — if the brand hex ever changes, update
+ * both.
  */
 export const ANNOUNCE_EMBED_COLOR = 0xd4a843;
 
@@ -97,7 +98,8 @@ export function buildAnnouncementEmbed({
   report: WCLReportData;
   fight: WCLFight;
 }): DiscordEmbed {
-  const zone = report.zone?.name ?? "Unknown zone";
+  // Dungeon-only logs have no zone; name the game instead.
+  const zone = report.zone?.name ?? getGameVersion(reportGameVersion(report)).label;
   return {
     title: fight.name,
     url: buildDiscordAnnounceUrl(PROD_ORIGIN, { reportCode: code, fightId: fight.id }),

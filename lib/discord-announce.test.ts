@@ -130,10 +130,13 @@ describe("buildAnnouncementEmbed", () => {
     expect(wipeEmbed.footer.text).toBe("Gruul's Lair · Wipe");
   });
 
-  it("falls back to 'Unknown zone' when the report carries no zone name", () => {
-    const noZoneReport = makeReport([killFight], { zone: undefined as unknown as WCLReportData["zone"] });
+  it("names the game when the report carries no zone, as dungeon logs do", () => {
+    const noZoneReport = makeReport([killFight], {
+      zone: null as unknown as WCLReportData["zone"],
+      masterData: { gameVersion: 7 } as WCLReportData["masterData"],
+    });
     const embed = buildAnnouncementEmbed({ code: "ABC123XYZ0", report: noZoneReport, fight: killFight });
-    expect(embed.footer.text).toBe("Unknown zone · Kill");
+    expect(embed.footer.text).toBe("WoW Forever · Kill");
   });
 
   it("url ends with ref=discord and image.url contains view=awards, neither carrying source or tab", () => {

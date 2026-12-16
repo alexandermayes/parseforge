@@ -147,6 +147,10 @@ export const GAME_VERSIONS: Record<GameVersionId, GameVersion> = {
   },
 };
 
+/** Every game the site covers, the way raiders name them. */
+export const SUPPORTED_GAMES_TEXT =
+  "WoW Forever, Classic Era, Season of Discovery, The Burning Crusade, Wrath of the Lich King, Cataclysm, Mists of Pandaria, and Anniversary realms";
+
 export function isGameVersionId(value: unknown): value is GameVersionId {
   return typeof value === "string" && Object.hasOwn(GAME_VERSIONS, value);
 }

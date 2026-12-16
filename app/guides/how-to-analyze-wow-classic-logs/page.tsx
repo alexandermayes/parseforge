@@ -1,21 +1,14 @@
-import type { Metadata } from "next";
 import Link from "next/link";
+import { pageMetadata } from "@/lib/page-metadata";
 
-export const metadata: Metadata = {
-  title: "How to Read Your WoW Classic & TBC Logs",
+export const metadata = pageMetadata({
+  title: "How to Read WoW Forever, Classic & TBC Logs",
   description:
     "Confused by your Warcraft Logs report? A 7-step walkthrough: read your DPS and HPS parses, then audit gear, enchants, gems, consumables, and raid buffs.",
-  alternates: {
-    canonical:
-      "https://parseforge.gg/guides/how-to-analyze-wow-classic-logs",
-  },
-  openGraph: {
-    title: "How to Analyze WoW Classic & TBC Logs | ParseForge",
-    description:
-      "Step-by-step guide to reading Warcraft Logs reports for Classic & TBC and turning raw parses into actionable raid improvements.",
-    url: "https://parseforge.gg/guides/how-to-analyze-wow-classic-logs",
-  },
-};
+  path: "/guides/how-to-analyze-wow-classic-logs",
+  shareDescription:
+    "Step-by-step guide to reading Warcraft Logs reports for WoW Forever, Classic and TBC, and turning raw parses into raid improvements.",
+});
 
 const breadcrumbJsonLd = {
   "@context": "https://schema.org",
@@ -36,7 +29,7 @@ const breadcrumbJsonLd = {
     {
       "@type": "ListItem",
       position: 3,
-      name: "How to Analyze WoW Classic Logs",
+      name: "How to Analyze WoW Forever & Classic Logs",
       item: "https://parseforge.gg/guides/how-to-analyze-wow-classic-logs",
     },
   ],
@@ -58,7 +51,7 @@ export default function AnalyzeLogsGuide() {
             &larr; All Guides
           </Link>
           <h1 className="text-3xl font-bold tracking-tight text-gradient-gold">
-            How to Analyze WoW Classic Logs
+            How to Analyze WoW Forever &amp; Classic Logs
           </h1>
           <p className="text-muted-foreground text-lg">
             Warcraft Logs captures everything that happens in a raid, but raw
@@ -89,9 +82,9 @@ export default function AnalyzeLogsGuide() {
             before the raid, then upload the file after. You&apos;ll get a
             unique report URL like{" "}
             <code className="rounded bg-surface-2 px-1.5 py-0.5 text-sm">
-              classic.warcraftlogs.com/reports/abc123
-            </code>
-            .
+              forever.warcraftlogs.com/reports/abc123
+            </code>{" "}
+            (or classic.warcraftlogs.com for Classic, TBC and later).
           </p>
         </section>
 
@@ -104,9 +97,9 @@ export default function AnalyzeLogsGuide() {
             <Link href="/" className="text-gold-from hover:underline">
               parseforge.gg
             </Link>{" "}
-            and paste your report URL. ParseForge pulls your data from the
-            Warcraft Logs API and immediately starts comparing your performance
-            against top-ranked players for every boss fight in the report.
+            and paste your report URL. ParseForge reads which game it came from,
+            then compares your performance with the top-ranked players on every
+            boss fight in the report.
           </p>
         </section>
 
@@ -117,7 +110,7 @@ export default function AnalyzeLogsGuide() {
           <p className="text-muted-foreground leading-relaxed">
             Use the fight selector to choose a boss encounter, then pick your
             character from the raid roster. ParseForge focuses the analysis on
-            your performance for that specific kill.
+            your performance on that specific pull.
           </p>
         </section>
 
@@ -126,11 +119,11 @@ export default function AnalyzeLogsGuide() {
             Step 4: Read the DPS &amp; HPS Analysis
           </h2>
           <p className="text-muted-foreground leading-relaxed">
-            The summary tab shows your DPS or HPS compared to the median and
-            top-performing players for your class and spec on that encounter.
-            Percentile rankings tell you where you stand relative to all logged
-            kills — a 50th-percentile parse means half of players did more
-            damage and half did less.
+            The player tab shows your DPS or HPS next to the top-ranked players
+            of your class and spec on that encounter. The percentile comes from
+            Warcraft Logs and tells you where you stand among everyone who logged
+            a kill: at the 50th, half of players did more damage and half did
+            less. Wipes are not ranked, so they have no percentile.
           </p>
         </section>
 
@@ -140,10 +133,11 @@ export default function AnalyzeLogsGuide() {
           </h2>
           <p className="text-muted-foreground leading-relaxed">
             The gear audit compares every slot of your equipment against what
-            top players use. Missing enchants, empty gem sockets, and mismatched
-            gem colors are flagged instantly. This is often the fastest way to
-            find free performance — a missing enchant on gloves can cost you
-            hundreds of DPS for virtually no effort to fix.
+            top players use. Missing enchants, empty gem sockets, and gems that
+            don&apos;t suit your role are flagged. This is often the fastest way
+            to find free performance, because an enchant takes minutes to fix. In
+            WoW Forever, check your neck too: it can be enchanted, and there are
+            no gems to worry about.
           </p>
         </section>
 
@@ -153,9 +147,8 @@ export default function AnalyzeLogsGuide() {
           </h2>
           <p className="text-muted-foreground leading-relaxed">
             ParseForge tracks your flask, elixir, food buff, and weapon
-            enhancement uptime throughout the fight. Dropped buffs mid-fight are
-            highlighted so you know exactly when your consumable coverage
-            slipped.
+            enhancement uptime for the fight. Anything well short of 100% means
+            it was applied late or ran out, so plan a refresh before that pull.
           </p>
         </section>
 
@@ -192,7 +185,7 @@ export default function AnalyzeLogsGuide() {
             </li>
             <li>
               <Link href="/guides/raid-preparation-checklist" className="text-gold-from hover:underline">
-                WoW Classic Raid Preparation Checklist
+                WoW Forever &amp; Classic Raid Preparation Checklist
               </Link>
             </li>
           </ul>
