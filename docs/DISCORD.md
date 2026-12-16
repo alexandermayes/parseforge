@@ -277,7 +277,10 @@ per event on Railway's own log stream, filtered by `"metric":` (the same convent
 `closure_reopened`, `closure_sweep_error`, `thread_rename_failed`, `fix_nudge_sent`, `digest_run`,
 `backfill_run`, `config_missing`, `bot_ready`, `commands_registered`, `command_run`, `limit_hit`,
 `link_reply`, `role_toggle`, `claude_call`, `help_answered`, `help_deferred`,
-`help_draft_queued`, `help_review`, `help_seeded`. parseforge.gg-side changes in this phase (a
+`help_draft_queued`, `help_review`, `help_seeded`. `help_answered` carries
+`via=rule|model` on a redirect (`rule` means the gameplay-advice filter answered without calling
+Claude), and `help_deferred` gives a `reason`: `no_claude`, `no_answer`, `unknown_coverage` or
+`disallowed_link`. parseforge.gg-side changes in this phase (a
 deletion of the interactions route only, no UI change) keep the normal PostHog/GSC checks
 unchanged. Railway's retained log window is short (about a week at the 2026-10-13 read), so counts
 older than that are `no-data`; `docs/OPS-01-SHIP-GATE.md` Part 8's sign-off says how to re-check.

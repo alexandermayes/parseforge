@@ -26,6 +26,8 @@ export interface HelpArticleRecord {
   updated_at: string;
   /** Set only on an `auto` draft (D-15) — the sanitised question that prompted it, no asker id. */
   origin_question?: string;
+  /** Gameplay-advice guide: stored for the record, never given to Claude as /help context (D-14). */
+  redirect_only?: boolean;
 }
 
 export interface HelpSeedArticle {
@@ -42,7 +44,22 @@ export interface HelpKbDeps {
   seeds?: readonly HelpSeedArticle[];
 }
 
-const PUBLISHED_SET_LIMIT = 60;
+/**
+ * Seeded guides that are gameplay advice, not product help (D-14). They are
+ * tagged `redirect_only` at seed time and never become /help context.
+ */
+export const REDIRECT_ONLY_SEED_SLUGS: ReadonlySet<string> = new Set([
+  "guide-improve-dps-wow-classic",
+  "guide-raid-preparation-checklist",
+]);
+
+/**
+ * The real Upstash client JSON-parses hash values on read, so a stored "1"
+ * comes back as the number 1. Compare as a string or the tag is silently lost.
+ */
+function isRedirectOnlyFlag(value: unknown): boolean {
+  return String(value ?? "") === "1";
+}
 
 function resolveStore(deps: HelpKbDeps): BotStore | null {
   return deps.store !== undefined ? deps.store : getStore();
@@ -65,6 +82,9 @@ function toRecord(id: string, hash: Record<string, string>): HelpArticleRecord |
     created_at: hash.created_at ?? "",
     updated_at: hash.updated_at ?? "",
     origin_question: hash.origin_question || undefined,
+    // The slug check covers an article stored before the tag existed.
+    redirect_only:
+      isRedirectOnlyFlag(hash.redirect_only) || REDIRECT_ONLY_SEED_SLUGS.has(hash.slug ?? ""),
   };
 }
 
@@ -78,8 +98,8 @@ export async function getArticle(id: string, deps: HelpKbDeps = {}): Promise<Hel
 }
 
 /**
- * Reads the published set (at most 60 ids) and returns every article whose
- * status is `published` — a defensive re-check, so a race with `archiveArticle`
+ * Reads the whole published set (ids sorted, so ranking ties are
+ * deterministic) and returns every article whose status is `published` — a defensive re-check, so a race with `archiveArticle`
  * or `publishArticle` can never surface a non-published article. Soft-fails
  * to `[]` when the store is unconfigured.
  */
@@ -87,15 +107,9 @@ export async function listPublishedArticles(deps: HelpKbDeps = {}): Promise<Help
   const store = resolveStore(deps);
   if (!store) return [];
 
-  const ids = (await store.setMembers(["help", "published"])).slice(0, PUBLISHED_SET_LIMIT);
-  const records: HelpArticleRecord[] = [];
-  for (const id of ids) {
-    const hash = await store.getHash<Record<string, string>>(["help", "article", id]);
-    if (!hash) continue;
-    const record = toRecord(id, hash);
-    if (record && record.status === "published") records.push(record);
-  }
-  return records;
+  const ids = (await store.setMembers(["help", "published"])).map(String).sort();
+  const records = await Promise.all(ids.map((id) => getArticle(id, { store })));
+  return records.filter((r): r is HelpArticleRecord => r?.status === "published");
 }
 
 function contentHash(title: string, content: string): string {
@@ -109,7 +123,7 @@ export interface SeedHelpArticlesResult {
 
 /**
  * Upserts every seed article (id `seed-{slug}`) as `published`, skipping any
- * whose content hash hasn't changed since the last run, and archives any
+ * that is already published with the same content and redirect-only tag, and archives any
  * previously-seeded id no longer present in the seed list — idempotent, run
  * on every bot start (`index.ts`). Drafts (`auto`-sourced, `pending_review`)
  * are never touched; this only ever writes `seed-*` ids.
@@ -127,8 +141,14 @@ export async function seedHelpArticles(deps: HelpKbDeps = {}): Promise<SeedHelpA
   for (const seed of seeds) {
     const id = `seed-${seed.slug}`;
     const hash = contentHash(seed.title, seed.content);
+    const redirectOnly = REDIRECT_ONLY_SEED_SLUGS.has(seed.slug);
     const existing = await store.getHash<Record<string, string>>(["help", "article", id]);
-    if (existing && existing.content_hash === hash) {
+    if (
+      existing &&
+      existing.content_hash === hash &&
+      existing.status === "published" &&
+      isRedirectOnlyFlag(existing.redirect_only) === redirectOnly
+    ) {
       // Unchanged — still make sure it's in the published set (defensive: a
       // prior run could have crashed between the hash write and the set add).
       if (!existingPublished.includes(id)) await store.setAdd(["help", "published"], id);
@@ -143,6 +163,7 @@ export async function seedHelpArticles(deps: HelpKbDeps = {}): Promise<SeedHelpA
       source: "seed",
       source_url: seed.sourceUrl,
       content_hash: hash,
+      redirect_only: redirectOnly ? "1" : "",
       created_at: existing?.created_at || now,
       updated_at: now,
     });

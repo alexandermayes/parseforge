@@ -16,7 +16,7 @@ import {
   askClaude as realAskClaude,
   type AskClaudeInput,
 } from "./util/anthropic.js";
-import { PARSEFORGE_GOLD } from "./util/constants.js";
+import { PARSEFORGE_GOLD, PARSEFORGE_GUILD_ID } from "./util/constants.js";
 import { searchIssues as ghSearchIssues, type SearchedIssue } from "./util/github.js";
 import { logEvent } from "./util/log.js";
 import { sanitizeForPublic } from "./util/sanitize.js";
@@ -49,6 +49,90 @@ const QUESTION_PREVIEW_MAX_CHARS = 500;
 
 const FOOTER_ANSWERED =
   "Answered from ParseForge's help articles. Not quite right? Post in #feedback and Zev will take a look.";
+
+// ─── Gameplay-advice pre-filter (D-14, deterministic) ──────────────────
+
+const GEAR_NOUN =
+  "(?:gear|items?|flasks?|elixirs?|potions?|food|consumables?|enchants?|gems?|trinkets?|talents?|specs?|builds?)";
+const METRIC = "(?:parses?|dps|hps|damage|healing)";
+const POOR = "(?:low|bad|gr[ea]y|green|blue|poor|terrible|worse|bottom)";
+
+/** Each rule is tested against one sentence at a time, lower-cased. */
+const GAMEPLAY_ADVICE_RULES: readonly RegExp[] = [
+  // (A) a throughput metric described as poor, in either order
+  new RegExp(`\\b${METRIC}\\b.*\\b${POOR}\\b|\\b${POOR}\\b.*\\b${METRIC}\\b`),
+  // (B) asking how to raise one
+  /\b(?:improve|increase|raise|boost|get better|do better)\b.*\b(?:dps|hps|parses?|damage|healing|rotation|performance)\b/,
+  // (C) rotation and cast-priority questions
+  /\b(?:rotation|opener|cast priority|priority list|what should i cast|what to cast)\b/,
+  // (D) "best / should I use ..." gear, consumables, talents or spec
+  new RegExp(`\\b(?:best|bis|optimal|should i (?:use|take|get|run|pick|bring))\\b.*\\b${GEAR_NOUN}\\b`),
+  // (E) "which / what <gear noun> ... should ..."
+  new RegExp(`\\b(?:which|what)\\b.*\\b${GEAR_NOUN}\\b.*\\bshould\\b`),
+];
+
+/**
+ * "What does a green parse mean?" / "What does the rotation section show?" ask
+ * about ParseForge itself. Only this clause is exempt: advice asked for in the
+ * rest of the sentence still redirects.
+ */
+const DEFINITION_CLAUSE_RE = /\bwhat (?:does|do)\b.*?\b(?:mean|show)\b/g;
+
+/**
+ * True when a question asks for gameplay advice rather than help using
+ * ParseForge. Runs before any KB read, GitHub search or Claude call, so the
+ * redirect never depends on the model choosing it (T-05.1-41).
+ */
+export function isGameplayAdviceQuestion(question: string): boolean {
+  return question
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .split(/[.?!]/)
+    .map((sentence) => sentence.replace(DEFINITION_CLAUSE_RE, " "))
+    .some((sentence) => GAMEPLAY_ADVICE_RULES.some((rule) => rule.test(sentence)));
+}
+
+// ─── Answer link allow-list (T-05.1-37) ────────────────────────────────
+
+const INVITE_RE = /discord\.gg\/|discord\.com\/invite/i;
+const LINK_RE = /(?:https?:\/\/|www\.)[^\s<>()[\]"'`]+/gi;
+
+function isAllowedLink(url: URL): boolean {
+  if (url.protocol !== "https:" && url.protocol !== "http:") return false;
+  if (url.username || url.password) return false;
+
+  const host = url.hostname;
+  if (host === "parseforge.gg" || host === "www.parseforge.gg") return true;
+  if (host === "warcraftlogs.com" || host.endsWith(".warcraftlogs.com")) return true;
+  if (host === "github.com") {
+    const repoPath = `/${(process.env.GITHUB_REPO || "alexandermayes/parseforge").toLowerCase()}`;
+    const path = url.pathname.toLowerCase();
+    return path === repoPath || path.startsWith(`${repoPath}/`);
+  }
+  if (host === "discord.com") return url.pathname.startsWith(`/channels/${PARSEFORGE_GUILD_ID}/`);
+  return false;
+}
+
+/**
+ * Returns the first link host in `text` that /help may not post, or null when
+ * every link is allowed. The result is for tests and branching, never logged.
+ */
+export function findDisallowedLink(text: string): string | null {
+  const invite = text.match(INVITE_RE);
+  if (invite) return invite[0].split("/")[0].toLowerCase();
+
+  for (const match of text.match(LINK_RE) ?? []) {
+    const candidate = match.replace(/[.,;:!?*_~]+$/, "");
+    let url: URL;
+    try {
+      url = new URL(/^www\./i.test(candidate) ? `https://${candidate}` : candidate);
+    } catch {
+      return candidate;
+    }
+    if (!isAllowedLink(url)) return url.hostname;
+  }
+  return null;
+}
 
 // ─── Ranking (no DB full-text search — a small shared-word scorer) ─────
 
@@ -158,7 +242,7 @@ ${question}`;
   return { system, user };
 }
 
-// ─── Structured-reply parsing (LootList+ parity, ported unchanged) ─────
+// ─── Structured-reply parsing (LootList+ parity) ───────────────────────
 
 export interface ParsedHelpReply {
   coverage: string;
@@ -173,8 +257,11 @@ export function parseStructured(raw: string): ParsedHelpReply {
   const marker = (name: string) => `===${name}===`;
   const answerStart = raw.indexOf(marker("ANSWER"));
   const header = answerStart >= 0 ? raw.slice(0, answerStart) : raw;
-  const covMatch = header.match(/COVERAGE:\s*([a-z]+)/i);
-  const coverage = covMatch ? covMatch[1].trim().toLowerCase() : "none";
+  // The whole first word is kept (minus quotes/markdown), so "covered-ish"
+  // stays "covered-ish" and fails decideHelpReply's exact gate.
+  const covMatch = header.match(/COVERAGE:[ \t]*([^\r\n]*)/i);
+  const coverageLine = covMatch?.[1].trim().toLowerCase() ?? "";
+  const coverage = coverageLine.split(/\s+/)[0].replace(/^["'`*_]+|["'`*_.]+$/g, "") || "none";
 
   const section = (name: string, nextNames: string[]): string => {
     const open = raw.indexOf(marker(name));
@@ -207,23 +294,33 @@ export interface HelpDraft {
 
 export type HelpDecision =
   | { kind: "answer"; coverage: "covered" | "novel"; text: string; draft?: HelpDraft }
-  | { kind: "redirect" }
-  | { kind: "handoff"; reason: "no_claude" | "no_answer" };
+  | { kind: "redirect"; via: "rule" | "model" }
+  | {
+      kind: "handoff";
+      reason: "no_claude" | "no_answer" | "unknown_coverage" | "disallowed_link";
+    };
 
 /**
  * Turns a parsed reply into one of: `answer` (text cut to `ANSWER_MAX_CHARS`,
  * with a `draft` when coverage is novel and a title+content came back),
  * `redirect` (fixed copy, whatever ANSWER says), or `handoff` (NO_ANSWER,
- * an empty answer, or COVERAGE "none" — D-14's "when in doubt, defer" rule).
+ * an empty answer, any COVERAGE other than exactly "covered"/"novel", or a
+ * link outside the allow-list — D-14's "when in doubt, defer" rule).
  */
 export function decideHelpReply(parsed: ParsedHelpReply): HelpDecision {
   if (parsed.coverage === "redirect") {
-    return { kind: "redirect" };
+    return { kind: "redirect", via: "model" };
   }
 
   const normalizedAnswer = parsed.answer.replace(/^[\s"'`*]+/, "").toUpperCase();
   if (!parsed.answer || normalizedAnswer.startsWith(NO_ANSWER) || parsed.coverage === "none") {
     return { kind: "handoff", reason: "no_answer" };
+  }
+  if (parsed.coverage !== "covered" && parsed.coverage !== "novel") {
+    return { kind: "handoff", reason: "unknown_coverage" };
+  }
+  if (findDisallowedLink(parsed.answer)) {
+    return { kind: "handoff", reason: "disallowed_link" };
   }
 
   const text =
@@ -231,7 +328,7 @@ export function decideHelpReply(parsed: ParsedHelpReply): HelpDecision {
       ? `${parsed.answer.slice(0, ANSWER_MAX_CHARS - 1)}…`
       : parsed.answer;
 
-  const isNovel = parsed.coverage.startsWith("novel");
+  const isNovel = parsed.coverage === "novel";
   const draft: HelpDraft | undefined =
     isNovel && parsed.title && parsed.content
       ? { title: parsed.title, description: parsed.description, content: parsed.content }
@@ -252,7 +349,8 @@ export interface AnswerQuestionDeps extends HelpKbDeps {
 }
 
 /**
- * Retrieves published articles + related GitHub issues, asks Claude, parses
+ * Redirects gameplay-advice questions outright (no Claude call), then
+ * retrieves published articles + related GitHub issues, asks Claude, parses
  * the structured reply, and decides how to respond. A null answer from
  * Claude (not configured, refusal, error) is always a handoff — never a
  * guess (D-14).
@@ -261,7 +359,9 @@ export async function answerQuestion(
   question: string,
   deps: AnswerQuestionDeps = {},
 ): Promise<HelpDecision> {
-  const articles = await listPublishedArticles(deps);
+  if (isGameplayAdviceQuestion(question)) return { kind: "redirect", via: "rule" };
+
+  const articles = (await listPublishedArticles(deps)).filter((a) => !a.redirect_only);
   const ranked = rankArticles(question, articles);
 
   const search = deps.searchIssues ?? ghSearchIssues;
@@ -423,7 +523,7 @@ export async function handleHelp(
 
   if (decision.kind === "redirect") {
     await interaction.editReply({ embeds: [buildPlainEmbed(REDIRECT)] });
-    logEvent("help_answered", { coverage: "redirect" });
+    logEvent("help_answered", { coverage: "redirect", via: decision.via });
     return;
   }
 
