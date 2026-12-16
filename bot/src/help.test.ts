@@ -300,7 +300,7 @@ describe("handleHelp — handoff and redirect (Task 1)", () => {
 
     const { channel, sent } = fakeOpsChannel();
     const interaction = createFakeHelpInteraction({
-      question: "Why is my parse so low on Gruul?",
+      question: "Does ParseForge read Naxxramas logs?",
       opsChannel: channel,
     });
 
@@ -311,7 +311,7 @@ describe("handleHelp — handoff and redirect (Task 1)", () => {
     expect(embed.data.description).not.toContain(NO_ANSWER);
 
     expect(sent).toHaveLength(1);
-    expect(sent[0].content).toContain("Why is my parse so low on Gruul?");
+    expect(sent[0].content).toContain("Does ParseForge read Naxxramas logs?");
     expect(sent[0].content).toContain(
       "https://discord.com/channels/guild-1/channel-1/reply-message-1",
     );
@@ -322,7 +322,9 @@ describe("handleHelp — handoff and redirect (Task 1)", () => {
     mockAskClaude.mockResolvedValueOnce(
       ["COVERAGE: redirect", "===ANSWER===", "Use more haste."].join("\n"),
     );
-    const interaction = createFakeHelpInteraction({ question: "Why is my parse low?" });
+    const interaction = createFakeHelpInteraction({
+      question: "Is 1200 DPS good for a hunter in Karazhan?",
+    });
 
     await handleHelp(interaction, { store: makeStore() });
 
@@ -330,7 +332,10 @@ describe("handleHelp — handoff and redirect (Task 1)", () => {
     expect(embed.data.description).toBe(REDIRECT);
     expect(embed.data.description).toContain("/analyze");
     expect(embed.data.description).toContain("#log-review");
-    expect(logEvent).toHaveBeenCalledWith("help_answered", { coverage: "redirect" });
+    expect(logEvent).toHaveBeenCalledWith("help_answered", {
+      coverage: "redirect",
+      via: "model",
+    });
   });
 
   it("askClaude returning null (unset key, refusal, error) produces the handoff and logs nothing identifying", async () => {
