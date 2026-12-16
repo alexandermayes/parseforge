@@ -7,7 +7,7 @@ import {
 import type { AnalysisResult } from "../types.js";
 import { CLASS_COLORS, PARSEFORGE_GOLD } from "../util/constants.js";
 import { formatNumber, formatDuration, formatPercentile } from "../util/format.js";
-import { buildWCLUrl } from "../util/parse-url.js";
+import { buildLogsUrl } from "../util/parse-url.js";
 
 const PRIORITY_EMOJI: Record<string, string> = {
   high: "\u{1F534}",
@@ -42,8 +42,14 @@ export function buildAnalyzeEmbed(
   const consumableList = [
     consumables.flask ? "Flask" : "~~Flask~~",
     consumables.food ? "Food" : "~~Food~~",
-    consumables.weaponEnhancement ? "Wep Enh" : "~~Wep Enh~~",
-  ].join(" | ");
+    consumables.weaponEnhancement === null
+      ? ""
+      : consumables.weaponEnhancement
+        ? "Wep Enh"
+        : "~~Wep Enh~~",
+  ]
+    .filter(Boolean)
+    .join(" | ");
 
   const topSuggestions = suggestions.slice(0, 3).map((s) => {
     const emoji = PRIORITY_EMOJI[s.priority] ?? "";
@@ -61,9 +67,11 @@ export function buildAnalyzeEmbed(
         `**${encounterName}** | ${formatDuration(fightDuration)}`,
         "",
         `**${metricLabel}:** ${formatNumber(dps.playerDps)} | Percentile: ${formatPercentile(dps.percentile)}`,
-        `Median: ${formatNumber(dps.medianDps)} (${dps.gapToMedian > 0 ? `-${dps.gapToMedian.toFixed(1)}%` : "above"}) | Top: ${formatNumber(dps.topDps)} (${dps.gapToTop > 0 ? `-${dps.gapToTop.toFixed(1)}%` : "above"})`,
+        dps.sampleSize > 0
+          ? `Median of top ${dps.sampleSize}: ${formatNumber(dps.medianDps)} (${dps.gapToMedian > 0 ? `-${dps.gapToMedian.toFixed(1)}%` : "above"}) | Top: ${formatNumber(dps.topDps)} (${dps.gapToTop > 0 ? `-${dps.gapToTop.toFixed(1)}%` : "above"})`
+          : "No ranked parses to compare with yet",
         "",
-        `**Gear:** iLvl ${gear.playerAvgIlvl.toFixed(0)} | Missing Enchants: ${gear.missingEnchants} | Missing Gems: ${gear.missingGems}`,
+        `**Gear:** iLvl ${gear.playerAvgIlvl.toFixed(0)} | Missing Enchants: ${gear.missingEnchants}`,
         `**Consumables:** ${consumableList}`,
         gradeDisplay ? `\n${gradeDisplay}` : "",
         topSuggestions.length > 0
@@ -87,7 +95,7 @@ export function buildAnalyzeEmbed(
     new ButtonBuilder()
       .setLabel("View on WarcraftLogs")
       .setStyle(ButtonStyle.Link)
-      .setURL(buildWCLUrl(reportCode, fightId, sourceId)),
+      .setURL(buildLogsUrl(result.gameVersion, reportCode, fightId, sourceId)),
   );
 
   return { embeds: [embed], components: [row] };

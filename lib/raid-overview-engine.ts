@@ -3,21 +3,13 @@ import type {
   RaidOverviewResult,
   RaidBuffCoverage,
   DeathDetail,
-  ConsumableStatus,
   WCLPlayerDetails,
   WCLCombatantInfoEvent,
 } from "./wcl-types";
-import {
-  classifyRole,
-  ROLE_SORT_ORDER,
-  FLASK_BUFF_IDS,
-  FOOD_BUFF_IDS,
-  WEAPON_ENHANCEMENT_IDS,
-  ENCHANTABLE_SLOTS,
-  isHealerSpec,
-} from "./constants";
-import { BATTLE_ELIXIR_IDS, GUARDIAN_ELIXIR_IDS } from "./cla-constants";
-import { parsePlayerSpec } from "./wcl-helpers";
+import { ROLE_SORT_ORDER } from "./constants";
+import { consumableStatus, missingEnchantSlots, pullAuraIds, wornItems } from "./combatant";
+import { getGameVersion, type GameVersionId } from "./game-versions";
+import { parsePlayerSpec, playerRole } from "./wcl-helpers";
 import { computeHealerMetrics } from "./healer-metrics";
 
 // ─── WCL table entry shapes (fight-wide, per-player rows) ───────────
@@ -38,7 +30,7 @@ interface DeathTableEntry {
   name: string;
   type: string;
   icon: string;
-  deathTime: number;
+  timestamp?: number;
   damage: { total: number };
   healing: { total: number };
 }
@@ -56,14 +48,15 @@ interface DamageTakenTableEntry {
 export interface DeathEvent {
   timestamp: number;
   type: string;
-  sourceID: number;
-  source?: { name: string; type: string };
-  killerID?: number;
-  killer?: { name: string; type: string };
-  killingAbility?: { name: string; guid: number };
+  /** Whoever died. A death event's sourceID is the environment (-1), not a player. */
+  targetID?: number;
+  sourceID?: number;
+  /** A hunter's Feign Death, logged as a death. */
+  feign?: boolean;
 }
 
 export interface RaidOverviewInput {
+  gameVersion: GameVersionId;
   playerDetails: WCLPlayerDetails[];
   damageEntries: DamageTableEntry[];
   healingEntries: DamageTableEntry[];
@@ -76,100 +69,40 @@ export interface RaidOverviewInput {
   encounterName: string;
 }
 
-// ─── Consumable detection ───────────────────────────────────────────
-
-function detectConsumables(
-  combatantInfo: WCLCombatantInfoEvent | undefined
-): ConsumableStatus {
-  if (!combatantInfo) {
-    return { flask: false, food: false, weaponEnhancement: false };
-  }
-
-  const auras: number[] = [];
-  // CombatantInfo events have an `auras` array with {source, ability, stacks, icon, name}
-  // or sometimes just ability IDs; handle both formats
-  const rawAuras = (combatantInfo as unknown as Record<string, unknown>).auras;
-  if (Array.isArray(rawAuras)) {
-    for (const aura of rawAuras) {
-      if (typeof aura === "number") {
-        auras.push(aura);
-      } else if (aura && typeof aura === "object" && "ability" in aura) {
-        auras.push((aura as { ability: number }).ability);
-      }
-    }
-  }
-
-  const hasFlask = auras.some((id) => FLASK_BUFF_IDS.has(id));
-  const hasBattleElixir = auras.some((id) => BATTLE_ELIXIR_IDS.has(id));
-  const hasGuardianElixir = auras.some((id) => GUARDIAN_ELIXIR_IDS.has(id));
-  const hasFood = auras.some((id) => FOOD_BUFF_IDS.has(id));
-  const hasWeaponEnh = auras.some((id) => WEAPON_ENHANCEMENT_IDS.has(id));
-
-  // Check temporary enchant on gear as a fallback for weapon enhancement
-  const hasTemporaryEnchant =
-    combatantInfo.gear?.some(
-      (g, i) => (i === 15 || i === 16) && g && g.temporaryEnchant
-    ) ?? false;
-
-  return {
-    // Flask OR both battle + guardian elixir together
-    flask: hasFlask || (hasBattleElixir && hasGuardianElixir),
-    food: hasFood,
-    weaponEnhancement: hasWeaponEnh || hasTemporaryEnchant,
-  };
-}
-
 // ─── Gear analysis ──────────────────────────────────────────────────
-
-function countMissingEnchants(
-  combatantInfo: WCLCombatantInfoEvent | undefined
-): number {
-  if (!combatantInfo?.gear) return 0;
-
-  let missing = 0;
-  for (const [index, item] of combatantInfo.gear.entries()) {
-    if (!ENCHANTABLE_SLOTS.has(index)) continue;
-    if (!item || item.id === 0) continue; // empty slot
-    if (!item.permanentEnchant) {
-      missing++;
-    }
-  }
-  return missing;
-}
 
 function computeAvgItemLevel(
   combatantInfo: WCLCombatantInfoEvent | undefined
 ): number {
-  if (!combatantInfo?.gear) return 0;
-
-  let totalIlvl = 0;
-  let count = 0;
-  for (const [index, item] of combatantInfo.gear.entries()) {
-    if (index === 3 || index === 18) continue; // skip shirt & tabard
-    if (!item || item.id === 0) continue;
-    if (item.itemLevel) {
-      totalIlvl += item.itemLevel;
-      count++;
-    }
-  }
-
-  return count > 0 ? Math.round(totalIlvl / count) : 0;
+  const levels = wornItems(combatantInfo?.gear)
+    .map(({ item }) => item.itemLevel ?? 0)
+    .filter((level) => level > 0);
+  if (levels.length === 0) return 0;
+  return Math.round(levels.reduce((sum, level) => sum + level, 0) / levels.length);
 }
 
 // ─── Raid buff coverage ─────────────────────────────────────────────
 
-const RAID_BUFF_PROVIDERS: Array<{ buffName: string; providedBy: string; classes: string[] }> = [
-  { buffName: "Mark of the Wild", providedBy: "Druid", classes: ["Druid"] },
-  { buffName: "Power Word: Fortitude", providedBy: "Priest", classes: ["Priest"] },
-  { buffName: "Arcane Intellect", providedBy: "Mage", classes: ["Mage"] },
-  { buffName: "Blessing of Kings", providedBy: "Paladin", classes: ["Paladin"] },
-  { buffName: "Blessing of Might", providedBy: "Paladin", classes: ["Paladin"] },
-  { buffName: "Battle Shout", providedBy: "Warrior", classes: ["Warrior"] },
-  { buffName: "Shadow Protection", providedBy: "Priest", classes: ["Priest"] },
-  { buffName: "Heroism / Bloodlust", providedBy: "Shaman / Mage", classes: ["Shaman", "Mage"] },
+const RAID_BUFF_PROVIDERS: Array<{ buffName: string; classes: readonly string[] }> = [
+  { buffName: "Mark of the Wild", classes: ["Druid"] },
+  { buffName: "Power Word: Fortitude", classes: ["Priest"] },
+  { buffName: "Arcane Intellect", classes: ["Mage"] },
+  { buffName: "Blessing of Kings", classes: ["Paladin"] },
+  { buffName: "Blessing of Might", classes: ["Paladin"] },
+  { buffName: "Battle Shout", classes: ["Warrior"] },
+  { buffName: "Shadow Protection", classes: ["Priest"] },
 ];
 
-function analyzeRaidBuffCoverage(playerDetails: WCLPlayerDetails[]): RaidBuffCoverage[] {
+function raidBuffProviders(gameVersion: GameVersionId) {
+  const { raidHasteClasses } = getGameVersion(gameVersion);
+  if (raidHasteClasses.length === 0) return RAID_BUFF_PROVIDERS;
+  return [...RAID_BUFF_PROVIDERS, { buffName: "Heroism / Bloodlust", classes: raidHasteClasses }];
+}
+
+function analyzeRaidBuffCoverage(
+  playerDetails: WCLPlayerDetails[],
+  gameVersion: GameVersionId,
+): RaidBuffCoverage[] {
   const classPlayers = new Map<string, string[]>();
   for (const p of playerDetails) {
     const cls = p.type;
@@ -181,7 +114,7 @@ function analyzeRaidBuffCoverage(playerDetails: WCLPlayerDetails[]): RaidBuffCov
     }
   }
 
-  return RAID_BUFF_PROVIDERS.map((buff) => {
+  return raidBuffProviders(gameVersion).map((buff) => {
     const providers: string[] = [];
     for (const cls of buff.classes) {
       const players = classPlayers.get(cls);
@@ -189,7 +122,7 @@ function analyzeRaidBuffCoverage(playerDetails: WCLPlayerDetails[]): RaidBuffCov
     }
     return {
       buffName: buff.buffName,
-      providedBy: buff.providedBy,
+      providedBy: buff.classes.join(" / "),
       available: providers.length > 0,
       providers,
     };
@@ -200,6 +133,7 @@ function analyzeRaidBuffCoverage(playerDetails: WCLPlayerDetails[]): RaidBuffCov
 
 export function buildRaidOverview(input: RaidOverviewInput): RaidOverviewResult {
   const {
+    gameVersion,
     playerDetails,
     damageEntries,
     healingEntries,
@@ -242,46 +176,38 @@ export function buildRaidOverview(input: RaidOverviewInput): RaidOverviewResult 
     playerInfoById.set(p.id, { name: p.name, className: p.type });
   }
 
-  // Use death events (have real timestamps) when available, fall back to table entries
-  if (deathEvents && deathEvents.length > 0) {
-    for (const event of deathEvents) {
-      const info = playerInfoById.get(event.sourceID);
-      if (!info) continue; // skip non-player deaths (pets, NPCs)
-      const detail: DeathDetail = {
-        playerName: event.source?.name ?? info.name,
-        playerClass: info.className,
-        sourceId: event.sourceID,
-        fightTimeMs: event.timestamp - fightStartTime,
-        damage: 0,
-        healing: 0,
-      };
-      const existing = deathDetailsById.get(event.sourceID);
-      if (existing) {
-        existing.push(detail);
-      } else {
-        deathDetailsById.set(event.sourceID, [detail]);
-      }
-      deathTimeline.push(detail);
-    }
-  } else {
-    // Fallback: use death table entries (no timestamps, just counts)
+  const recordDeath = (detail: DeathDetail) => {
+    const existing = deathDetailsById.get(detail.sourceId);
+    if (existing) existing.push(detail);
+    else deathDetailsById.set(detail.sourceId, [detail]);
+    deathTimeline.push(detail);
+  };
+
+  for (const event of deathEvents ?? []) {
+    const info = event.targetID != null ? playerInfoById.get(event.targetID) : undefined;
+    if (!info || event.feign) continue; // pets and NPCs die too
+    recordDeath({
+      playerName: info.name,
+      playerClass: info.className,
+      sourceId: event.targetID!,
+      fightTimeMs: event.timestamp - fightStartTime,
+      damage: 0,
+      healing: 0,
+    });
+  }
+
+  // No usable events: the deaths table still says who died.
+  if (deathTimeline.length === 0) {
     for (const death of deathEntries) {
       const info = playerInfoById.get(death.id);
-      const detail: DeathDetail = {
+      recordDeath({
         playerName: info?.name ?? death.name,
         playerClass: info?.className ?? death.type,
         sourceId: death.id,
-        fightTimeMs: 0,
+        fightTimeMs: death.timestamp != null ? Math.max(0, death.timestamp - fightStartTime) : 0,
         damage: death.damage?.total ?? 0,
         healing: death.healing?.total ?? 0,
-      };
-      const existing = deathDetailsById.get(death.id);
-      if (existing) {
-        existing.push(detail);
-      } else {
-        deathDetailsById.set(death.id, [detail]);
-      }
-      deathTimeline.push(detail);
+      });
     }
   }
 
@@ -301,8 +227,8 @@ export function buildRaidOverview(input: RaidOverviewInput): RaidOverviewResult 
     const className = player.type;
     const spec = parsePlayerSpec(player);
 
-    const role = classifyRole(className, spec, player.icon);
-    const isHealer = isHealerSpec(spec);
+    const role = playerRole(player);
+    const isHealer = role === "Healer";
 
     // For healers, use HPS; for everyone else, use DPS
     let throughput: number;
@@ -336,8 +262,8 @@ export function buildRaidOverview(input: RaidOverviewInput): RaidOverviewResult 
       deathDetails: playerDeaths,
       avoidableDamage: damageTakenById.get(player.id) ?? 0,
       activityPercent: Math.round(activityPercent * 10) / 10,
-      consumables: detectConsumables(combatantInfo),
-      missingEnchants: countMissingEnchants(combatantInfo),
+      consumables: consumableStatus(gameVersion, pullAuraIds(combatantInfo), combatantInfo?.gear),
+      missingEnchants: missingEnchantSlots(gameVersion, combatantInfo?.gear).length,
       avgItemLevel: computeAvgItemLevel(combatantInfo),
     });
   }
@@ -349,13 +275,13 @@ export function buildRaidOverview(input: RaidOverviewInput): RaidOverviewResult 
     return b.throughput - a.throughput;
   });
 
-  const raidBuffCoverage = analyzeRaidBuffCoverage(playerDetails);
+  const raidBuffCoverage = analyzeRaidBuffCoverage(playerDetails, gameVersion);
 
   // Build healer-specific metrics
   const healerMetrics: import("./wcl-types").HealerMetrics[] = [];
   for (const player of playerDetails) {
+    if (playerRole(player) !== "Healer") continue;
     const spec = parsePlayerSpec(player);
-    if (!isHealerSpec(spec)) continue;
 
     // Emit the row even when no healing entry exists (e.g. a healer dead at
     // the pull) rather than skipping it — computeHealerMetrics zeros out
@@ -380,6 +306,7 @@ export function buildRaidOverview(input: RaidOverviewInput): RaidOverviewResult 
   healerMetrics.sort((a, b) => b.hps - a.hps);
 
   return {
+    gameVersion,
     encounterName,
     fightDuration,
     players,

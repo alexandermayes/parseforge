@@ -3,6 +3,7 @@ import { buildRaidOverview } from "./raid-overview-engine";
 import type { DeathEvent } from "./raid-overview-engine";
 import { computeHealerMetrics } from "./healer-metrics";
 import { ROLE_SORT_ORDER } from "./constants";
+import type { GameVersionId } from "./game-versions";
 import type { HealerTableRow, WCLCombatantInfoEvent, WCLPlayerDetails } from "./wcl-types";
 import demoRaidOverview from "./__fixtures__/demo-raid-overview.json";
 import demoRaidCombatantInfo from "./__fixtures__/demo-raid-combatant-info.json";
@@ -38,6 +39,7 @@ const RECORDED_DEATH_EVENTS = demoRaidDeathEvents.reportData.report.deathEvents
 
 function baseInput() {
   return {
+    gameVersion: "tbc" as const,
     playerDetails: PLAYER_DETAILS,
     damageEntries: report.damage.data.entries,
     healingEntries: report.healing.data.entries,
@@ -94,9 +96,9 @@ describe("buildRaidOverview — death timeline (synthetic events over real playe
 
   it("orders the timeline ascending by fight time and derives fightTimeMs from timestamp minus fight start", () => {
     const events: DeathEvent[] = [
-      { timestamp: FIGHT.startTime + 50_000, type: "death", sourceID: idB },
-      { timestamp: FIGHT.startTime + 10_000, type: "death", sourceID: idA },
-      { timestamp: FIGHT.startTime + 90_000, type: "death", sourceID: idC },
+      { timestamp: FIGHT.startTime + 50_000, type: "death", targetID: idB },
+      { timestamp: FIGHT.startTime + 10_000, type: "death", targetID: idA },
+      { timestamp: FIGHT.startTime + 90_000, type: "death", targetID: idC },
     ];
     const overview = buildRaidOverview({ ...baseInput(), deathEvents: events });
     expect(overview.deathTimeline.map((d) => d.sourceId)).toEqual([idA, idB, idC]);
@@ -105,26 +107,39 @@ describe("buildRaidOverview — death timeline (synthetic events over real playe
     expect(overview.deathTimeline[2].fightTimeMs).toBe(90_000);
   });
 
-  it("excludes a death event whose source is not a player in playerDetails", () => {
-    const nonPlayerSourceId = 999999;
-    expect(realSourceIds).not.toContain(nonPlayerSourceId);
+  it("counts each death on the raider who died, so the table and timeline agree", () => {
     const events: DeathEvent[] = [
-      { timestamp: FIGHT.startTime + 10_000, type: "death", sourceID: idA },
-      { timestamp: FIGHT.startTime + 20_000, type: "death", sourceID: nonPlayerSourceId },
+      { timestamp: FIGHT.startTime + 10_000, type: "death", targetID: idA },
+      { timestamp: FIGHT.startTime + 60_000, type: "death", targetID: idA },
+      { timestamp: FIGHT.startTime + 70_000, type: "death", targetID: idB, feign: true },
+    ];
+    const overview = buildRaidOverview({ ...baseInput(), deathEvents: events });
+    const deathsOf = (id: number) => overview.players.find((p) => p.sourceId === id)!.deaths;
+    expect(deathsOf(idA)).toBe(2);
+    expect(deathsOf(idB)).toBe(0); // Feign Death is logged as a death
+    expect(overview.deathTimeline).toHaveLength(2);
+  });
+
+  it("excludes a death that is not a player in playerDetails", () => {
+    const petId = 999999;
+    expect(realSourceIds).not.toContain(petId);
+    const events: DeathEvent[] = [
+      { timestamp: FIGHT.startTime + 10_000, type: "death", targetID: idA },
+      { timestamp: FIGHT.startTime + 20_000, type: "death", targetID: petId },
     ];
     const overview = buildRaidOverview({ ...baseInput(), deathEvents: events });
     expect(overview.deathTimeline).toHaveLength(1);
     expect(overview.deathTimeline[0].sourceId).toBe(idA);
   });
 
-  it("falls back to the death-table entries with a zero fight time per entry when death events are absent", () => {
+  it("falls back to the death table, timed from its own timestamps, when death events are absent", () => {
     const deathEntries = [
       {
         id: idA,
         name: "PlayerA",
         type: "Warrior",
         icon: "",
-        deathTime: 12345,
+        timestamp: FIGHT.startTime + 12_345,
         damage: { total: 500 },
         healing: { total: 0 },
       },
@@ -133,17 +148,33 @@ describe("buildRaidOverview — death timeline (synthetic events over real playe
         name: "PlayerB",
         type: "Priest",
         icon: "",
-        deathTime: 54321,
+        timestamp: FIGHT.startTime + 54_321,
         damage: { total: 0 },
         healing: { total: 100 },
       },
     ];
     const overview = buildRaidOverview({ ...baseInput(), deathEntries, deathEvents: [] });
     expect(overview.deathTimeline).toHaveLength(2);
-    expect(overview.deathTimeline.every((d) => d.fightTimeMs === 0)).toBe(true);
+    expect(overview.deathTimeline.map((d) => d.fightTimeMs)).toEqual([12_345, 54_321]);
     expect(overview.deathTimeline.map((d) => d.sourceId).sort()).toEqual(
       [idA, idB].sort(),
     );
+  });
+});
+
+describe("buildRaidOverview — game differences", () => {
+  const coverage = (gameVersion: GameVersionId) =>
+    buildRaidOverview({ ...baseInput(), gameVersion }).raidBuffCoverage.map((b) => b.buffName);
+
+  it("only looks for Heroism in the games that have it", () => {
+    expect(coverage("tbc").some((name) => name.includes("Heroism"))).toBe(true);
+    expect(coverage("forever").some((name) => name.includes("Heroism"))).toBe(false);
+    expect(coverage("classic").some((name) => name.includes("Heroism"))).toBe(false);
+  });
+
+  it("has no weapon buffs to check in Mists", () => {
+    const overview = buildRaidOverview({ ...baseInput(), gameVersion: "mists" });
+    expect(overview.players.every((p) => p.consumables.weaponEnhancement === null)).toBe(true);
   });
 });
 

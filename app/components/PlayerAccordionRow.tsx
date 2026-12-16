@@ -29,6 +29,7 @@ export default function PlayerAccordionRow({
     <div className="rounded-lg glass overflow-hidden">
       <button
         onClick={onToggle}
+        aria-expanded={isExpanded}
         className="w-full px-3 py-2 bg-surface-2 hover:bg-surface-2/80 transition-colors flex items-center justify-between text-left"
       >
         <div className="flex items-center gap-2">

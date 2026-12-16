@@ -11,10 +11,11 @@ import {
 } from "@/components/ui/table";
 import { CastAnalysis } from "@/lib/wcl-types";
 import SpellLink, { buildRankedNames } from "./SpellLink";
+import type { GameVersionId } from "@/lib/game-versions";
 import { useWowheadTooltips } from "@/lib/use-wowhead";
 import { useMemo } from "react";
 
-export default function CastEfficiency({ data, wowheadDomain = "tbc" }: { data: CastAnalysis; wowheadDomain?: string }) {
+export default function CastEfficiency({ data, gameVersion }: { data: CastAnalysis; gameVersion: GameVersionId }) {
   useWowheadTooltips([data]);
   const rankedNames = useMemo(() => buildRankedNames(data.casts), [data.casts]);
 
@@ -44,7 +45,7 @@ export default function CastEfficiency({ data, wowheadDomain = "tbc" }: { data: 
               {data.casts.map((c) => (
                 <TableRow key={c.guid}>
                   <TableCell className="font-medium">
-                    <SpellLink name={rankedNames.get(c.guid) ?? c.name} guid={c.guid} domain={wowheadDomain} />
+                    <SpellLink name={rankedNames.get(c.guid) ?? c.name} guid={c.guid} gameVersion={gameVersion} />
                   </TableCell>
                   <TableCell className="text-right font-mono">
                     {c.playerCpm}

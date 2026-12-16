@@ -1,6 +1,6 @@
 "use client";
 
-import { toWowheadDomain } from "@/lib/constants";
+import { toWowheadDomain, type GameVersionId } from "@/lib/game-versions";
 
 /**
  * Build a map of guid → display name, appending "(Rank N)" when
@@ -37,12 +37,12 @@ export function buildRankedNames(items: { name: string; guid: number }[]): Map<n
 export default function SpellLink({
   name,
   guid,
-  domain = "tbc",
+  gameVersion,
   className = "",
 }: {
   name: string;
   guid: number;
-  domain?: string;
+  gameVersion: GameVersionId;
   className?: string;
 }) {
   // Wowhead tooltips require <a> with data-wowhead. renameLinks replaces
@@ -52,7 +52,7 @@ export default function SpellLink({
       href={`#spell-${guid}`}
       onClick={(e) => e.preventDefault()}
       className={`no-underline ${className}`}
-      data-wowhead={`spell=${guid}&domain=${toWowheadDomain(domain)}`}
+      data-wowhead={`spell=${guid}&domain=${toWowheadDomain(gameVersion)}`}
     >
       <span className="pointer-events-none">{name}</span>
     </a>

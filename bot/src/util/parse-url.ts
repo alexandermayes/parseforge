@@ -38,6 +38,7 @@ function extractFightSource(...parts: string[]): {
 /**
  * Parse a Warcraft Logs URL into its components.
  * Supports:
+ *   https://forever.warcraftlogs.com/reports/ABC123#fight=5&source=12
  *   https://classic.warcraftlogs.com/reports/ABC123#fight=5&source=12
  *   https://www.warcraftlogs.com/reports/ABC123?fight=5&source=12
  *   https://www.warcraftlogs.com/reports/ABC123
@@ -81,12 +82,18 @@ export function parseWCLUrl(input: string): ParsedWCLUrl | null {
   return null;
 }
 
-export function buildWCLUrl(
+/**
+ * Link to a report on the Warcraft Logs site that hosts that game. Mirrors
+ * `buildLogsUrl` in the web app's `lib/game-versions.ts`.
+ */
+export function buildLogsUrl(
+  gameVersion: string | undefined,
   code: string,
   fightId?: number,
   sourceId?: number,
 ): string {
-  let url = `https://classic.warcraftlogs.com/reports/${code}`;
+  const host = gameVersion === "forever" ? "forever" : "classic";
+  let url = `https://${host}.warcraftlogs.com/reports/${code}`;
   const parts: string[] = [];
   if (fightId !== undefined) parts.push(`fight=${fightId}`);
   if (sourceId !== undefined) parts.push(`source=${sourceId}`);

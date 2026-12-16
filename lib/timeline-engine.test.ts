@@ -257,7 +257,7 @@ describe("buildCastTimeline — idle gaps and death marker", () => {
 
   it("Test 4: a death event produces exactly one death row at timestamp minus fight start", () => {
     const events = [makeCastEvent(0), makeCastEvent(2000)];
-    const deathEvents: TimelineDeathEvent[] = [{ timestamp: 5000, sourceID: SOURCE_ID }];
+    const deathEvents: TimelineDeathEvent[] = [{ timestamp: 5000, targetID: SOURCE_ID }];
     const result = buildCastTimeline(buildMinimalInput({ castEvents: events, deathEvents }));
     const deathRows = result.rows.filter((r) => r.kind === "death");
     expect(deathRows).toHaveLength(1);
@@ -266,7 +266,7 @@ describe("buildCastTimeline — idle gaps and death marker", () => {
 
   it("Test 5: the death row sorts into chronological position among cast rows, not appended at the end", () => {
     const events = [0, 2000, 4000, 6000, 8000].map(makeCastEvent);
-    const deathEvents: TimelineDeathEvent[] = [{ timestamp: 5000, sourceID: SOURCE_ID }];
+    const deathEvents: TimelineDeathEvent[] = [{ timestamp: 5000, targetID: SOURCE_ID }];
     const result = buildCastTimeline(buildMinimalInput({ castEvents: events, deathEvents }));
     const deathIndex = result.rows.findIndex((r) => r.kind === "death");
     expect(deathIndex).toBeGreaterThan(0);
@@ -278,13 +278,24 @@ describe("buildCastTimeline — idle gaps and death marker", () => {
   it("Test 6: two death events for the same player still yield at most one death row", () => {
     const events = [makeCastEvent(0), makeCastEvent(2000), makeCastEvent(4000)];
     const deathEvents: TimelineDeathEvent[] = [
-      { timestamp: 3000, sourceID: SOURCE_ID },
-      { timestamp: 3500, sourceID: SOURCE_ID },
+      { timestamp: 3000, targetID: SOURCE_ID },
+      { timestamp: 3500, targetID: SOURCE_ID },
     ];
     const result = buildCastTimeline(buildMinimalInput({ castEvents: events, deathEvents }));
     const deathRows = result.rows.filter((r) => r.kind === "death");
     expect(deathRows).toHaveLength(1);
     expect(deathRows[0].fightTimeMs).toBe(3000);
+  });
+
+  it("ignores other raiders' deaths, and a hunter's Feign Death", () => {
+    const deathEvents: TimelineDeathEvent[] = [
+      { timestamp: 3000, targetID: SOURCE_ID + 1 },
+      { timestamp: 3500, targetID: SOURCE_ID, feign: true },
+    ];
+    const result = buildCastTimeline(
+      buildMinimalInput({ castEvents: [makeCastEvent(0), makeCastEvent(2000)], deathEvents }),
+    );
+    expect(result.rows.filter((r) => r.kind === "death")).toHaveLength(0);
   });
 
   it("Test 7: a single-cast input produces one cast row and zero idle rows", () => {
@@ -303,7 +314,7 @@ describe("buildCastTimeline — idle gaps and death marker", () => {
 
   it("Test 9: castCount counts only cast rows, not idle or death rows", () => {
     const events = [makeCastEvent(0), makeCastEvent(1500), makeCastEvent(13_500), makeCastEvent(15_000)];
-    const deathEvents: TimelineDeathEvent[] = [{ timestamp: 20_000, sourceID: SOURCE_ID }];
+    const deathEvents: TimelineDeathEvent[] = [{ timestamp: 20_000, targetID: SOURCE_ID }];
     const result = buildCastTimeline(buildMinimalInput({ castEvents: events, deathEvents }));
     // 4 casts + 1 idle row (the 12s gap from Test 3) + 1 death row = 6 total.
     expect(result.castCount).toBe(4);

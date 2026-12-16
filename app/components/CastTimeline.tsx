@@ -9,6 +9,7 @@ import type { CastTimelineResult, TimelineRow } from "@/lib/wcl-types";
 import { formatFightTime } from "@/lib/utils";
 import { Pause, Skull } from "lucide-react";
 import SpellLink from "./SpellLink";
+import type { GameVersionId } from "@/lib/game-versions";
 import { useWowheadTooltips } from "@/lib/use-wowhead";
 
 const ICON_BASE_URL = "https://wow.zamimg.com/images/wow/icons/medium/";
@@ -49,7 +50,7 @@ function AbilityIcon({ icon, name }: { icon?: string; name: string }) {
   );
 }
 
-function renderRow(row: TimelineRow, key: string, wowheadDomain: string) {
+function renderRow(row: TimelineRow, key: string, gameVersion: GameVersionId) {
   if (row.kind === "idle") {
     return (
       <div
@@ -83,7 +84,7 @@ function renderRow(row: TimelineRow, key: string, wowheadDomain: string) {
         <SpellLink
           name={row.abilityName ?? ""}
           guid={row.abilityGameID ?? 0}
-          domain={wowheadDomain}
+          gameVersion={gameVersion}
         />
       </span>
       <span className="w-24 shrink-0 truncate text-right text-caption text-muted-foreground">
@@ -97,7 +98,7 @@ interface CastTimelineProps {
   result: CastTimelineResult | null;
   loading: boolean;
   error: string | null;
-  wowheadDomain?: string;
+  gameVersion: GameVersionId;
   /** Fired once per chip interaction (including the All reset). */
   onFilterToggle?: (abilityCount: number, hiddenCount: number) => void;
 }
@@ -106,7 +107,7 @@ export default function CastTimeline({
   result,
   loading,
   error,
-  wowheadDomain = "tbc",
+  gameVersion,
   onFilterToggle,
 }: CastTimelineProps) {
   useWowheadTooltips([result]);
@@ -284,7 +285,7 @@ export default function CastTimeline({
               >
                 <div style={{ height: topSpacer }} />
                 {visibleRows.map((row, i) =>
-                  renderRow(row, `${row.kind}-${row.fightTimeMs}-${startIndex + i}`, wowheadDomain)
+                  renderRow(row, `${row.kind}-${row.fightTimeMs}-${startIndex + i}`, gameVersion)
                 )}
                 <div style={{ height: bottomSpacer }} />
 

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import type { AnalysisResult, ReportMeta } from "@/lib/wcl-types";
+import type { AnalysisResult } from "@/lib/wcl-types";
 import { AnalysisSnapshot, buildSnapshot, saveSnapshot, getHistory } from "@/lib/analysis-history";
 import posthog from "posthog-js";
 
@@ -10,7 +10,6 @@ export function usePlayerAnalysis(
   selectedFight: number | null,
   selectedSource: number | null,
   activeTab: TabMode,
-  report: ReportMeta | undefined,
 ) {
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +36,6 @@ export function usePlayerAnalysis(
       posthog.capture("analysis_error", { report_code: reportCode, error: message });
 
     try {
-      const fight = report?.fights.find((f) => f.id === selectedFight);
       const res = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -45,10 +43,6 @@ export function usePlayerAnalysis(
           reportCode,
           fightId: selectedFight,
           sourceId: selectedSource,
-          encounterID: fight?.encounterID,
-          encounterName: fight?.name,
-          zoneName: report?.zone,
-          zoneExpansionId: report?.zoneExpansionId,
         }),
       });
 
@@ -69,6 +63,7 @@ export function usePlayerAnalysis(
           player_spec: data.playerSpec,
           player_role: data.playerRole,
           encounter: data.encounterName,
+          game_version: data.gameVersion,
           dps: Math.round(data.dps.playerDps),
           percentile: data.dps.percentile,
           has_previous: !!history[0],
@@ -91,7 +86,7 @@ export function usePlayerAnalysis(
     } finally {
       setLoading(false);
     }
-  }, [reportCode, selectedFight, selectedSource, report]);
+  }, [reportCode, selectedFight, selectedSource]);
 
   // Auto-run when player is selected on the player tab
   useEffect(() => {

@@ -6,10 +6,14 @@
 // the standing review artifact for every regeneration run
 // (`npm run regen-game-data`). No hand-typed id maps live in this file
 // (ACC-01, D-09) — everything below this comment is either a type
-// declaration, a derived value computed FROM the composed maps, or an
-// app-level definition (class buffs, talent-point expectations) that no
-// client dump could ever supply.
+// declaration or an app-level definition (class buffs) that no client dump
+// could ever supply.
+//
+// These maps cover the Classic progression games only. Engines read them
+// through lib/game-data.ts, which picks the right data for a report's game
+// (WoW Forever has its own, unmerged).
 
+import type { GameVersionId } from "./game-versions";
 import type { RaidRole } from "./wcl-types";
 import {
   ENCHANT_NAME_DB as GENERATED_ENCHANT_NAME_DB,
@@ -27,6 +31,7 @@ import {
 
 export type ConsumableCategory =
   | "flask"
+  | "elixir" // games without a battle / guardian split
   | "battle_elixir"
   | "guardian_elixir"
   | "food"
@@ -41,24 +46,6 @@ export interface ConsumableInfo {
 }
 
 export const CONSUMABLE_DB: Map<number, ConsumableInfo> = GENERATED_CONSUMABLE_DB;
-
-// ─── Categorized ID sets ────────────────────────────────────────────
-
-export const BATTLE_ELIXIR_IDS = new Set<number>();
-export const GUARDIAN_ELIXIR_IDS = new Set<number>();
-export const SCROLL_BUFF_IDS = new Set<number>();
-
-// Build categorized sets from the master DB
-for (const [id, info] of CONSUMABLE_DB) {
-  if (info.category === "battle_elixir") BATTLE_ELIXIR_IDS.add(id);
-  if (info.category === "guardian_elixir") GUARDIAN_ELIXIR_IDS.add(id);
-  if (info.category === "scroll") SCROLL_BUFF_IDS.add(id);
-}
-
-/** Combined set of all consumable spell IDs for GraphQL filtering */
-export function getAllConsumableAbilityIds(): number[] {
-  return Array.from(CONSUMABLE_DB.keys());
-}
 
 // ─── Enchant Name Database ───────────────────────────────────────────
 // Maps WCL permanentEnchant IDs (SpellItemEnchantment IDs) to display names.
@@ -88,8 +75,10 @@ export interface ClassBuffFamily {
   expectedRoles: RaidRole[];
   isWarningFor?: RaidRole[];
   warningReason?: string;
-  /** Which wowhead domains (expansions) this buff family applies to */
-  expansions?: string[];
+  /** Games this buff exists in; every game when absent. */
+  versions?: GameVersionId[];
+  /** Refreshed mid-fight, so it is recorded even in logs that miss pre-pull buffs. */
+  castInCombat?: boolean;
 }
 
 export const CLASS_BUFF_FAMILIES: ClassBuffFamily[] = [
@@ -125,7 +114,7 @@ export const CLASS_BUFF_FAMILIES: ClassBuffFamily[] = [
     expectedRoles: [],
     isWarningFor: ["Tank"],
     warningReason: "Salvation on Tank reduces threat",
-    expansions: ["classic", "tbc"],
+    versions: ["classic", "tbc"],
   },
   // ── Priest Buffs ──
   {
@@ -147,7 +136,7 @@ export const CLASS_BUFF_FAMILIES: ClassBuffFamily[] = [
       27681, 32999, 48073, 48074,
     ]),
     expectedRoles: ["Caster", "Healer"],
-    expansions: ["classic", "tbc", "wrath"],
+    versions: ["forever", "classic", "tbc", "wrath"],
   },
   {
     name: "Shadow Protection",
@@ -189,6 +178,7 @@ export const CLASS_BUFF_FAMILIES: ClassBuffFamily[] = [
       6673, 5242, 6192, 11549, 11550, 11551, 25289, 2048, 47436,
     ]),
     expectedRoles: ["Physical", "Tank"],
+    castInCombat: true,
   },
   {
     name: "Commanding Shout",
@@ -197,6 +187,8 @@ export const CLASS_BUFF_FAMILIES: ClassBuffFamily[] = [
       469, 47439, 47440, 25203,
     ]),
     expectedRoles: ["Tank"],
+    castInCombat: true,
+    versions: ["tbc", "wrath", "cata", "mists"],
   },
 ];
 
@@ -221,16 +213,3 @@ export interface GemInfo {
 
 export const GEM_STAT_DB: Map<number, GemInfo> = GENERATED_GEM_STAT_DB;
 
-// ─── Talent Point Expectations ───────────────────────────────────────
-// Not game data — the number of talent points a fully-leveled character has
-// available to spend per expansion. No client dump carries this as a
-// discrete "expected total"; it's derived from each expansion's max level
-// and talent-point-per-level rate.
-
-export const EXPECTED_TALENT_POINTS: Record<string, number> = {
-  classic: 51,
-  tbc: 61,
-  wrath: 71,
-  cata: 41,
-  mists: 6,
-};

@@ -3,6 +3,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AbilityPriorityEntry } from "@/lib/wcl-types";
 import SpellLink, { buildRankedNames } from "./SpellLink";
+import type { GameVersionId } from "@/lib/game-versions";
 import { useWowheadTooltips } from "@/lib/use-wowhead";
 import { useMemo } from "react";
 
@@ -49,10 +50,10 @@ function RangeBar({
 
 export default function AbilityPriorityHeatmap({
   data,
-  wowheadDomain = "tbc",
+  gameVersion,
 }: {
   data: AbilityPriorityEntry[];
-  wowheadDomain?: string;
+  gameVersion: GameVersionId;
 }) {
   useWowheadTooltips([data]);
   const rankedNames = useMemo(() => buildRankedNames(data), [data]);
@@ -91,7 +92,7 @@ export default function AbilityPriorityHeatmap({
                   {entry.rank}
                 </span>
                 <span className="truncate">
-                  <SpellLink name={rankedNames.get(entry.guid) ?? entry.name} guid={entry.guid} domain={wowheadDomain} />
+                  <SpellLink name={rankedNames.get(entry.guid) ?? entry.name} guid={entry.guid} gameVersion={gameVersion} />
                 </span>
                 <span className="text-right font-mono text-gold-from text-xs">
                   {entry.avgTopShare}%

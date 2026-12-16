@@ -43,6 +43,7 @@ const RECORDED_DEATH_EVENTS = demoRaidDeathEvents.reportData.report.deathEvents
 
 function realOverview(): RaidOverviewResult {
   return buildRaidOverview({
+    gameVersion: "tbc",
     playerDetails: PLAYER_DETAILS,
     damageEntries: report.damage.data.entries,
     healingEntries: report.healing.data.entries,
@@ -95,6 +96,7 @@ function makeHealer(overrides: Partial<HealerMetrics> = {}): HealerMetrics {
 
 function makeOverview(overrides: Partial<RaidOverviewResult> = {}): RaidOverviewResult {
   return {
+    gameVersion: "tbc",
     encounterName: "Test Boss",
     fightDuration: 60000,
     players: [makePlayer()],
@@ -328,7 +330,7 @@ describe("computeAwards — gcd-tourist", () => {
     const award = result.awards.find((a) => a.id === "gcd-tourist");
     expect(award).toBeTruthy();
     expect(award!.winners).toEqual([{ name: "Low", className: "Warrior", sourceId: 1 }]);
-    expect(award!.stat).toBe("70.0 active");
+    expect(award!.stat).toBe("70.0% active");
   });
 
   it("does not fire when every non-healer with throughput is at or above 80% activity", () => {

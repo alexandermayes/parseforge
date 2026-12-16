@@ -5,7 +5,8 @@ import {
   RAID_COMBATANT_INFO_QUERY,
   RAID_DEATH_EVENTS_QUERY,
 } from "@/lib/wcl-queries";
-import { buildRaidOverview } from "@/lib/raid-overview-engine";
+import { buildRaidOverview, type DeathEvent, type RaidOverviewInput } from "@/lib/raid-overview-engine";
+import { reportGameVersion } from "@/lib/game-versions";
 import { flattenPlayerDetails } from "@/lib/wcl-helpers";
 import { cachedApiHandler, parseBody, isValidReportCode, badRequest } from "@/lib/api-utils";
 import { checkCallerRateLimit } from "@/lib/rate-limit";
@@ -13,67 +14,26 @@ import type {
   WCLPlayerDetails,
   WCLCombatantInfoEvent,
   WCLFight,
+  WCLReportData,
 } from "@/lib/wcl-types";
+
+interface Table<T> {
+  data: { entries: T[] };
+}
 
 interface RaidOverviewResponse {
   reportData: {
-    report: {
+    report: Pick<WCLReportData, "zone"> & {
+      masterData?: { gameVersion?: number };
       playerDetails: {
         data: {
           playerDetails: Record<string, WCLPlayerDetails[]>;
         };
       };
-      damage: {
-        data: {
-          entries: Array<{
-            id: number;
-            name: string;
-            type: string;
-            icon: string;
-            total: number;
-            activeTime: number;
-            activeTimeReduced: number;
-          }>;
-        };
-      };
-      healing: {
-        data: {
-          entries: Array<{
-            id: number;
-            name: string;
-            type: string;
-            icon: string;
-            total: number;
-            overheal?: number;
-            activeTime: number;
-            activeTimeReduced: number;
-          }>;
-        };
-      };
-      damageTaken: {
-        data: {
-          entries: Array<{
-            id: number;
-            name: string;
-            type: string;
-            icon: string;
-            total: number;
-          }>;
-        };
-      };
-      deaths: {
-        data: {
-          entries: Array<{
-            id: number;
-            name: string;
-            type: string;
-            icon: string;
-            deathTime: number;
-            damage: { total: number };
-            healing: { total: number };
-          }>;
-        };
-      };
+      damage?: Table<RaidOverviewInput["damageEntries"][number]>;
+      healing?: Table<RaidOverviewInput["healingEntries"][number]>;
+      damageTaken?: Table<RaidOverviewInput["damageTakenEntries"][number]>;
+      deaths?: Table<RaidOverviewInput["deathEntries"][number]>;
       fights: WCLFight[];
     };
   };
@@ -93,15 +53,7 @@ interface DeathEventsResponse {
   reportData: {
     report: {
       deathEvents: {
-        data: Array<{
-          timestamp: number;
-          type: string;
-          sourceID: number;
-          source?: { name: string; type: string };
-          killerID?: number;
-          killer?: { name: string; type: string };
-          killingAbility?: { name: string; guid: number };
-        }>;
+        data: DeathEvent[];
       };
     };
   };
@@ -148,6 +100,7 @@ export async function POST(request: NextRequest) {
     const allPlayers = flattenPlayerDetails(report.playerDetails);
 
     return buildRaidOverview({
+      gameVersion: reportGameVersion(report),
       playerDetails: allPlayers,
       damageEntries: report.damage?.data?.entries ?? [],
       healingEntries: report.healing?.data?.entries ?? [],

@@ -7,6 +7,7 @@ import { recordRecentReport } from "@/lib/kv-cache";
 import { maybeAnnounceReport } from "@/lib/discord-announce";
 import { classifyUserAgent } from "@/lib/crawler-ua";
 import { logEvent } from "@/lib/observability";
+import { getGameVersion, reportGameVersion } from "@/lib/game-versions";
 import type { WCLReportData, ReportMeta } from "@/lib/wcl-types";
 
 /**
@@ -15,11 +16,13 @@ import type { WCLReportData, ReportMeta } from "@/lib/wcl-types";
  * so the mapping lives in exactly one place.
  */
 export function mapReportMeta(report: WCLReportData): ReportMeta {
+  const gameVersion = reportGameVersion(report);
   return {
     title: report.title,
     owner: report.owner?.name ?? "Unknown",
-    zone: report.zone?.name ?? "Unknown",
-    zoneExpansionId: report.zone?.expansion?.id,
+    // Dungeon-only logs have no zone; name the game rather than say "Unknown".
+    zone: report.zone?.name ?? getGameVersion(gameVersion).label,
+    gameVersion,
     fights: report.fights
       .filter((f) => f.encounterID > 0)
       .map((f) => ({

@@ -4,10 +4,10 @@ import {
   ENCHANT_NAME_DB,
   GEM_NAME_DB,
   GEM_STAT_DB,
-  BATTLE_ELIXIR_IDS,
-  GUARDIAN_ELIXIR_IDS,
 } from "./cla-constants";
-import { WEAPON_ENHANCEMENT_IDS, FOOD_BUFF_IDS, FLASK_BUFF_IDS } from "./constants";
+import { getGameData } from "./game-data";
+
+const { consumableIds } = getGameData("tbc");
 
 // Guards against the ID<->name misalignment that shipped originally (whole
 // sections shifted by one). Pairings below are verified against client data:
@@ -34,15 +34,15 @@ describe("CONSUMABLE_DB", () => {
   it("does not treat permanent-enchant proc buffs as consumables", () => {
     expect(CONSUMABLE_DB.has(28093)).toBe(false); // Lightning Speed (Mongoose proc)
     expect(CONSUMABLE_DB.has(28095)).toBe(false);
-    expect(WEAPON_ENHANCEMENT_IDS.has(28093)).toBe(false);
-    expect(WEAPON_ENHANCEMENT_IDS.has(28095)).toBe(false);
+    expect(consumableIds.weapon_enhancement.has(28093)).toBe(false);
+    expect(consumableIds.weapon_enhancement.has(28095)).toBe(false);
   });
 
   it("does not count mage Refreshment as food", () => {
     expect(CONSUMABLE_DB.has(57362)).toBe(false);
     expect(CONSUMABLE_DB.has(58067)).toBe(false);
-    expect(FOOD_BUFF_IDS.has(57362)).toBe(false);
-    expect(FOOD_BUFF_IDS.has(58067)).toBe(false);
+    expect(consumableIds.food.has(57362)).toBe(false);
+    expect(consumableIds.food.has(58067)).toBe(false);
   });
 
   it("maps TBC scroll rank V buff IDs correctly", () => {
@@ -57,14 +57,14 @@ describe("CONSUMABLE_DB", () => {
     expect(CONSUMABLE_DB.get(79474)?.name).toBe("Elixir of the Naga");
     expect(CONSUMABLE_DB.get(79477)?.name).toBe("Elixir of the Cobra");
     expect(CONSUMABLE_DB.get(79480)?.name).toBe("Elixir of Deep Earth");
-    expect(GUARDIAN_ELIXIR_IDS.has(79480)).toBe(true);
-    expect(BATTLE_ELIXIR_IDS.has(79480)).toBe(false);
+    expect(consumableIds.guardian_elixir.has(79480)).toBe(true);
+    expect(consumableIds.battle_elixir.has(79480)).toBe(false);
   });
 
   it("treats Lesser Flask of Toughness as a flask, not a guardian elixir", () => {
     expect(CONSUMABLE_DB.get(53752)?.name).toBe("Lesser Flask of Toughness");
-    expect(GUARDIAN_ELIXIR_IDS.has(53752)).toBe(false);
-    expect(FLASK_BUFF_IDS.has(53752)).toBe(true);
+    expect(consumableIds.guardian_elixir.has(53752)).toBe(false);
+    expect(consumableIds.flask.has(53752)).toBe(true);
   });
 });
 

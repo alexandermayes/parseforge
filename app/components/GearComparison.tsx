@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { GearAnalysis, GearPopularityAnalysis } from "@/lib/wcl-types";
 import { useWowheadTooltips } from "@/lib/use-wowhead";
-import { toWowheadDomain } from "@/lib/constants";
+import { toWowheadDomain, type GameVersionId } from "@/lib/game-versions";
 
 function wowheadItemUrl(itemId: number, domain: string): string {
   return `https://www.wowhead.com/${domain}/item=${itemId}`;
@@ -90,12 +90,14 @@ function GearPopularity({
 export default function GearComparison({
   data,
   popularity,
+  gameVersion,
 }: {
   data: GearAnalysis;
   popularity?: GearPopularityAnalysis;
+  gameVersion: GameVersionId;
 }) {
   useWowheadTooltips([data, popularity]);
-  const domain = toWowheadDomain(data.wowheadDomain || "tbc");
+  const domain = toWowheadDomain(gameVersion);
   const interestingSlots = data.slots.filter(
     (s) => s.playerItem || s.topItem
   );
@@ -113,7 +115,7 @@ export default function GearComparison({
                 </Badge>
               )}
               {data.missingEnchants > 0 && (
-                <Badge variant="destructive">
+                <Badge variant="status_bad">
                   {data.missingEnchants} missing enchant{data.missingEnchants > 1 ? "s" : ""}
                 </Badge>
               )}
@@ -181,7 +183,7 @@ export default function GearComparison({
                           </span>
                         )}
                         {slot.missingEnchant && (
-                          <span className="text-xs text-destructive font-medium">
+                          <span className="text-xs text-status-bad font-medium">
                             No enchant
                           </span>
                         )}

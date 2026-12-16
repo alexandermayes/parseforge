@@ -1,7 +1,6 @@
 import type {
   CLAResult,
   CLAPlayerResult,
-  CLAPlayerFightData,
   CLAConsumableRow,
   CLAConsumableDetail,
   CLAGearIssue,
@@ -9,43 +8,33 @@ import type {
   CLAFightMeta,
   CLAClassBuff,
 } from "./cla-types";
-import type { WCLPlayerDetails, WCLCombatantInfoEvent, WCLBuffEntry } from "./wcl-types";
-import { parsePlayerSpec } from "./wcl-helpers";
-import {
-  classifyRole,
-  GEAR_SLOTS,
-  ENCHANTABLE_SLOTS,
-  FLASK_BUFF_IDS,
-  FOOD_BUFF_IDS,
-  WEAPON_ENHANCEMENT_IDS,
-  toWowheadDomain,
-} from "./constants";
-import {
-  CONSUMABLE_DB,
-  BATTLE_ELIXIR_IDS,
-  GUARDIAN_ELIXIR_IDS,
-  SCROLL_BUFF_IDS,
-  CLASS_BUFF_FAMILIES,
-  GEM_STAT_DB,
-  GEM_NAME_DB,
-  ENCHANT_NAME_DB,
-  EXPECTED_TALENT_POINTS,
-} from "./cla-constants";
-import type { RaidRole } from "./wcl-types";
+import type {
+  RaidRole,
+  WCLPlayerDetails,
+  WCLCombatantInfoEvent,
+  WCLBuffEntry,
+  WCLGearItem,
+} from "./wcl-types";
+import { GEAR_SLOTS } from "./constants";
+import { CLASS_BUFF_FAMILIES } from "./cla-constants";
+import { pullAuraIds, temporaryWeaponEnchant, unspentTalents, wornItems } from "./combatant";
+import { getGameData, type GameData } from "./game-data";
+import { getGameVersion, toWowheadDomain, type GameVersionId } from "./game-versions";
+import { parsePlayerSpec, playerRole } from "./wcl-helpers";
 
 // ─── Input types ────────────────────────────────────────────────────
 
 export interface CLAEngineInput {
+  gameVersion: GameVersionId;
   playerDetails: WCLPlayerDetails[];
   fights: CLAFightMeta[];
   /** buffData[fightId][sourceId] = WCLBuffEntry[] */
   buffData: Record<number, Record<number, WCLBuffEntry[]>>;
   /** combatantData[fightId] = WCLCombatantInfoEvent[] */
   combatantData: Record<number, WCLCombatantInfoEvent[]>;
-  wowheadDomain: string;
 }
 
-// ─── Empty consumable detail ────────────────────────────────────────
+// ─── Consumable analysis ────────────────────────────────────────────
 
 function emptyDetail(): CLAConsumableDetail {
   return {
@@ -58,530 +47,305 @@ function emptyDetail(): CLAConsumableDetail {
   };
 }
 
-// ─── Consumable analysis ────────────────────────────────────────────
+const round1 = (n: number) => Math.round(n * 10) / 10;
 
-function findBestBuff(
+/** Every buff from `ids` the player had, longest uptime first. */
+function findBuffs(
+  data: GameData,
   buffs: WCLBuffEntry[],
-  idSet: Set<number>,
+  ids: ReadonlySet<number>,
   fightDuration: number,
-): CLAConsumableDetail {
-  let best: CLAConsumableDetail | null = null;
-  let bestUptime = -1;
-
-  for (const buff of buffs) {
-    if (!idSet.has(buff.guid)) continue;
-    const uptimePct = fightDuration > 0
-      ? Math.min(100, (buff.totalUptime / fightDuration) * 100)
-      : 0;
-
-    if (uptimePct > bestUptime) {
-      bestUptime = uptimePct;
-      const info = CONSUMABLE_DB.get(buff.guid);
-      best = {
+): CLAConsumableDetail[] {
+  return buffs
+    .filter((buff) => ids.has(buff.guid))
+    .map((buff) => {
+      const info = data.consumables.get(buff.guid);
+      return {
         present: true,
-        uptimePercent: Math.round(uptimePct * 10) / 10,
+        uptimePercent:
+          fightDuration > 0 ? round1(Math.min(100, (buff.totalUptime / fightDuration) * 100)) : 0,
         spellId: buff.guid,
         spellName: info?.name ?? buff.name,
         isSuboptimal: info?.isSuboptimal ?? false,
-        suboptimalReason: info?.betterAlternative
-          ? `Use ${info.betterAlternative} instead`
-          : "",
+        suboptimalReason: info?.betterAlternative ? `Use ${info.betterAlternative} instead` : "",
       };
-    }
-  }
-
-  return best ?? emptyDetail();
-}
-
-function findScrolls(
-  buffs: WCLBuffEntry[],
-  fightDuration: number,
-): CLAConsumableDetail[] {
-  const scrolls: CLAConsumableDetail[] = [];
-
-  for (const buff of buffs) {
-    if (!SCROLL_BUFF_IDS.has(buff.guid)) continue;
-    const uptimePct = fightDuration > 0
-      ? Math.min(100, (buff.totalUptime / fightDuration) * 100)
-      : 0;
-    const info = CONSUMABLE_DB.get(buff.guid);
-    scrolls.push({
-      present: true,
-      uptimePercent: Math.round(uptimePct * 10) / 10,
-      spellId: buff.guid,
-      spellName: info?.name ?? buff.name,
-      isSuboptimal: info?.isSuboptimal ?? false,
-      suboptimalReason: info?.betterAlternative
-        ? `Use ${info.betterAlternative} instead`
-        : "",
-    });
-  }
-
-  return scrolls;
+    })
+    .sort((a, b) => b.uptimePercent - a.uptimePercent);
 }
 
 export function analyzeConsumables(
+  gameVersion: GameVersionId,
   buffs: WCLBuffEntry[],
   fightDuration: number,
   gear?: WCLCombatantInfoEvent["gear"],
-  wowheadDomain: string = "tbc",
 ): CLAConsumableRow {
-  const flask = findBestBuff(buffs, FLASK_BUFF_IDS, fightDuration);
-  const battleElixir = findBestBuff(buffs, BATTLE_ELIXIR_IDS, fightDuration);
-  const guardianElixir = findBestBuff(buffs, GUARDIAN_ELIXIR_IDS, fightDuration);
-  const food = findBestBuff(buffs, FOOD_BUFF_IDS, fightDuration);
+  const { splitsElixirs, hasWeaponEnhancements } = getGameVersion(gameVersion);
+  const data = getGameData(gameVersion);
+  const ids = data.consumableIds;
+  const find = (wanted: ReadonlySet<number>) => findBuffs(data, buffs, wanted, fightDuration);
+  const best = (wanted: ReadonlySet<number>) => find(wanted)[0] ?? emptyDetail();
 
-  // MoP+ doesn't have temporary weapon enhancements (oils/stones were removed)
-  const hasTemporaryEnhancements = wowheadDomain !== "mists";
-  let weaponEnhancement = hasTemporaryEnhancements
-    ? findBestBuff(buffs, WEAPON_ENHANCEMENT_IDS, fightDuration)
-    : emptyDetail();
+  const flask = best(ids.flask);
+  const battleElixir = splitsElixirs ? best(ids.battle_elixir) : emptyDetail();
+  const guardianElixir = splitsElixirs ? best(ids.guardian_elixir) : emptyDetail();
+  const elixirs = splitsElixirs
+    ? []
+    : find(new Set([...ids.elixir, ...ids.battle_elixir, ...ids.guardian_elixir]));
+  const food = best(ids.food);
 
-  // Weapon oils/stones are temporary item enchants, not buff auras — they often
-  // don't appear in the Buffs table. Fall back to checking gear temporaryEnchant.
-  if (hasTemporaryEnhancements && !weaponEnhancement.present && gear) {
-    const hasTemp = gear.some(
-      (g, i) => (i === 15 || i === 16) && g && g.temporaryEnchant
-    );
-    if (hasTemp) {
-      weaponEnhancement = {
-        present: true,
-        uptimePercent: 100,
-        spellId: 0,
-        spellName: "Weapon Enhancement (detected on gear)",
-        isSuboptimal: false,
-        suboptimalReason: "",
-      };
-    }
+  let weaponEnhancement = hasWeaponEnhancements ? best(ids.weapon_enhancement) : emptyDetail();
+  // Oils, stones and poisons are enchants on the weapon, so they usually show
+  // up on the gear rather than in the buffs table.
+  const temporaryEnchant = temporaryWeaponEnchant(gear);
+  if (hasWeaponEnhancements && !weaponEnhancement.present && temporaryEnchant) {
+    weaponEnhancement = {
+      ...emptyDetail(),
+      present: true,
+      uptimePercent: 100,
+      spellName:
+        data.temporaryEnchantNames.get(temporaryEnchant) ?? "Weapon Enhancement (detected on gear)",
+    };
   }
-  const scrolls = findScrolls(buffs, fightDuration);
 
-  // Average uptime across the main consumable categories that are present
-  // MoP+ only has flask+food (2 categories), no weapon enhancements
-  const categories = hasTemporaryEnhancements
-    ? [flask, food, weaponEnhancement]
-    : [flask, food];
-  // If no flask, use battle+guardian elixirs instead
-  if (!flask.present) {
-    categories[0] = battleElixir;
-    categories.push(guardianElixir);
-  }
-  const presentCategories = categories.filter((c) => c.present);
-  const totalCategories = flask.present
-    ? (hasTemporaryEnhancements ? 3 : 2)
-    : (hasTemporaryEnhancements ? 4 : 3); // +battle+guardian instead of flask
-  const sumUptime = presentCategories.reduce((s, c) => s + c.uptimePercent, 0);
-  const averageUptime = totalCategories > 0
-    ? Math.round((sumUptime / totalCategories) * 10) / 10
-    : 0;
+  // Average over what this player should have had: a flask, or the elixirs that
+  // replace one, plus food and (where the game has them) a weapon buff.
+  const expected = [food];
+  if (hasWeaponEnhancements) expected.push(weaponEnhancement);
+  if (flask.present) expected.push(flask);
+  else if (splitsElixirs) expected.push(battleElixir, guardianElixir);
+  else expected.push(elixirs[0] ?? emptyDetail());
 
   return {
     flask,
     battleElixir,
     guardianElixir,
+    elixirs,
     food,
     weaponEnhancement,
-    scrolls,
-    averageUptime,
+    scrolls: find(ids.scroll),
+    averageUptime: round1(expected.reduce((sum, c) => sum + c.uptimePercent, 0) / expected.length),
   };
-}
-
-// ─── Detail gear lookup ─────────────────────────────────────────────
-
-function buildDetailGearMap(
-  detailsGear?: import("./wcl-types").WCLGearItem[],
-): Map<number, import("./wcl-types").WCLGearItem> {
-  const map = new Map<number, import("./wcl-types").WCLGearItem>();
-  if (!detailsGear) return map;
-  for (const item of detailsGear) {
-    if (item && item.id > 0) map.set(item.id, item);
-  }
-  return map;
 }
 
 // ─── Gear issue detection ───────────────────────────────────────────
 
+/** Item names live in playerDetails' gear, everything else in the CombatantInfo event. */
+function detailGearById(detailsGear?: WCLGearItem[]): Map<number, WCLGearItem> {
+  return new Map((detailsGear ?? []).filter((item) => item?.id > 0).map((item) => [item.id, item]));
+}
+
 const SEVERITY_ORDER: Record<string, number> = { error: 0, warning: 1, info: 2 };
 
+// Warcraft Logs lists non-gem entries with small ids among an item's gems.
+const MIN_GEM_ITEM_ID = 20000;
+
 export function analyzeGearIssues(
+  gameVersion: GameVersionId,
   combatantInfo: WCLCombatantInfoEvent | undefined,
-  detailsGear?: import("./wcl-types").WCLGearItem[],
-  wowheadDomain: string = "tbc",
+  role: RaidRole,
+  detailsGear?: WCLGearItem[],
 ): CLAGearIssue[] {
-  if (!combatantInfo?.gear) return [];
+  const { enchantableSlots, hasGems, hasWeaponEnhancements } = getGameVersion(gameVersion);
+  const { gemStats } = getGameData(gameVersion);
+  const details = detailGearById(detailsGear);
+  const worn = wornItems(combatantInfo?.gear);
+
+  const levels = worn.map(({ item }) => item.itemLevel ?? 0).filter((level) => level > 0);
+  const avgIlvl = levels.length > 0 ? levels.reduce((a, b) => a + b, 0) / levels.length : 0;
 
   const issues: CLAGearIssue[] = [];
-  const detailMap = buildDetailGearMap(detailsGear);
-
-  // Compute average ilvl for low-ilvl detection
-  const ilvls: number[] = [];
-  for (const [index, item] of combatantInfo.gear.entries()) {
-    if (index === 3 || index === 18) continue; // skip shirt & tabard
-    if (!item || item.id === 0) continue;
-    if (item.itemLevel && item.itemLevel > 0) ilvls.push(item.itemLevel);
-  }
-  const avgIlvl = ilvls.length > 0
-    ? ilvls.reduce((a, b) => a + b, 0) / ilvls.length
-    : 0;
-
-  for (const [index, item] of combatantInfo.gear.entries()) {
-    if (index === 3 || index === 18) continue; // skip shirt & tabard
-    if (!item || item.id === 0) continue;
-
-    const slotName = GEAR_SLOTS[index] ?? `Slot ${index}`;
-    const detailItem = detailMap.get(item.id);
-    const itemName = detailItem?.name ?? `Item #${item.id}`;
-
-    // Missing enchant on enchantable slot
-    if (ENCHANTABLE_SLOTS.has(index) && !item.permanentEnchant) {
+  for (const { slot, slotName, item } of worn) {
+    const report = (
+      issueType: CLAGearIssue["issueType"],
+      severity: CLAGearIssue["severity"],
+      description: string,
+    ) =>
       issues.push({
-        slotIndex: index,
+        slotIndex: slot,
         slotName,
         itemId: item.id,
-        itemName,
-        issueType: "missing_enchant",
-        severity: "error",
-        description: `Missing enchant on ${slotName}`,
+        itemName: details.get(item.id)?.name ?? `Item #${item.id}`,
+        issueType,
+        severity,
+        description,
       });
+
+    if (enchantableSlots.has(slot) && !item.permanentEnchant) {
+      report("missing_enchant", "error", `Missing enchant on ${slotName}`);
     }
 
-    // Check for empty gem sockets (gems array exists but has id=0 entries)
-    // Filter out non-gem items (id < 20000) that WCL sometimes includes
-    if (item.gems && item.gems.length > 0) {
-      const emptyGems = item.gems.filter((g) => g.id === 0 || g.id < 20000);
-      if (emptyGems.length > 0) {
-        issues.push({
-          slotIndex: index,
-          slotName,
-          itemId: item.id,
-          itemName,
-          issueType: "empty_socket",
-          severity: "warning",
-          description: `${emptyGems.length} empty gem socket(s) on ${slotName}`,
-        });
+    if (hasGems && item.gems) {
+      const empty = item.gems.filter((gem) => gem.id < MIN_GEM_ITEM_ID).length;
+      if (empty > 0) {
+        report("empty_socket", "warning", `${empty} empty gem socket(s) on ${slotName}`);
+      }
+      for (const gem of item.gems) {
+        const info = gemStats.get(gem.id);
+        if (!info?.badForRoles.includes(role)) continue;
+        report(
+          "wrong_gem_type",
+          "warning",
+          `${info.statType.replace(/_/g, " ")} gem (${info.name}) on ${role} — consider a role-appropriate gem instead`,
+        );
       }
     }
 
-    // Missing weapon oil/stone on Main Hand (slot 15)
-    // MoP+ doesn't have temporary weapon enhancements (oils/stones were removed)
-    const hasTemporaryEnhancements = wowheadDomain !== "mists";
-    if (hasTemporaryEnhancements && index === 15 && !item.temporaryEnchant) {
-      issues.push({
-        slotIndex: index,
-        slotName,
-        itemId: item.id,
-        itemName,
-        issueType: "missing_weapon_enhancement",
-        severity: "info",
-        description: "No temporary weapon enhancement",
-      });
+    if (hasWeaponEnhancements && GEAR_SLOTS[slot] === "Main Hand" && !item.temporaryEnchant) {
+      report("missing_weapon_enhancement", "info", "No temporary weapon enhancement");
     }
 
-    // Low item level — 15+ ilvls below player's average
     const ilvl = item.itemLevel ?? 0;
     if (avgIlvl > 0 && ilvl > 0 && avgIlvl - ilvl >= 15) {
-      issues.push({
-        slotIndex: index,
-        slotName,
-        itemId: item.id,
-        itemName,
-        issueType: "low_ilvl",
-        severity: "info",
-        description: `Item level ${ilvl} is ${Math.round(avgIlvl - ilvl)} below average (${Math.round(avgIlvl)})`,
-      });
+      report(
+        "low_ilvl",
+        "info",
+        `Item level ${ilvl} is ${Math.round(avgIlvl - ilvl)} below average (${Math.round(avgIlvl)})`,
+      );
     }
   }
 
-  // Sort by severity: error → warning → info
-  issues.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
-
-  return issues;
+  return issues.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
 }
 
 // ─── Gear snapshot ──────────────────────────────────────────────────
 
 export function buildGearSnapshot(
+  gameVersion: GameVersionId,
   combatantInfo: WCLCombatantInfoEvent | undefined,
-  wowheadDomain: string,
-  detailsGear?: import("./wcl-types").WCLGearItem[],
+  detailsGear?: WCLGearItem[],
 ): CLAGearSlot[] {
-  if (!combatantInfo?.gear) return [];
+  const { enchantNames, gemNames } = getGameData(gameVersion);
+  const details = detailGearById(detailsGear);
 
-  const slots: CLAGearSlot[] = [];
-  const detailMap = buildDetailGearMap(detailsGear);
-
-  for (const [index, item] of combatantInfo.gear.entries()) {
-    if (index === 3 || index === 18) continue; // skip shirt & tabard
-    const slotName = GEAR_SLOTS[index] ?? `Slot ${index}`;
-
-    if (!item || item.id === 0) {
-      slots.push({
-        slotIndex: index,
-        slotName,
-        itemId: 0,
-        itemName: "Empty",
-        itemLevel: 0,
-        enchantId: 0,
-        enchantName: "",
-        gems: [],
-        wowheadUrl: "",
-      });
-      continue;
-    }
-
-    const detailItem = detailMap.get(item.id);
-    // Merge gem info: use detail gems (which may have names) when available
-    const detailGems = detailItem?.gems;
-    const eventGems = item.gems?.filter((g) => g.id >= 20000) ?? [];
-
-    slots.push({
-      slotIndex: index,
+  return wornItems(combatantInfo?.gear).map(({ slot, slotName, item }) => {
+    const detail = details.get(item.id);
+    return {
+      slotIndex: slot,
       slotName,
       itemId: item.id,
-      itemName: detailItem?.name ?? `Item #${item.id}`,
+      itemName: detail?.name ?? `Item #${item.id}`,
       itemLevel: item.itemLevel ?? 0,
       enchantId: item.permanentEnchant ?? 0,
-      enchantName: detailItem?.permanentEnchantName
-        || (item.permanentEnchant ? ENCHANT_NAME_DB.get(item.permanentEnchant) : undefined)
-        || "",
-      gems: eventGems.map((g) => {
-        const dg = detailGems?.find((d) => d.id === g.id);
-        const gemDbEntry = GEM_STAT_DB.get(g.id);
-        const gemNameEntry = GEM_NAME_DB.get(g.id);
-        return { id: g.id, itemLevel: dg?.itemLevel ?? g.itemLevel, name: dg?.name ?? gemDbEntry?.name ?? gemNameEntry };
-      }),
-      wowheadUrl: `https://www.wowhead.com/${toWowheadDomain(wowheadDomain)}/item=${item.id}`,
-    });
-  }
-
-  return slots;
+      enchantName:
+        detail?.permanentEnchantName ||
+        (item.permanentEnchant && enchantNames.get(item.permanentEnchant)) ||
+        "",
+      gems: (item.gems ?? [])
+        .filter((gem) => gem.id >= MIN_GEM_ITEM_ID)
+        .map((gem) => {
+          const detailGem = detail?.gems?.find((d) => d.id === gem.id);
+          return {
+            id: gem.id,
+            itemLevel: detailGem?.itemLevel ?? gem.itemLevel,
+            name: detailGem?.name ?? gemNames.get(gem.id),
+          };
+        }),
+      wowheadUrl: `https://www.wowhead.com/${toWowheadDomain(gameVersion)}/item=${item.id}`,
+    };
+  });
 }
 
 // ─── Class buff analysis ────────────────────────────────────────────
 
-function parseAuras(combatantInfo: WCLCombatantInfoEvent): Set<number> {
-  const auraSet = new Set<number>();
-  const rawAuras = (combatantInfo as unknown as Record<string, unknown>).auras;
-  if (Array.isArray(rawAuras)) {
-    for (const aura of rawAuras) {
-      if (typeof aura === "number") {
-        auraSet.add(aura);
-      } else if (aura && typeof aura === "object" && "ability" in aura) {
-        auraSet.add((aura as { ability: number }).ability);
-      }
-    }
-  }
-  return auraSet;
-}
+const NOT_RECORDED_REASON = "Not in the log. WoW Forever logs often leave out buffs cast before the pull.";
 
+/**
+ * Which raid buffs a player had across the pulls they were in. `pulls` holds
+ * one set of buff ids per pull; a pull with no buffs recorded at all is
+ * ignored, since it says nothing either way.
+ */
 export function analyzeClassBuffs(
-  combatantInfo: WCLCombatantInfoEvent | undefined,
+  gameVersion: GameVersionId,
   role: RaidRole,
-  wowheadDomain: string,
-  buffEntries?: WCLBuffEntry[],
+  pulls: ReadonlySet<number>[],
 ): CLAClassBuff[] {
-  if (!combatantInfo && (!buffEntries || buffEntries.length === 0)) return [];
-
-  // Build a set of all buff spell IDs from both sources:
-  // 1. CombatantInfo auras (buffs active at pull)
-  // 2. Buff uptime table entries (more reliable, has all buffs with uptime data)
-  const allBuffIds = new Set<number>();
-
-  if (combatantInfo) {
-    for (const id of parseAuras(combatantInfo)) {
-      allBuffIds.add(id);
-    }
-  }
-
-  if (buffEntries) {
-    for (const entry of buffEntries) {
-      if (entry.totalUptime > 0) {
-        allBuffIds.add(entry.guid);
-      }
-    }
-  }
-
-  if (allBuffIds.size === 0) return [];
+  const { recordsPrePullBuffs } = getGameVersion(gameVersion);
+  const recorded = pulls.filter((ids) => ids.size > 0);
+  if (recorded.length === 0) return [];
 
   const results: CLAClassBuff[] = [];
-
   for (const family of CLASS_BUFF_FAMILIES) {
-    // Filter by expansion if specified
-    if (family.expansions && !family.expansions.includes(wowheadDomain)) continue;
+    if (family.versions && !family.versions.includes(gameVersion)) continue;
 
-    // Find which spell from this family is active
-    let foundSpellId = 0;
-    for (const id of family.spellIds) {
-      if (allBuffIds.has(id)) {
-        foundSpellId = id;
-        break;
-      }
-    }
+    const found = recorded.map((ids) => [...family.spellIds].find((id) => ids.has(id)));
+    const spellId = found.find((id) => id !== undefined) ?? 0;
+    const missingPulls = found.filter((id) => id === undefined).length;
+    const base = {
+      buffFamily: family.name,
+      present: spellId > 0,
+      spellId,
+      spellName: family.name,
+      reason: "",
+    };
 
-    const present = foundSpellId > 0;
-
-    // Check if this is a warning case (buff present but bad for this role)
-    if (present && family.isWarningFor?.includes(role)) {
+    if (spellId > 0 && family.isWarningFor?.includes(role)) {
       results.push({
-        buffFamily: family.name,
-        present: true,
-        spellId: foundSpellId,
-        spellName: family.name,
+        ...base,
         severity: "warning",
         reason: family.warningReason ?? `${family.name} is suboptimal for ${role}`,
       });
-      continue;
-    }
-
-    // Check if missing and expected for this role
-    if (!present && family.expectedRoles.includes(role)) {
-      results.push({
-        buffFamily: family.name,
-        present: false,
-        spellId: 0,
-        spellName: family.name,
-        severity: "missing",
-        reason: "",
-      });
-      continue;
-    }
-
-    // Only include in results if relevant to this role
-    if (family.expectedRoles.includes(role) || (present && family.isWarningFor?.includes(role))) {
-      results.push({
-        buffFamily: family.name,
-        present,
-        spellId: foundSpellId,
-        spellName: family.name,
-        severity: "ok",
-        reason: "",
-      });
+    } else if (family.expectedRoles.includes(role)) {
+      if (missingPulls === 0) {
+        results.push({ ...base, severity: "ok" });
+      } else if (!recordsPrePullBuffs && !family.castInCombat) {
+        results.push({ ...base, severity: "unknown", reason: NOT_RECORDED_REASON });
+      } else {
+        results.push({
+          ...base,
+          severity: "missing",
+          reason:
+            spellId > 0 ? `Missing on ${missingPulls} of ${recorded.length} pulls` : "",
+        });
+      }
     }
   }
-
   return results;
-}
-
-// ─── Gem type mismatch detection ────────────────────────────────────
-
-function analyzeGemMismatches(
-  combatantInfo: WCLCombatantInfoEvent,
-  role: RaidRole,
-  detailsGear?: import("./wcl-types").WCLGearItem[],
-): CLAGearIssue[] {
-  const issues: CLAGearIssue[] = [];
-  const detailMap = buildDetailGearMap(detailsGear);
-
-  for (const [index, item] of combatantInfo.gear.entries()) {
-    if (index === 3 || index === 18) continue;
-    if (!item || item.id === 0 || !item.gems) continue;
-
-    const slotName = GEAR_SLOTS[index] ?? `Slot ${index}`;
-    const detailItem = detailMap.get(item.id);
-    const itemName = detailItem?.name ?? `Item #${item.id}`;
-
-    for (const gem of item.gems) {
-      if (gem.id === 0 || gem.id < 20000) continue;
-      const gemInfo = GEM_STAT_DB.get(gem.id);
-      if (!gemInfo || gemInfo.badForRoles.length === 0) continue;
-      if (!gemInfo.badForRoles.includes(role)) continue;
-
-      issues.push({
-        slotIndex: index,
-        slotName,
-        itemId: item.id,
-        itemName,
-        issueType: "wrong_gem_type",
-        severity: "warning",
-        description: `${gemInfo.statType.replace(/_/g, " ")} gem (${gemInfo.name}) on ${role} — consider a role-appropriate gem instead`,
-      });
-    }
-  }
-
-  return issues;
-}
-
-// ─── Talent completeness check ──────────────────────────────────────
-
-export function checkTalentCompleteness(
-  combatantInfo: WCLCombatantInfoEvent | undefined,
-  wowheadDomain: string,
-): { expected: number; actual: number } | null {
-  if (!combatantInfo) return null;
-
-  const expected = EXPECTED_TALENT_POINTS[wowheadDomain];
-  if (expected === undefined) return null;
-
-  // The events API `talents` array has one entry per tree (typically 3),
-  // NOT one per talent point. Use `talentTree` which lists individual points.
-  const talentTree = combatantInfo.talentTree;
-  if (!talentTree || talentTree.length === 0) return null;
-
-  const actual = talentTree.length;
-  if (expected - actual >= 2) {
-    return { expected, actual };
-  }
-
-  return null;
 }
 
 // ─── Main orchestrator ──────────────────────────────────────────────
 
 export function buildCLAResult(input: CLAEngineInput): CLAResult {
-  const { playerDetails, fights, buffData, combatantData, wowheadDomain } = input;
+  const { gameVersion, playerDetails, fights, buffData, combatantData } = input;
 
-  const players: CLAPlayerResult[] = [];
+  const players: CLAPlayerResult[] = playerDetails.map((player) => {
+    const role = playerRole(player);
 
-  for (const player of playerDetails) {
-    const className = player.type;
-    const spec = parsePlayerSpec(player);
-
-    const role = classifyRole(className, spec, player.icon);
-
-    // Gear analysis from first available fight's combatant info
-    let playerCombatantInfo: WCLCombatantInfoEvent | undefined;
-    for (const fight of fights) {
-      const events = combatantData[fight.id] ?? [];
-      playerCombatantInfo = events.find((e) => e.sourceID === player.id);
-      if (playerCombatantInfo) break;
-    }
-
-    // Per-fight consumable data
-    const fightDataArr: CLAPlayerFightData[] = [];
-    for (const fight of fights) {
-      const playerBuffs = buffData[fight.id]?.[player.id] ?? [];
-      const consumables = analyzeConsumables(playerBuffs, fight.duration, playerCombatantInfo?.gear, wowheadDomain);
-      fightDataArr.push({ fightId: fight.id, consumables });
-    }
-
+    // Each pull is judged on what the player had on that pull. A pull with
+    // neither gear nor buffs recorded for them is one they sat out.
+    const attended = fights
+      .map((fight) => ({
+        fight,
+        info: combatantData[fight.id]?.find((event) => event.sourceID === player.id),
+        buffs: buffData[fight.id]?.[player.id] ?? [],
+      }))
+      .filter(({ info, buffs }) => info || buffs.length > 0);
+    const gearInfo = attended.find(({ info }) => info)?.info;
     const detailsGear = player.combatantInfo?.gear;
-    const gearIssues = analyzeGearIssues(playerCombatantInfo, detailsGear, wowheadDomain);
 
-    // Gem type mismatch detection
-    if (playerCombatantInfo?.gear) {
-      const gemMismatches = analyzeGemMismatches(playerCombatantInfo, role, detailsGear);
-      gearIssues.push(...gemMismatches);
-    }
-
-    const gearSnapshot = buildGearSnapshot(playerCombatantInfo, wowheadDomain, detailsGear);
-    // Collect buff entries from first fight for class buff analysis
-    const firstFightBuffs = buffData[fights[0]?.id]?.[player.id] ?? [];
-    const classBuffs = analyzeClassBuffs(playerCombatantInfo, role, wowheadDomain, firstFightBuffs);
-    const talentIssue = checkTalentCompleteness(playerCombatantInfo, wowheadDomain);
-
-    players.push({
+    return {
       sourceId: player.id,
       name: player.name,
-      className,
-      spec,
+      className: player.type,
+      spec: parsePlayerSpec(player),
       role,
-      fightData: fightDataArr,
-      gearIssues,
-      gearSnapshot,
-      classBuffs,
-      talentIssue,
-    });
-  }
+      fightData: attended.map(({ fight, info, buffs }) => ({
+        fightId: fight.id,
+        consumables: analyzeConsumables(gameVersion, buffs, fight.duration, info?.gear),
+      })),
+      gearIssues: analyzeGearIssues(gameVersion, gearInfo, role, detailsGear),
+      gearSnapshot: buildGearSnapshot(gameVersion, gearInfo, detailsGear),
+      classBuffs: analyzeClassBuffs(
+        gameVersion,
+        role,
+        attended.map(({ info, buffs }) => {
+          const ids = pullAuraIds(info);
+          for (const buff of buffs) if (buff.totalUptime > 0) ids.add(buff.guid);
+          return ids;
+        }),
+      ),
+      talentIssue: unspentTalents(gameVersion, gearInfo),
+    };
+  });
 
-  return { fights, players, wowheadDomain };
+  return { gameVersion, fights, players };
 }

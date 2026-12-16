@@ -3,10 +3,11 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AbilityShare } from "@/lib/wcl-types";
 import SpellLink, { buildRankedNames } from "./SpellLink";
+import type { GameVersionId } from "@/lib/game-versions";
 import { useWowheadTooltips } from "@/lib/use-wowhead";
 import { useMemo } from "react";
 
-export default function AbilityBreakdown({ data, wowheadDomain = "tbc" }: { data: AbilityShare[]; wowheadDomain?: string }) {
+export default function AbilityBreakdown({ data, gameVersion }: { data: AbilityShare[]; gameVersion: GameVersionId }) {
   useWowheadTooltips([data]);
   const rankedNames = useMemo(() => buildRankedNames(data), [data]);
 
@@ -34,7 +35,7 @@ export default function AbilityBreakdown({ data, wowheadDomain = "tbc" }: { data
             <div key={a.guid} className="space-y-1">
               <div className="flex justify-between text-sm">
                 <span className={a.playerShare === 0 ? "text-muted-foreground" : ""}>
-                  <SpellLink name={rankedNames.get(a.guid) ?? a.name} guid={a.guid} domain={wowheadDomain} />
+                  <SpellLink name={rankedNames.get(a.guid) ?? a.name} guid={a.guid} gameVersion={gameVersion} />
                   {a.playerShare === 0 && " (not used)"}
                 </span>
                 <span className="text-xs font-mono text-muted-foreground">

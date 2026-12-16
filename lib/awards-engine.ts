@@ -148,14 +148,17 @@ export const AWARD_POOL: AwardRule[] = [
         (p) =>
           p.consumables.flask &&
           p.consumables.food &&
-          p.consumables.weaponEnhancement &&
+          p.consumables.weaponEnhancement !== false &&
           p.missingEnchants === 0,
       );
       if (candidates.length === 0) return null;
       const top = candidates.reduce((best, p) => (p.avgItemLevel > best.avgItemLevel ? p : best));
       return {
         winners: [{ name: top.name, className: top.className, sourceId: top.sourceId, rank: top.avgItemLevel }],
-        stat: "flask + food + weapon + full enchants",
+        stat:
+          top.consumables.weaponEnhancement === null
+            ? "flask + food + full enchants"
+            : "flask + food + weapon + full enchants",
       };
     },
   },
@@ -188,7 +191,7 @@ export const AWARD_POOL: AwardRule[] = [
       if (lowest.activityPercent >= 80) return null;
       return {
         winners: [{ name: lowest.name, className: lowest.className, sourceId: lowest.sourceId, rank: 0 }],
-        stat: `${lowest.activityPercent.toFixed(1)} active`,
+        stat: `${lowest.activityPercent.toFixed(1)}% active`,
       };
     },
   },
@@ -199,12 +202,14 @@ export const AWARD_POOL: AwardRule[] = [
     priority: 8,
     tone: "jab",
     evaluate: (overview) => {
-      const values = overview.players.map((p) => p.avoidableDamage);
+      // Tanks are meant to take the most damage, so they are not in the running.
+      const raiders = overview.players.filter((p) => p.role !== "Tank");
+      const values = raiders.map((p) => p.avoidableDamage);
       const max = Math.max(...values);
       if (!(max > 0)) return null;
       const med = median(values);
       if (!(max >= 1.5 * med)) return null;
-      const candidates = overview.players.filter((p) => p.avoidableDamage === max);
+      const candidates = raiders.filter((p) => p.avoidableDamage === max);
       return {
         winners: candidates.map((p) => ({
           name: p.name,
@@ -260,7 +265,7 @@ export const AWARD_POOL: AwardRule[] = [
     tone: "jab",
     evaluate: (overview) => {
       const candidates = overview.players.filter(
-        (p) => (p.role === "Physical" || p.role === "Tank") && !p.consumables.weaponEnhancement,
+        (p) => (p.role === "Physical" || p.role === "Tank") && p.consumables.weaponEnhancement === false,
       );
       if (candidates.length === 0) return null;
       return {

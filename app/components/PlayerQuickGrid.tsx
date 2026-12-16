@@ -2,15 +2,7 @@
 
 import { RaidPlayerMetrics } from "@/lib/wcl-types";
 import { classColor, ROLE_SORT_ORDER } from "@/lib/constants";
-import { Check, X } from "lucide-react";
-
-function ConsumableIcon({ value }: { value: boolean }) {
-  return value ? (
-    <Check className="w-3.5 h-3.5 text-status-good" />
-  ) : (
-    <X className="w-3.5 h-3.5 text-status-bad" />
-  );
-}
+import StatusMark from "./StatusMark";
 
 export default function PlayerQuickGrid({
   players,
@@ -71,12 +63,14 @@ export default function PlayerQuickGrid({
 
               {/* Quick status icons */}
               <div className="flex items-center gap-1 shrink-0">
-                <ConsumableIcon value={p.consumables.flask} />
-                <ConsumableIcon value={p.consumables.food} />
-                <ConsumableIcon value={p.consumables.weaponEnhancement} />
+                <StatusMark value={p.consumables.flask} label="Flask" className="w-3.5 h-3.5" />
+                <StatusMark value={p.consumables.food} label="Food" className="w-3.5 h-3.5" />
+                {p.consumables.weaponEnhancement !== null && (
+                  <StatusMark value={p.consumables.weaponEnhancement} label="Weapon enhancement" className="w-3.5 h-3.5" />
+                )}
                 {!enchantOk && (
                   <span className="text-[10px] text-status-bad font-mono ml-0.5">
-                    {p.missingEnchants}E
+                    {p.missingEnchants}E<span className="sr-only"> missing enchants</span>
                   </span>
                 )}
               </div>
@@ -85,7 +79,10 @@ export default function PlayerQuickGrid({
         })}
       </div>
       <div className="flex gap-3 text-caption text-[10px]">
-        <span>Icons: Flask / Food / Wep Enh</span>
+        <span>
+          Icons: Flask / Food
+          {players.some((p) => p.consumables.weaponEnhancement !== null) && " / Wep Enh"}
+        </span>
         <span>E = missing enchants</span>
       </div>
     </div>

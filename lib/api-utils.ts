@@ -57,15 +57,21 @@ export function badRequest(message: string): NextResponse {
   return NextResponse.json({ error: message }, { status: 400 });
 }
 
+// Part of every cached result's key. Raise it whenever a result's shape or
+// meaning changes: cached results outlive a deploy, and a page must never be
+// handed one built by the previous release.
+const RESULT_VERSION = 2;
+
 /**
  * Wraps an API route handler with cache check and error handling.
  * Returns cached result if available, otherwise runs the handler,
  * caches the result, and returns it. Catches errors and returns 500.
  */
 export async function cachedApiHandler<T>(
-  cacheKey: string,
+  resultKey: string,
   handler: () => Promise<T | NextResponse>,
 ): Promise<NextResponse> {
+  const cacheKey = `${resultKey}-v${RESULT_VERSION}`;
   const route = routeFromCacheKey(cacheKey);
   const start = Date.now();
 

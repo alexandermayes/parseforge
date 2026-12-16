@@ -1,3 +1,6 @@
+/** Which game a report comes from, e.g. "forever" or "tbc" (the site's lib/game-versions.ts). */
+export type GameVersionId = string;
+
 export interface ReportFight {
   id: number;
   name: string;
@@ -28,7 +31,8 @@ export type RaidRole = "Tank" | "Healer" | "Caster" | "Physical";
 export interface ConsumableStatus {
   flask: boolean;
   food: boolean;
-  weaponEnhancement: boolean;
+  /** Null where the game has no weapon buffs to check. */
+  weaponEnhancement: boolean | null;
 }
 
 export interface RaidPlayerMetrics {
@@ -47,6 +51,7 @@ export interface RaidPlayerMetrics {
 }
 
 export interface RaidOverviewResult {
+  gameVersion: GameVersionId;
   encounterName: string;
   fightDuration: number;
   players: RaidPlayerMetrics[];
@@ -56,7 +61,10 @@ export interface DpsData {
   playerDps: number;
   medianDps: number;
   topDps: number;
-  percentile: number;
+  /** Null when Warcraft Logs has not ranked this parse (a wipe, or a very new kill). */
+  percentile: number | null;
+  /** Ranked parses behind medianDps and topDps. */
+  sampleSize: number;
   gapToMedian: number;
   gapToTop: number;
   fightDuration: number;
@@ -64,9 +72,7 @@ export interface DpsData {
 
 export interface GearData {
   playerAvgIlvl: number;
-  topAvgIlvl: number;
   missingEnchants: number;
-  missingGems: number;
 }
 
 export interface ImprovementSuggestion {
@@ -88,6 +94,7 @@ export interface MetricPercentile {
 }
 
 export interface AnalysisResult {
+  gameVersion: GameVersionId;
   playerName: string;
   playerClass: string;
   playerSpec: string;

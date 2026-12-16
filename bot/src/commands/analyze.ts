@@ -18,7 +18,7 @@ export async function handleAnalyze(
   if (!parsed) {
     logEvent("command_run", { command: "analyze", outcome: "invalid_url" });
     await interaction.editReply(
-      "Invalid WarcraftLogs URL. Paste a link like `https://classic.warcraftlogs.com/reports/ABC123#fight=5&source=12`",
+      "Invalid WarcraftLogs URL. Paste a link like `https://forever.warcraftlogs.com/reports/ABC123#fight=5&source=12`",
     );
     return;
   }

@@ -73,6 +73,7 @@ function classifyGraphQLError(message: string): WCLErrorKind {
 // every mint counts against the same client). Without Redis, only the module
 // cache is used, exactly as before.
 const TOKEN_CACHE_KEY = "wcl:token";
+const TOKEN_TIMEOUT_MS = 10_000;
 interface CachedWclToken {
   token: string;
   expiresAt: number; // epoch seconds
@@ -109,7 +110,8 @@ async function getAccessToken(): Promise<string> {
   const clientSecret = process.env.WCL_CLIENT_SECRET;
 
   if (!clientId || !clientSecret) {
-    throw new Error(
+    throw new WCLError(
+      "upstream",
       "Missing WCL_CLIENT_ID or WCL_CLIENT_SECRET in environment variables. " +
         "Register at https://www.warcraftlogs.com/api/clients"
     );
@@ -122,11 +124,18 @@ async function getAccessToken(): Promise<string> {
       Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}`,
     },
     body: "grant_type=client_credentials",
+    signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
+  }).catch((err: unknown) => {
+    const timedOut = err instanceof DOMException && err.name === "TimeoutError";
+    throw new WCLError(timedOut ? "timeout" : "upstream", `WCL OAuth token request: ${err}`);
   });
 
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(`WCL OAuth token request failed (${res.status}): ${text}`);
+    throw new WCLError(
+      res.status === 429 ? "rate_limited" : "upstream",
+      `WCL OAuth token request failed (${res.status}): ${text}`,
+    );
   }
 
   const data = await res.json();
@@ -162,13 +171,9 @@ function isRetryable(status: number): boolean {
 const queryCache = new Map<string, { data: unknown; expiresAt: number }>();
 
 function queryCacheKey(query: string, variables: Record<string, unknown>): string {
-  // Simple fast hash — djb2 on the combined string
-  const str = query + JSON.stringify(variables);
-  let hash = 5381;
-  for (let i = 0; i < str.length; i++) {
-    hash = ((hash << 5) + hash + str.charCodeAt(i)) | 0;
-  }
-  return `qc_${hash >>> 0}`;
+  // The full text, not a short hash of it: two queries that collide would hand
+  // one player's data to another.
+  return query + JSON.stringify(variables);
 }
 
 function getQueryCache<T>(key: string): T | undefined {

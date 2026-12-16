@@ -8,11 +8,11 @@ export interface AnalysisSnapshot {
   playerClass: string;
   playerSpec: string;
   dps: number;
-  percentile: number;
+  percentile: number | null;
   overallScore: number;
   overallGrade: string;
   metrics: Array<{ metric: string; percentile: number; grade: string }>;
-  consumables: { flask: boolean; food: boolean; weaponEnhancement: boolean };
+  consumables: { flask: boolean; food: boolean; weaponEnhancement: boolean | null };
   missingEnchants: number;
 }
 
