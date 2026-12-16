@@ -400,3 +400,26 @@ export function computeAwards(
     awards: fired.slice(0, MAX_AWARDS_SHOWN),
   };
 }
+
+/**
+ * The winners whose names fit in `maxChars` on the share image, which cannot
+ * measure text and draws overflowing names on top of each other. WoW Forever
+ * names have two parts, so three winners often don't fit. The first always
+ * shows; the rest join the "+N" count.
+ */
+export function fitWinners(
+  { winners, extraWinnerCount }: Pick<AwardRow, "winners" | "extraWinnerCount">,
+  maxChars: number,
+): Pick<AwardRow, "winners" | "extraWinnerCount"> {
+  let shown = winners.length;
+  const length = () => {
+    const hidden = extraWinnerCount + winners.length - shown;
+    const names = winners.slice(0, shown).map((w) => w.name).join(", ");
+    return names.length + (hidden > 0 ? ` +${hidden}`.length : 0);
+  };
+  while (shown > 1 && length() > maxChars) shown -= 1;
+  return {
+    winners: winners.slice(0, shown),
+    extraWinnerCount: extraWinnerCount + winners.length - shown,
+  };
+}

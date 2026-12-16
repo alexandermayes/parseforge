@@ -6,7 +6,7 @@ import { getGameVersion } from "@/lib/game-versions";
 import { reportHeadline } from "@/lib/report-title";
 import { formatBossPercent, formatFightTime } from "@/lib/utils";
 import type { AnalysisResult, ReportMeta, RaidOverviewResult, AwardsResult } from "@/lib/wcl-types";
-import { computeAwards, MIN_AWARDS_FOR_CARD } from "@/lib/awards-engine";
+import { computeAwards, fitWinners, MIN_AWARDS_FOR_CARD } from "@/lib/awards-engine";
 
 /** The fight outcome the player branch resolves from ReportMeta — null when the meta fetch failed or no fight matched. */
 type PlayerCardOutcome = { kill: boolean; bossPercentage: number } | null;
@@ -19,6 +19,11 @@ const BG = "#0c0c0f";
 const GOLD = "#D4A843";
 const MUTED = "#a1a1aa";
 const FAINT = "#52525b";
+
+/** What fits in the awards card's 430px winners column at its font size. */
+const WINNERS_MAX_CHARS = 30;
+/** Longest name that fits beside the grade badge at full size. */
+const PLAYER_NAME_MAX_CHARS = 18;
 
 // Hex equivalents of GRADE_COLORS (Tailwind -400 shades) for the canvas.
 // Same documented Satori exception as CLASS_COLORS_HEX above: this renderer
@@ -173,7 +178,14 @@ function PlayerCard({ data, outcome }: { data: AnalysisResult; outcome: PlayerCa
               {"· "}{formatFightTime(data.fightDuration)}
             </span>
           </div>
-          <span style={{ fontSize: "68px", fontWeight: 800, color: classColor, lineHeight: 1.05 }}>
+          <span
+            style={{
+              fontSize: data.playerName.length > PLAYER_NAME_MAX_CHARS ? "50px" : "68px",
+              fontWeight: 800,
+              color: classColor,
+              lineHeight: 1.05,
+            }}
+          >
             {data.playerName}
           </span>
           <span style={{ fontSize: "26px", color: MUTED }}>{data.playerSpec} {data.playerClass}</span>
@@ -296,7 +308,9 @@ function AwardsCard({ awards }: { awards: AwardsResult }) {
         </span>
       </div>
       <div style={{ display: "flex", flexDirection: "column", flex: 1, gap: "8px", marginTop: "20px" }}>
-        {awards.awards.map((award) => (
+        {awards.awards.map((award) => {
+          const { winners, extraWinnerCount } = fitWinners(award, WINNERS_MAX_CHARS);
+          return (
           <div key={award.id} style={{ display: "flex", alignItems: "center", height: "52px", gap: "18px" }}>
             <span style={{ display: "flex", width: "40px", fontSize: "30px" }}>{award.icon}</span>
             <span
@@ -322,24 +336,25 @@ function AwardsCard({ awards }: { awards: AwardsResult }) {
                 overflow: "hidden",
               }}
             >
-              {award.winners.map((w, i) => (
+              {winners.map((w, i) => (
                 <span
                   key={w.sourceId}
                   style={{ fontSize: "26px", fontWeight: 600, color: CLASS_COLORS_HEX[w.className] ?? "#FFFFFF" }}
                 >
                   {w.name}
-                  {i < award.winners.length - 1 ? ", " : ""}
+                  {i < winners.length - 1 ? ", " : ""}
                 </span>
               ))}
-              {award.extraWinnerCount > 0 && (
-                <span style={{ fontSize: "26px", fontWeight: 600, color: MUTED }}>+{award.extraWinnerCount}</span>
+              {extraWinnerCount > 0 && (
+                <span style={{ fontSize: "26px", fontWeight: 600, color: MUTED }}>+{extraWinnerCount}</span>
               )}
             </div>
             <span style={{ fontSize: "22px", color: MUTED, marginLeft: "auto", whiteSpace: "nowrap" }}>
               {award.stat}
             </span>
           </div>
-        ))}
+          );
+        })}
       </div>
     </Shell>
   );
