@@ -152,7 +152,7 @@ describe("generateSuggestions — healer rules (D-07)", () => {
     );
     const fired = healingOnly(result);
     expect(fired).toHaveLength(1);
-    expect(fired[0].title).toBe("HPS gap despite efficient healing");
+    expect(fired[0].title).toBe("HPS gap behind top healers");
   });
 
   it("Test 4: fires no healer rule when overheal, uptime and HPS gap are all in line", () => {

@@ -65,8 +65,10 @@ export default function DpsComparison({ data, role = "dps", healer, previousSnap
                 {grade}
               </Badge>
               <Badge variant="outline" className={percentileBg(percentile)}>
-                <NumberTicker value={percentile} className={`${playerColor} font-mono`} />
-                <span>{ordinalSuffix(percentile)} percentile</span>
+                <span>
+                  <NumberTicker value={percentile} className={`${playerColor} font-mono`} />
+                  {ordinalSuffix(percentile)} percentile
+                </span>
               </Badge>
             </div>
           )}

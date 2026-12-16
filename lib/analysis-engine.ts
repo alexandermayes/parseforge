@@ -284,7 +284,7 @@ const HEALER_OVERHEAL_HIGH_RATIO = 1.5; // ~50% more overheal escalates priority
 const HEALER_OVERHEAL_MIN_GAP_PP = 3; // absolute pp floor so a near-zero top value can't flag any nonzero overheal
 const HEALER_UPTIME_RATIO = 0.9; // ~10% less uptime than top healers triggers advice
 const HEALER_UPTIME_HIGH_RATIO = 0.75; // ~25% less uptime escalates priority to high
-const HEALER_HPS_GAP_THRESHOLD = 10; // percent gapToTop that flags a throughput gap despite efficient healing
+const HEALER_HPS_GAP_THRESHOLD = 10; // percent gapToTop that flags a throughput gap the other healer rules don't explain
 const HEALER_HPS_GAP_HIGH_THRESHOLD = 20; // percent gapToTop that escalates priority to high
 
 export function generateSuggestions(
@@ -423,8 +423,8 @@ export function generateSuggestions(
       suggestions.push({
         category: "healing",
         priority: dps.gapToTop >= HEALER_HPS_GAP_HIGH_THRESHOLD ? "high" : "medium",
-        title: `${metricLabel} gap despite efficient healing`,
-        description: `Your effective HPS is ${dps.gapToTop}% below top healers (you: ${dps.playerDps}, top: ${dps.topDps}). Your overheal and uptime are in line — this points to gear or consumables, not technique.`,
+        title: `${metricLabel} gap behind top healers`,
+        description: `Your effective HPS is ${dps.gapToTop}% below top healers (you: ${dps.playerDps}, top: ${dps.topDps}). Your overheal and uptime aren't far enough from theirs to explain it, so look at gear and consumables first.`,
       });
     }
   }
