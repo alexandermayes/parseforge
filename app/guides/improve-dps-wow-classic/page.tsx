@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import GuideFooter from "@/app/components/GuideFooter";
 import { pageMetadata } from "@/lib/page-metadata";
 
 export const metadata = pageMetadata({
@@ -35,20 +37,21 @@ const breadcrumbJsonLd = {
 
 export default function ImproveDpsGuide() {
   return (
-    <main className="mx-auto max-w-3xl py-16">
+    <main className="mx-auto max-w-[40rem] py-10 sm:py-14">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
-      <article className="prose-custom space-y-8">
+      <article className="space-y-10">
         <header className="space-y-3">
           <Link
             href="/guides"
-            className="text-sm text-muted-foreground hover:text-gold-from"
+            className="inline-flex min-h-9 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
           >
-            &larr; All Guides
+            <ArrowLeft aria-hidden className="size-4" />
+            All guides
           </Link>
-          <h1 className="text-3xl font-bold tracking-tight text-gradient-gold">
+          <h1 className="text-3xl font-semibold tracking-tight text-balance">
             How to Improve Your DPS in WoW Classic
           </h1>
           <p className="text-muted-foreground text-lg">
@@ -59,7 +62,7 @@ export default function ImproveDpsGuide() {
         </header>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">
+          <h2 className="text-xl font-semibold tracking-tight">
             1. Get Your Consumables Right
           </h2>
           <p className="text-muted-foreground leading-relaxed">
@@ -72,7 +75,7 @@ export default function ImproveDpsGuide() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">
+          <h2 className="text-xl font-semibold tracking-tight">
             2. Enchant and Gem Every Slot
           </h2>
           <p className="text-muted-foreground leading-relaxed">
@@ -85,7 +88,7 @@ export default function ImproveDpsGuide() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">
+          <h2 className="text-xl font-semibold tracking-tight">
             3. Maximize Your Active Time
           </h2>
           <p className="text-muted-foreground leading-relaxed">
@@ -98,7 +101,7 @@ export default function ImproveDpsGuide() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">
+          <h2 className="text-xl font-semibold tracking-tight">
             4. Nail Your Rotation Priorities
           </h2>
           <p className="text-muted-foreground leading-relaxed">
@@ -111,7 +114,7 @@ export default function ImproveDpsGuide() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">
+          <h2 className="text-xl font-semibold tracking-tight">
             5. Use the Right Talent Build
           </h2>
           <p className="text-muted-foreground leading-relaxed">
@@ -124,7 +127,7 @@ export default function ImproveDpsGuide() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">
+          <h2 className="text-xl font-semibold tracking-tight">
             6. Maintain Buff Uptime
           </h2>
           <p className="text-muted-foreground leading-relaxed">
@@ -137,7 +140,7 @@ export default function ImproveDpsGuide() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">
+          <h2 className="text-xl font-semibold tracking-tight">
             7. Benchmark Against Top Players
           </h2>
           <p className="text-muted-foreground leading-relaxed">
@@ -149,7 +152,7 @@ export default function ImproveDpsGuide() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">
+          <h2 className="text-xl font-semibold tracking-tight">
             8. Track Your Progress Over Time
           </h2>
           <p className="text-muted-foreground leading-relaxed">
@@ -161,33 +164,23 @@ export default function ImproveDpsGuide() {
           </p>
         </section>
 
-        <section className="space-y-3 rounded-xl border border-white/[0.06] bg-surface-1 p-5">
-          <h2 className="text-sm font-semibold">Related Guides</h2>
-          <ul className="space-y-1.5 text-sm">
+        <section className="space-y-3 border-t border-border pt-8">
+          <h2 className="text-heading">Related Guides</h2>
+          <ul className="space-y-2">
             <li>
-              <Link href="/guides/how-to-analyze-wow-classic-logs" className="text-gold-from hover:underline">
+              <Link href="/guides/how-to-analyze-wow-classic-logs" className="link">
                 How to Analyze WoW Forever &amp; Classic Logs
               </Link>
             </li>
             <li>
-              <Link href="/guides/raid-preparation-checklist" className="text-gold-from hover:underline">
+              <Link href="/guides/raid-preparation-checklist" className="link">
                 WoW Forever &amp; Classic Raid Preparation Checklist
               </Link>
             </li>
           </ul>
         </section>
 
-        <footer className="flex items-center justify-between border-t border-white/[0.06] pt-6">
-          <Link
-            href="/guides"
-            className="text-sm text-muted-foreground hover:text-gold-from"
-          >
-            &larr; All Guides
-          </Link>
-          <Link href="/" className="text-sm text-gold-from hover:underline">
-            Try ParseForge &rarr;
-          </Link>
-        </footer>
+        <GuideFooter />
       </article>
     </main>
   );

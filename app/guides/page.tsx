@@ -2,7 +2,7 @@ import Link from "next/link";
 import { BreadcrumbJsonLd } from "@/app/components/AuditSections";
 import { GUIDES, guidePath } from "@/lib/guides";
 import { pageMetadata } from "@/lib/page-metadata";
-import { BookOpen, TrendingUp, Shield, Crown, GitCompareArrows, type LucideIcon } from "lucide-react";
+import ReportUrlForm from "@/app/components/ReportUrlForm";
 
 export const metadata = pageMetadata({
   title: "WoW Forever & Classic Raid Guides",
@@ -11,20 +11,12 @@ export const metadata = pageMetadata({
   path: "/guides",
 });
 
-const ICONS: Record<string, LucideIcon> = {
-  "how-to-analyze-wow-classic-logs": BookOpen,
-  "improve-dps-wow-classic": TrendingUp,
-  "raid-preparation-checklist": Shield,
-  "wow-classic-loot-council-tools": Crown,
-  "warcraft-logs-vs-parseforge": GitCompareArrows,
-};
-
 export default function GuidesIndex() {
   return (
-    <main className="mx-auto max-w-3xl py-16 space-y-10">
+    <main className="mx-auto max-w-3xl space-y-8 py-10 sm:py-14">
       <BreadcrumbJsonLd name="Guides" path="/guides" />
       <div className="space-y-3">
-        <h1 className="text-3xl font-bold tracking-tight text-gradient-gold">
+        <h1 className="text-3xl font-semibold tracking-tight text-balance">
           WoW Forever & Classic Guides
         </h1>
         <p className="text-muted-foreground">
@@ -33,36 +25,21 @@ export default function GuidesIndex() {
         </p>
       </div>
 
-      <div className="grid gap-4">
-        {GUIDES.map((g) => {
-          const Icon = ICONS[g.slug] ?? BookOpen;
-          return (
-          <Link
-            key={g.slug}
-            href={guidePath(g)}
-            className="group rounded-xl border border-white/[0.06] bg-surface-1 p-5 transition-colors hover:border-gold-from/30 hover:bg-surface-2"
-          >
-            <div className="flex items-start gap-4">
-              <Icon className="mt-0.5 h-5 w-5 shrink-0 text-gold-from" aria-hidden />
-              <div className="space-y-1">
-                <h2 className="font-semibold group-hover:text-gold-from transition-colors">
-                  {g.title}
-                </h2>
-                <p className="text-sm text-muted-foreground leading-relaxed">
-                  {g.description}
-                </p>
-              </div>
-            </div>
-          </Link>
-          );
-        })}
-      </div>
+      <ul className="divide-y divide-border border-y border-border">
+        {GUIDES.map((g) => (
+          <li key={g.slug}>
+            <Link href={guidePath(g)} className="group block space-y-1 py-5">
+              <h2 className="text-heading underline-offset-4 group-hover:underline">{g.title}</h2>
+              <p className="max-w-prose leading-relaxed text-muted-foreground">{g.description}</p>
+            </Link>
+          </li>
+        ))}
+      </ul>
 
-      <div className="pt-4 text-center">
-        <Link href="/" className="text-sm text-gold-from hover:underline">
-          &larr; Back to ParseForge
-        </Link>
-      </div>
+      <section className="space-y-4">
+        <h2 className="text-heading">Or start with your own log</h2>
+        <ReportUrlForm compact />
+      </section>
     </main>
   );
 }

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import GuideFooter from "@/app/components/GuideFooter";
 import { pageMetadata } from "@/lib/page-metadata";
 
 export const metadata = pageMetadata({
@@ -35,20 +37,21 @@ const breadcrumbJsonLd = {
 
 export default function WCLvsParseForgeGuide() {
   return (
-    <main className="mx-auto max-w-3xl py-16">
+    <main className="mx-auto max-w-[40rem] py-10 sm:py-14">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
-      <article className="prose-custom space-y-8">
+      <article className="space-y-10">
         <header className="space-y-3">
           <Link
             href="/guides"
-            className="text-sm text-muted-foreground hover:text-gold-from"
+            className="inline-flex min-h-9 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
           >
-            &larr; All Guides
+            <ArrowLeft aria-hidden className="size-4" />
+            All guides
           </Link>
-          <h1 className="text-3xl font-bold tracking-tight text-gradient-gold">
+          <h1 className="text-3xl font-semibold tracking-tight text-balance">
             Warcraft Logs vs ParseForge
           </h1>
           <p className="text-muted-foreground text-lg">
@@ -58,7 +61,7 @@ export default function WCLvsParseForgeGuide() {
         </header>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">
+          <h2 className="text-xl font-semibold tracking-tight">
             What Warcraft Logs Does Well
           </h2>
           <p className="text-muted-foreground leading-relaxed">
@@ -75,7 +78,7 @@ export default function WCLvsParseForgeGuide() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Where ParseForge Adds Value</h2>
+          <h2 className="text-xl font-semibold tracking-tight">Where ParseForge Adds Value</h2>
           <p className="text-muted-foreground leading-relaxed">
             ParseForge sits on top of the Warcraft Logs API and answers a
             different question: <em>what should I change for next raid?</em>
@@ -83,7 +86,7 @@ export default function WCLvsParseForgeGuide() {
           <p className="text-muted-foreground leading-relaxed">
             Instead of browsing raw tables, you paste a report URL and get:
           </p>
-          <ul className="space-y-2 text-muted-foreground leading-relaxed list-disc list-inside">
+          <ul className="space-y-2 text-muted-foreground leading-relaxed list-disc pl-5">
             <li>
               <strong className="text-foreground">Percentile context</strong> —
               your DPS/HPS next to the top players of your spec on that boss
@@ -117,11 +120,11 @@ export default function WCLvsParseForgeGuide() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Side-by-Side Comparison</h2>
-          <div className="overflow-x-auto rounded-lg border border-white/[0.06]">
+          <h2 className="text-xl font-semibold tracking-tight">Side-by-Side Comparison</h2>
+          <div className="overflow-x-auto rounded-lg border border-border">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-white/[0.06] bg-surface-1">
+                <tr className="border-b border-border bg-surface-1">
                   <th className="px-4 py-2.5 text-left font-medium text-foreground">
                     Feature
                   </th>
@@ -134,41 +137,41 @@ export default function WCLvsParseForgeGuide() {
                 </tr>
               </thead>
               <tbody className="text-muted-foreground">
-                <tr className="border-b border-white/[0.04]">
+                <tr className="border-b border-border">
                   <td className="px-4 py-2">Log hosting &amp; upload</td>
                   <td className="px-4 py-2 text-status-good">Yes</td>
                   <td className="px-4 py-2">No (uses WCL data)</td>
                 </tr>
-                <tr className="border-b border-white/[0.04]">
+                <tr className="border-b border-border">
                   <td className="px-4 py-2">Raw event timeline</td>
                   <td className="px-4 py-2 text-status-good">Yes</td>
                   <td className="px-4 py-2">Your casts and deaths</td>
                 </tr>
-                <tr className="border-b border-white/[0.04]">
+                <tr className="border-b border-border">
                   <td className="px-4 py-2">Global rankings</td>
                   <td className="px-4 py-2 text-status-good">Yes</td>
                   <td className="px-4 py-2">Uses WCL rankings</td>
                 </tr>
-                <tr className="border-b border-white/[0.04]">
+                <tr className="border-b border-border">
                   <td className="px-4 py-2">Gear &amp; enchant audit</td>
                   <td className="px-4 py-2">Basic</td>
                   <td className="px-4 py-2 text-status-good">
                     Detailed + comparison
                   </td>
                 </tr>
-                <tr className="border-b border-white/[0.04]">
+                <tr className="border-b border-border">
                   <td className="px-4 py-2">Consumable uptime</td>
                   <td className="px-4 py-2">Manual lookup</td>
                   <td className="px-4 py-2 text-status-good">Automatic</td>
                 </tr>
-                <tr className="border-b border-white/[0.04]">
+                <tr className="border-b border-border">
                   <td className="px-4 py-2">Talent comparison</td>
                   <td className="px-4 py-2">No</td>
                   <td className="px-4 py-2 text-status-good">
                     vs. top players
                   </td>
                 </tr>
-                <tr className="border-b border-white/[0.04]">
+                <tr className="border-b border-border">
                   <td className="px-4 py-2">Raid-wide overview</td>
                   <td className="px-4 py-2">Separate tabs</td>
                   <td className="px-4 py-2 text-status-good">
@@ -188,11 +191,11 @@ export default function WCLvsParseForgeGuide() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Use Them Together</h2>
+          <h2 className="text-xl font-semibold tracking-tight">Use Them Together</h2>
           <p className="text-muted-foreground leading-relaxed">
             The best workflow is to use both. Upload your log to Warcraft Logs as
             usual, then paste the report URL into{" "}
-            <Link href="/" className="text-gold-from hover:underline">
+            <Link href="/" className="link">
               ParseForge
             </Link>{" "}
             for a quick performance summary and improvement roadmap. When you
@@ -201,13 +204,13 @@ export default function WCLvsParseForgeGuide() {
           </p>
         </section>
 
-        <section className="space-y-3 rounded-xl border border-white/[0.06] bg-surface-1 p-5">
-          <h2 className="text-sm font-semibold">Related Guides</h2>
-          <ul className="space-y-1.5 text-sm">
+        <section className="space-y-3 border-t border-border pt-8">
+          <h2 className="text-heading">Related Guides</h2>
+          <ul className="space-y-2">
             <li>
               <Link
                 href="/guides/how-to-analyze-wow-classic-logs"
-                className="text-gold-from hover:underline"
+                className="link"
               >
                 How to Analyze WoW Forever &amp; Classic Logs
               </Link>
@@ -215,7 +218,7 @@ export default function WCLvsParseForgeGuide() {
             <li>
               <Link
                 href="/guides/improve-dps-wow-classic"
-                className="text-gold-from hover:underline"
+                className="link"
               >
                 How to Improve Your DPS in WoW Classic
               </Link>
@@ -223,17 +226,7 @@ export default function WCLvsParseForgeGuide() {
           </ul>
         </section>
 
-        <footer className="flex items-center justify-between border-t border-white/[0.06] pt-6">
-          <Link
-            href="/guides"
-            className="text-sm text-muted-foreground hover:text-gold-from"
-          >
-            &larr; All Guides
-          </Link>
-          <Link href="/" className="text-sm text-gold-from hover:underline">
-            Try ParseForge &rarr;
-          </Link>
-        </footer>
+        <GuideFooter />
       </article>
     </main>
   );

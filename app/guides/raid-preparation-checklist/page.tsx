@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import GuideFooter from "@/app/components/GuideFooter";
 import { pageMetadata } from "@/lib/page-metadata";
 
 export const metadata = pageMetadata({
@@ -35,20 +37,21 @@ const breadcrumbJsonLd = {
 
 export default function RaidPrepGuide() {
   return (
-    <main className="mx-auto max-w-3xl py-16">
+    <main className="mx-auto max-w-[40rem] py-10 sm:py-14">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
-      <article className="prose-custom space-y-8">
+      <article className="space-y-10">
         <header className="space-y-3">
           <Link
             href="/guides"
-            className="text-sm text-muted-foreground hover:text-gold-from"
+            className="inline-flex min-h-9 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
           >
-            &larr; All Guides
+            <ArrowLeft aria-hidden className="size-4" />
+            All guides
           </Link>
-          <h1 className="text-3xl font-bold tracking-tight text-gradient-gold">
+          <h1 className="text-3xl font-semibold tracking-tight text-balance">
             WoW Forever &amp; Classic Raid Preparation Checklist
           </h1>
           <p className="text-muted-foreground text-lg">
@@ -59,17 +62,17 @@ export default function RaidPrepGuide() {
         </header>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Gear</h2>
+          <h2 className="text-xl font-semibold tracking-tight">Gear</h2>
           <ul className="space-y-2 text-muted-foreground">
             <li className="flex items-start gap-2">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-from" />
+              <span className="mt-[0.6rem] size-1.5 shrink-0 rounded-full bg-muted-foreground" />
               <span>
                 All slots have the best available gear equipped — check your
                 bank and bags for upgrades you forgot to swap in.
               </span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-from" />
+              <span className="mt-[0.6rem] size-1.5 shrink-0 rounded-full bg-muted-foreground" />
               <span>
                 Every piece is fully repaired. Broken gear mid-boss is an
                 avoidable wipe.
@@ -79,10 +82,10 @@ export default function RaidPrepGuide() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Enchants</h2>
+          <h2 className="text-xl font-semibold tracking-tight">Enchants</h2>
           <ul className="space-y-2 text-muted-foreground">
             <li className="flex items-start gap-2">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-from" />
+              <span className="mt-[0.6rem] size-1.5 shrink-0 rounded-full bg-muted-foreground" />
               <span>
                 Every enchantable slot has an enchant: head, shoulders, cloak,
                 chest, wrists, gloves, legs, boots, and weapons. WoW Forever
@@ -90,14 +93,14 @@ export default function RaidPrepGuide() {
               </span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-from" />
+              <span className="mt-[0.6rem] size-1.5 shrink-0 rounded-full bg-muted-foreground" />
               <span>
                 Enchants match your spec&apos;s stat priority (spell power for
                 casters, attack power or agility for melee, etc.).
               </span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-from" />
+              <span className="mt-[0.6rem] size-1.5 shrink-0 rounded-full bg-muted-foreground" />
               <span>
                 Temporary weapon enchants (sharpening stones, oils, poisons) are
                 stocked in your bags.
@@ -107,24 +110,24 @@ export default function RaidPrepGuide() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Gems (TBC and later)</h2>
+          <h2 className="text-xl font-semibold tracking-tight">Gems (TBC and later)</h2>
           <ul className="space-y-2 text-muted-foreground">
             <li className="flex items-start gap-2">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-from" />
+              <span className="mt-[0.6rem] size-1.5 shrink-0 rounded-full bg-muted-foreground" />
               <span>
                 No empty gem sockets. Even a cheap gem beats an empty slot.
                 (WoW Forever and Classic Era gear has no sockets.)
               </span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-from" />
+              <span className="mt-[0.6rem] size-1.5 shrink-0 rounded-full bg-muted-foreground" />
               <span>
                 Socket bonuses are evaluated — sometimes ignoring the bonus for
                 a pure stat gem is better.
               </span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-from" />
+              <span className="mt-[0.6rem] size-1.5 shrink-0 rounded-full bg-muted-foreground" />
               <span>
                 Meta gem is active (check that color requirements are met).
               </span>
@@ -133,17 +136,17 @@ export default function RaidPrepGuide() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Talents</h2>
+          <h2 className="text-xl font-semibold tracking-tight">Talents</h2>
           <ul className="space-y-2 text-muted-foreground">
             <li className="flex items-start gap-2">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-from" />
+              <span className="mt-[0.6rem] size-1.5 shrink-0 rounded-full bg-muted-foreground" />
               <span>
                 Talent build matches the current raid tier. Some bosses reward
                 different builds.
               </span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-from" />
+              <span className="mt-[0.6rem] size-1.5 shrink-0 rounded-full bg-muted-foreground" />
               <span>
                 Glyphs (Wrath and later) are correctly set for PvE content.
               </span>
@@ -152,30 +155,30 @@ export default function RaidPrepGuide() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Consumables</h2>
+          <h2 className="text-xl font-semibold tracking-tight">Consumables</h2>
           <ul className="space-y-2 text-muted-foreground">
             <li className="flex items-start gap-2">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-from" />
+              <span className="mt-[0.6rem] size-1.5 shrink-0 rounded-full bg-muted-foreground" />
               <span>
                 Flask or elixirs for the full raid duration (bring extras for
                 wipes).
               </span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-from" />
+              <span className="mt-[0.6rem] size-1.5 shrink-0 rounded-full bg-muted-foreground" />
               <span>
                 Stat food — at least 20 portions for a full clear night.
               </span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-from" />
+              <span className="mt-[0.6rem] size-1.5 shrink-0 rounded-full bg-muted-foreground" />
               <span>
                 Potions for pre-pot and in-combat use (haste potions, mana
                 potions, etc.).
               </span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-from" />
+              <span className="mt-[0.6rem] size-1.5 shrink-0 rounded-full bg-muted-foreground" />
               <span>
                 Healthstones and bandages as emergency survivability tools.
               </span>
@@ -184,17 +187,17 @@ export default function RaidPrepGuide() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">World Buffs (Classic Era / SoD)</h2>
+          <h2 className="text-xl font-semibold tracking-tight">World Buffs (Classic Era / SoD)</h2>
           <ul className="space-y-2 text-muted-foreground">
             <li className="flex items-start gap-2">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-from" />
+              <span className="mt-[0.6rem] size-1.5 shrink-0 rounded-full bg-muted-foreground" />
               <span>
                 Coordinate with your guild for buff timing — Rallying Cry of the
                 Dragonslayer, Songflower, DMF buff, etc.
               </span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-from" />
+              <span className="mt-[0.6rem] size-1.5 shrink-0 rounded-full bg-muted-foreground" />
               <span>
                 Log out in the instance or use Chronoboon to preserve buffs
                 until raid time.
@@ -204,23 +207,23 @@ export default function RaidPrepGuide() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Logging</h2>
+          <h2 className="text-xl font-semibold tracking-tight">Logging</h2>
           <ul className="space-y-2 text-muted-foreground">
             <li className="flex items-start gap-2">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-from" />
+              <span className="mt-[0.6rem] size-1.5 shrink-0 rounded-full bg-muted-foreground" />
               <span>
                 Enable combat logging with{" "}
-                <code className="rounded bg-surface-2 px-1.5 py-0.5 text-sm">
+                <code className="rounded bg-surface-2 px-1.5 py-0.5 text-sm break-all">
                   /combatlog
                 </code>{" "}
                 before the first pull.
               </span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-from" />
+              <span className="mt-[0.6rem] size-1.5 shrink-0 rounded-full bg-muted-foreground" />
               <span>
                 Upload to Warcraft Logs after the raid and paste the URL into{" "}
-                <Link href="/" className="text-gold-from hover:underline">
+                <Link href="/" className="link">
                   ParseForge
                 </Link>{" "}
                 to verify your prep was solid.
@@ -229,33 +232,23 @@ export default function RaidPrepGuide() {
           </ul>
         </section>
 
-        <section className="space-y-3 rounded-xl border border-white/[0.06] bg-surface-1 p-5">
-          <h2 className="text-sm font-semibold">Related Guides</h2>
-          <ul className="space-y-1.5 text-sm">
+        <section className="space-y-3 border-t border-border pt-8">
+          <h2 className="text-heading">Related Guides</h2>
+          <ul className="space-y-2">
             <li>
-              <Link href="/guides/how-to-analyze-wow-classic-logs" className="text-gold-from hover:underline">
+              <Link href="/guides/how-to-analyze-wow-classic-logs" className="link">
                 How to Analyze WoW Forever &amp; Classic Logs
               </Link>
             </li>
             <li>
-              <Link href="/guides/improve-dps-wow-classic" className="text-gold-from hover:underline">
+              <Link href="/guides/improve-dps-wow-classic" className="link">
                 How to Improve Your DPS in WoW Classic
               </Link>
             </li>
           </ul>
         </section>
 
-        <footer className="flex items-center justify-between border-t border-white/[0.06] pt-6">
-          <Link
-            href="/guides"
-            className="text-sm text-muted-foreground hover:text-gold-from"
-          >
-            &larr; All Guides
-          </Link>
-          <Link href="/" className="text-sm text-gold-from hover:underline">
-            Try ParseForge &rarr;
-          </Link>
-        </footer>
+        <GuideFooter />
       </article>
     </main>
   );
