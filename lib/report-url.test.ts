@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { withParams, readSelection, defaultFightId } from "./report-url";
+import { withParams, readSelection, defaultFightId, lastFightId } from "./report-url";
 
 const read = (search: string) => readSelection(new URLSearchParams(search));
 
@@ -55,5 +55,12 @@ describe("defaultFightId", () => {
     expect(defaultFightId([{ id: 9, kill: false }, { id: 14, kill: true }, { id: 23, kill: true }])).toBe(14);
     expect(defaultFightId([{ id: 9, kill: false }, { id: 12, kill: false }])).toBe(9);
     expect(defaultFightId([])).toBeNull();
+  });
+});
+
+describe("lastFightId", () => {
+  it("is the latest pull, kill or wipe, in whatever order they come", () => {
+    expect(lastFightId([{ id: 9 }, { id: 23 }, { id: 14 }])).toBe(23);
+    expect(lastFightId([])).toBeNull();
   });
 });

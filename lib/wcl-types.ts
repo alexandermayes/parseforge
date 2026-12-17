@@ -596,6 +596,8 @@ export interface AnalyzeRequest {
 export interface ParsedWCLUrl {
   code: string;
   fightId?: number;
+  /** The link said `fight=last`, which names no pull by number. */
+  lastFight?: true;
   sourceId?: number;
 }
 

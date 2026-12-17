@@ -15,6 +15,14 @@ describe("isValidReportCode", () => {
     expect(isValidReportCode("aBcD123456")).toBe(true); // exactly 10
   });
 
+  it("accepts an anonymous report's a: prefix, and no other", () => {
+    expect(isValidReportCode("a:aBcD1234EfGh5678")).toBe(true);
+    expect(isValidReportCode("a:")).toBe(false);
+    expect(isValidReportCode("a:a:aBcD1234EfGh")).toBe(false);
+    expect(isValidReportCode("b:aBcD1234EfGh5678")).toBe(false);
+    expect(isValidReportCode("a%3AaBcD1234EfGh5678")).toBe(false);
+  });
+
   it("rejects wrong length, non-alphanumeric, and non-strings", () => {
     expect(isValidReportCode("short")).toBe(false); // < 10
     expect(isValidReportCode("a".repeat(21))).toBe(false); // > 20

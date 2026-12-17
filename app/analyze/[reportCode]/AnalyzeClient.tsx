@@ -27,7 +27,7 @@ import { useCLA } from "./hooks/useCLA";
 import { errorMessage, isRaiderAbsent } from "@/lib/api-error";
 import { classColor } from "@/lib/constants";
 import { describePull } from "@/lib/pull-label";
-import { defaultFightId, type ReportTab } from "@/lib/report-url";
+import { defaultFightId, lastFightId, type ReportTab } from "@/lib/report-url";
 import type { ReportMeta } from "@/lib/wcl-types";
 import { buildReportShareUrl, parseShareRef } from "@/lib/share-links";
 import { buildLogsUrl, getGameVersion } from "@/lib/game-versions";
@@ -74,7 +74,8 @@ export default function AnalyzeClient({
   // A log of nothing but trash loads fine and then has nothing to show.
   const fights = report?.fights;
   const hasBossFights = !!fights && fights.length > 0;
-  const fallbackFight = fights ? defaultFightId(fights) : null;
+  const fallbackPull = searchParams.get("fight") === "last" ? lastFightId : defaultFightId;
+  const fallbackFight = fights ? fallbackPull(fights) : null;
   const isInReport = (id: number | null) => !!fights?.some((f) => f.id === id);
 
   // Until the report arrives, trust the link: its pull can load alongside.

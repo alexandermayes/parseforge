@@ -44,10 +44,11 @@ export function errorResponse(error: unknown, context: string): NextResponse {
   );
 }
 
-/** WCL report codes are 10–20 alphanumeric chars. Shared by every route that
+/** WCL report codes are 10–20 alphanumeric chars, after `a:` when the report is
+ * anonymous. Shared by every route that
  * accepts a code so validation (and cache-key hygiene) stays consistent — bad
  * codes must never reach a WCL query or pollute a cache key. */
-export const REPORT_CODE_RE = /^[a-zA-Z0-9]{10,20}$/;
+export const REPORT_CODE_RE = /^(?:a:)?[a-zA-Z0-9]{10,20}$/;
 export function isValidReportCode(code: unknown): code is string {
   return typeof code === "string" && REPORT_CODE_RE.test(code);
 }

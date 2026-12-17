@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { wclQuery } from "@/lib/wcl-client";
-import { errorResponse } from "@/lib/api-utils";
+import { errorResponse, isValidReportCode } from "@/lib/api-utils";
 import { checkRateLimit } from "@/lib/rate-limit";
 import type { WCLPlayerDetails } from "@/lib/wcl-types";
 
@@ -33,7 +33,7 @@ export async function GET(
   const { code } = await params;
   const fightId = request.nextUrl.searchParams.get("fightId");
 
-  if (!code || !/^[a-zA-Z0-9]{10,20}$/.test(code)) {
+  if (!isValidReportCode(code)) {
     return NextResponse.json({ error: "Invalid report code" }, { status: 400 });
   }
   if (!fightId) {

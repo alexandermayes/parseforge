@@ -11,8 +11,8 @@ export interface FightPick {
 /**
  * Resolves "the member did not name a fight" to a concrete fight.
  *
- * The shared URL parser deliberately turns `fight=last` into an undefined
- * fightId, so a bare report link and `#fight=last` both land here. WCL's own
+ * The shared URL parser deliberately leaves fightId undefined for `fight=last`
+ * (it sets `lastFight`, which the bot ignores), so a bare report link and `#fight=last` both land here. WCL's own
  * "last" can be a wipe, and scoring a wipe against top-ranked kill parses
  * produces a wrong recommendation (CR-01 in the 05.1 code review). So this
  * prefers the highest-id fight with `kill === true`, and only falls back to

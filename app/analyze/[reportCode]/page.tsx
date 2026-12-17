@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import AnalyzeClient from "./AnalyzeClient";
 import ReportSummary from "./ReportSummary";
-import { getReportMeta, announceAnalyzeRender } from "@/lib/report-meta";
+import { getReportMeta, announceAnalyzeRender, isAnonymousReport } from "@/lib/report-meta";
 import { reportHeadline, reportPageTitle, reportSubject } from "@/lib/report-title";
 
 type Params = Promise<{ reportCode: string }>;
@@ -10,6 +10,11 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 function first(v: string | string[] | undefined): string | undefined {
   return Array.isArray(v) ? v[0] : v;
+}
+
+/** Next hands a page its params still encoded, so an anonymous `a:CODE` arrives as `a%3ACODE`. */
+async function readReportCode(params: Params): Promise<string> {
+  return (await params).reportCode.replace("%3A", ":");
 }
 
 // generateMetadata fetches report meta via the request-cached getReportMeta, so
@@ -23,7 +28,7 @@ export async function generateMetadata({
   params: Params;
   searchParams: SearchParams;
 }): Promise<Metadata> {
-  const { reportCode } = await params;
+  const reportCode = await readReportCode(params);
   const sp = await searchParams;
   const fight = first(sp.fight);
   const source = first(sp.source);
@@ -72,7 +77,7 @@ export async function generateMetadata({
     // Canonical without query params folds every ?fight=&source= permutation
     // into one indexable URL.
     alternates: { canonical },
-    robots: { index: true, follow: true },
+    robots: { index: !isAnonymousReport(reportCode), follow: true },
     openGraph: {
       type: "website",
       siteName: "ParseForge",
@@ -91,7 +96,7 @@ export async function generateMetadata({
 }
 
 export default async function AnalyzePage({ params }: { params: Params }) {
-  const { reportCode } = await params;
+  const reportCode = await readReportCode(params);
   const result = await getReportMeta(reportCode);
 
   // A report that genuinely doesn't exist (usually deleted) returns a real 404

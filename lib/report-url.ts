@@ -51,3 +51,8 @@ export function readSelection(params: { get(key: string): string | null }): Repo
 export function defaultFightId(fights: readonly { id: number; kill: boolean }[]): number | null {
   return (fights.find((f) => f.kill) ?? fights[0])?.id ?? null;
 }
+
+/** The pull `fight=last` means. Warcraft Logs numbers pulls in the order they happened. */
+export function lastFightId(fights: readonly { id: number }[]): number | null {
+  return fights.length > 0 ? Math.max(...fights.map((f) => f.id)) : null;
+}

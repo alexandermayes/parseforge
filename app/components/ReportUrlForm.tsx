@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { CircleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { parseWCLUrl } from "@/lib/url-parser";
+import { invalidLinkReason, parseWCLUrl } from "@/lib/url-parser";
 import { DEMO_REPORT, demoReportPath } from "@/lib/demo-report";
 import { buildLogsUrl, SUPPORTED_GAMES_TEXT } from "@/lib/game-versions";
 import { withParams } from "@/lib/report-url";
@@ -50,22 +50,27 @@ export default function ReportUrlForm({
 
     const parsed = parseWCLUrl(url);
     if (!parsed) {
-      posthog.capture("report_url_invalid", { url });
-      return fail("That isn't a Warcraft Logs report link. Open your log and copy the address from your browser.");
+      const reason = invalidLinkReason(url);
+      posthog.capture("report_url_invalid", { reason });
+      return fail(
+        reason === "character_page"
+          ? "That's a character page, not a report. Open one of the character's logs and copy its address."
+          : "That isn't a Warcraft Logs report link. Open your log and copy the address from your browser.",
+      );
     }
 
     setError("");
     posthog.capture("report_submitted", {
       report_code: parsed.code,
-      has_fight: !!parsed.fightId,
+      has_fight: !!parsed.fightId || !!parsed.lastFight,
       has_source: !!parsed.sourceId,
     });
 
     // Opening the page we're already on does nothing.
-    if (failed?.code === parsed.code && !parsed.fightId && !parsed.sourceId) return failed.retry();
+    if (failed?.code === parsed.code && !parsed.fightId && !parsed.lastFight && !parsed.sourceId) return failed.retry();
 
     const query = withParams("", {
-      fight: parsed.fightId || null,
+      fight: parsed.lastFight ? "last" : parsed.fightId || null,
       source: parsed.sourceId || null,
       tab: destination === "audit" ? "cla" : null,
     });
