@@ -21,52 +21,56 @@ export default function CastEfficiency({ data, gameVersion }: { data: CastAnalys
 
   return (
     <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-lg">Cast Efficiency</CardTitle>
+      <CardHeader>
+        <CardTitle>Casts per minute</CardTitle>
       </CardHeader>
-      <CardContent>
-        <div className="text-caption mb-3">
-          Your CPM: {data.playerActiveTime.toFixed(1)} &middot; Top CPM:{" "}
-          {data.topActiveTime.toFixed(1)} (total casts / min)
-        </div>
+      <CardContent className="space-y-3">
+        <p className="text-sm text-muted-foreground">
+          You cast{" "}
+          <span className="font-medium text-foreground tabular-nums">{data.playerActiveTime.toFixed(1)}</span> times a
+          minute.
+          {data.topActiveTime > 0 && (
+            <>
+              {" "}The top players average{" "}
+              <span className="font-medium text-foreground tabular-nums">{data.topActiveTime.toFixed(1)}</span>.
+            </>
+          )}
+        </p>
         {data.casts.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No cast data available.</p>
+          <p className="text-sm text-muted-foreground">This log has no casts from this raider on this pull.</p>
         ) : (
           <Table>
             <TableHeader>
-              <TableRow>
-                <TableHead>Ability</TableHead>
-                <TableHead className="text-right">Your CPM</TableHead>
-                <TableHead className="text-right">Top CPM</TableHead>
-                <TableHead className="text-right">Delta</TableHead>
+              <TableRow className="hover:bg-transparent">
+                <TableHead scope="col">Ability</TableHead>
+                <TableHead scope="col" className="text-right">You</TableHead>
+                <TableHead scope="col" className="text-right">Top</TableHead>
+                <TableHead scope="col" className="text-right">Difference</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.casts.map((c) => (
-                <TableRow key={c.guid}>
-                  <TableCell className="font-medium">
-                    <SpellLink name={rankedNames.get(c.guid) ?? c.name} guid={c.guid} gameVersion={gameVersion} />
-                  </TableCell>
-                  <TableCell className="text-right font-mono">
-                    {c.playerCpm}
-                  </TableCell>
-                  <TableCell className="text-right font-mono">
-                    {c.topCpm}
-                  </TableCell>
-                  <TableCell
-                    className={`text-right font-mono ${
-                      c.cpmDiff > 1
-                        ? "text-status-bad"
-                        : c.cpmDiff < -1
-                          ? "text-status-good"
-                          : "text-muted-foreground"
-                    }`}
-                  >
-                    {c.cpmDiff > 0 ? "+" : ""}
-                    {c.cpmDiff}
-                  </TableCell>
-                </TableRow>
-              ))}
+              {data.casts.map((c) => {
+                // The engine counts how far ahead the top players are. Shown
+                // from the raider's side, behind is a minus.
+                const diff = -c.cpmDiff;
+                return (
+                  <TableRow key={c.guid}>
+                    <TableCell className="font-medium whitespace-normal">
+                      <SpellLink name={rankedNames.get(c.guid) ?? c.name} guid={c.guid} gameVersion={gameVersion} />
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">{c.playerCpm.toFixed(1)}</TableCell>
+                    <TableCell className="text-right tabular-nums text-muted-foreground">{c.topCpm.toFixed(1)}</TableCell>
+                    <TableCell
+                      className={`text-right tabular-nums ${
+                        diff < -1 ? "text-status-bad" : diff > 1 ? "text-status-good" : "text-muted-foreground"
+                      }`}
+                    >
+                      {diff > 0 ? "+" : diff < 0 ? "\u2212" : ""}
+                      {Math.abs(diff).toFixed(1)}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         )}

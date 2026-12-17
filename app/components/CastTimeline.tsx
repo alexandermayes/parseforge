@@ -4,10 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { UIEvent } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import type { CastTimelineResult, TimelineRow } from "@/lib/wcl-types";
 import { formatFightTime } from "@/lib/utils";
 import { Pause, Skull } from "lucide-react";
+import LoadError from "./LoadError";
+import LoadingStatus from "./LoadingStatus";
 import SpellLink from "./SpellLink";
 import type { GameVersionId } from "@/lib/game-versions";
 import { useWowheadTooltips } from "@/lib/use-wowhead";
@@ -21,17 +23,10 @@ const ROW_HEIGHT = 40;
 // blank flash between paint frames.
 const OVERSCAN = 10;
 
-// Chip style mirrors AnalyzeClient.tsx's tab-switcher idiom exactly. Selected
-// state is the neutral bg-surface-3 treatment, never gold — chips are a
-// multi-select control, unlike the single-select main tab bar.
-const CHIP_BASE = "px-2 py-1 rounded-md text-xs font-medium transition-colors border";
-const CHIP_SELECTED = "bg-surface-3 text-foreground border-border";
-const CHIP_UNSELECTED =
-  "text-muted-foreground hover:text-foreground hover:bg-surface-3 border-transparent";
+const CHIP =
+  "min-h-8 cursor-pointer rounded-md border px-2.5 py-1 text-sm transition-colors aria-pressed:border-foreground/40 aria-pressed:bg-surface-3 aria-pressed:text-foreground border-border text-muted-foreground hover:text-foreground";
 
-const EMPTY_MESSAGE = "No casts recorded for this player in this fight.";
-
-function AbilityIcon({ icon, name }: { icon?: string; name: string }) {
+function AbilityIcon({ icon }: { icon?: string }) {
   const [failed, setFailed] = useState(false);
 
   if (!icon || failed) {
@@ -42,7 +37,7 @@ function AbilityIcon({ icon, name }: { icon?: string; name: string }) {
   return (
     <img
       src={`${ICON_BASE_URL}${icon}`}
-      alt={name}
+      alt=""
       loading="lazy"
       className="w-6 h-6 shrink-0 rounded-[3px] border border-border/50 bg-surface-2 object-cover"
       onError={() => setFailed(true)}
@@ -79,15 +74,16 @@ function renderRow(row: TimelineRow, key: string, gameVersion: GameVersionId) {
       <span className="w-14 shrink-0 text-right font-mono text-xs text-muted-foreground">
         {formatFightTime(row.fightTimeMs)}
       </span>
-      <AbilityIcon icon={row.abilityIcon} name={row.abilityName ?? ""} />
+      <AbilityIcon icon={row.abilityIcon} />
       <span className="flex-1 min-w-0 truncate text-body-sm">
         <SpellLink
           name={row.abilityName ?? ""}
           guid={row.abilityGameID ?? 0}
           gameVersion={gameVersion}
+          inList
         />
       </span>
-      <span className="w-24 shrink-0 truncate text-right text-caption text-muted-foreground">
+      <span className="w-24 shrink-0 truncate text-right sm:w-56 text-caption text-muted-foreground">
         {row.targetName ?? "—"}
       </span>
     </div>
@@ -97,9 +93,10 @@ function renderRow(row: TimelineRow, key: string, gameVersion: GameVersionId) {
 interface CastTimelineProps {
   result: CastTimelineResult | null;
   loading: boolean;
-  error: string | null;
+  error: unknown;
+  onRetry: () => void;
   gameVersion: GameVersionId;
-  /** Fired once per chip interaction (including the All reset). */
+  /** Fired once per chip interaction (including clearing them). */
   onFilterToggle?: (abilityCount: number, hiddenCount: number) => void;
 }
 
@@ -107,47 +104,32 @@ export default function CastTimeline({
   result,
   loading,
   error,
+  onRetry,
   gameVersion,
   onFilterToggle,
 }: CastTimelineProps) {
   useWowheadTooltips([result]);
 
-  // Hidden-ability filter — empty set means every chip reads as selected and
-  // every non-junk cast is visible, matching D-04's "nothing hidden by
-  // default". Resets whenever a new fetch result arrives (new fight/player).
-  // React's documented "adjusting state when a prop changes" pattern (calling
-  // setState directly in the render body, gated on a ref/state comparison)
-  // rather than useEffect — an effect that only calls setState synchronously
-  // is exactly what react-hooks/set-state-in-effect flags; this bails out
-  // and re-renders before paint, so there is no visible intermediate frame.
-  const [hiddenAbilityIds, setHiddenAbilityIds] = useState<Set<number>>(new Set());
+  // The abilities picked out; none means every cast shows. The first pick
+  // leaves only that ability, and more picks add to it. A new fight or raider
+  // starts over: state is adjusted while rendering, so no stale frame paints.
+  const [picked, setPicked] = useState<ReadonlySet<number>>(new Set());
   const [prevResult, setPrevResult] = useState(result);
   if (prevResult !== result) {
     setPrevResult(result);
-    setHiddenAbilityIds(new Set());
+    setPicked(new Set());
   }
 
-  const toggleAbility = useCallback(
-    (id: number) => {
-      // The onFilterToggle side effect (fires the timeline_filter_used
-      // PostHog event) must not live inside the setState updater — React
-      // Strict Mode invokes updater functions twice specifically to surface
-      // impurities like this, which would double-fire the event on every
-      // click (WR-02). Compute `next` from current state up front instead,
-      // mirroring resetAbilities below.
-      const next = new Set(hiddenAbilityIds);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      setHiddenAbilityIds(next);
-      onFilterToggle?.(result?.abilityCounts.length ?? 0, next.size);
-    },
-    [hiddenAbilityIds, onFilterToggle, result]
-  );
-
-  const resetAbilities = useCallback(() => {
-    setHiddenAbilityIds(new Set());
-    onFilterToggle?.(result?.abilityCounts.length ?? 0, 0);
-  }, [onFilterToggle, result]);
+  const pick = (next: ReadonlySet<number>) => {
+    setPicked(next);
+    const total = result?.abilityCounts.length ?? 0;
+    onFilterToggle?.(total, next.size === 0 ? 0 : total - next.size);
+  };
+  const toggleAbility = (id: number) => {
+    const next = new Set(picked);
+    if (!next.delete(id)) next.add(id);
+    pick(next);
+  };
 
   // Hand-rolled fixed-row-height windowing (RESEARCH.md "Don't Hand-Roll" —
   // no virtualisation dependency for a single fixed-height list). The DOM
@@ -176,10 +158,10 @@ export default function CastTimeline({
 
   // Recompute (reset to top) whenever the filter selection changes, since
   // filtering changes the row count and therefore the spacer height. Same
-  // during-render pattern as the hiddenAbilityIds reset above.
-  const [prevHiddenAbilityIds, setPrevHiddenAbilityIds] = useState(hiddenAbilityIds);
-  if (prevHiddenAbilityIds !== hiddenAbilityIds) {
-    setPrevHiddenAbilityIds(hiddenAbilityIds);
+  // during-render pattern as the reset above.
+  const [prevPicked, setPrevPicked] = useState(picked);
+  if (prevPicked !== picked) {
+    setPrevPicked(picked);
     setScrollTop(0);
   }
 
@@ -191,7 +173,7 @@ export default function CastTimeline({
     if (containerElRef.current) {
       containerElRef.current.scrollTop = 0;
     }
-  }, [hiddenAbilityIds]);
+  }, [picked]);
 
   const handleScroll = useCallback((e: UIEvent<HTMLDivElement>) => {
     setScrollTop(e.currentTarget.scrollTop);
@@ -202,9 +184,9 @@ export default function CastTimeline({
     // Idle/death rows are structural markers, not abilities — they are
     // never hidden by the ability filter.
     return result.rows.filter(
-      (row) => row.kind !== "cast" || !hiddenAbilityIds.has(row.abilityGameID ?? -1)
+      (row) => row.kind !== "cast" || picked.size === 0 || picked.has(row.abilityGameID ?? -1)
     );
-  }, [result, hiddenAbilityIds]);
+  }, [result, picked]);
 
   const visibleCastCount = useMemo(
     () => filteredRows.filter((row) => row.kind === "cast").length,
@@ -227,73 +209,82 @@ export default function CastTimeline({
 
   return (
     <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-lg">Cast Timeline</CardTitle>
+      <CardHeader>
+        <CardTitle>Cast timeline</CardTitle>
       </CardHeader>
       <CardContent>
         {loading && (
-          <div className="space-y-2">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
+          <div className="space-y-3">
+            <LoadingStatus>Loading every cast from this pull.</LoadingStatus>
+            <div aria-hidden className="space-y-2">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
           </div>
         )}
 
-        {!loading && error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+        {!loading && !!error && <LoadError error={error} onRetry={onRetry} />}
 
-        {!loading && !error && result && result.castCount === 0 && (
-          <p className="text-sm text-muted-foreground">{EMPTY_MESSAGE}</p>
+        {!loading && !error && result?.castCount === 0 && (
+          <p className="text-sm text-muted-foreground">This log has no casts from this raider on this pull.</p>
         )}
 
         {!loading && !error && result && result.castCount > 0 && (
           <div className="space-y-3">
-            {result.abilityCounts.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  onClick={resetAbilities}
-                  className={`${CHIP_BASE} ${hiddenAbilityIds.size === 0 ? CHIP_SELECTED : CHIP_UNSELECTED}`}
-                >All</button>
-                {result.abilityCounts.map((ability) => (
-                  <button
-                    key={ability.abilityGameID}
-                    type="button"
-                    onClick={() => toggleAbility(ability.abilityGameID)}
-                    className={`${CHIP_BASE} ${
-                      !hiddenAbilityIds.has(ability.abilityGameID) ? CHIP_SELECTED : CHIP_UNSELECTED
-                    }`}
-                  >
-                    {ability.abilityName} ({ability.count ?? 0})
-                  </button>
-                ))}
+            {result.abilityCounts.length > 1 && (
+              <div className="space-y-2">
+                <p id="timeline-filter" className="text-sm text-muted-foreground">
+                  Pick abilities to see only their casts.
+                </p>
+                <div role="group" aria-labelledby="timeline-filter" className="flex flex-wrap gap-1.5">
+                  {result.abilityCounts.map((ability) => (
+                    <button
+                      key={ability.abilityGameID}
+                      type="button"
+                      aria-pressed={picked.has(ability.abilityGameID)}
+                      onClick={() => toggleAbility(ability.abilityGameID)}
+                      className={CHIP}
+                    >
+                      {ability.abilityName}{" "}
+                      <span className="text-muted-foreground tabular-nums">{ability.count ?? 0}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 
+            <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1">
+              <p role="status" className="text-sm text-muted-foreground">
+                {picked.size === 0
+                  ? `${result.castCount} casts`
+                  : `Showing ${visibleCastCount} of ${result.castCount} casts`}
+                {result.truncated && ". The log has more: these are the first ones."}
+              </p>
+              {picked.size > 0 && (
+                <Button variant="ghost" size="sm" onClick={() => pick(new Set())}>
+                  Clear filters
+                </Button>
+              )}
+            </div>
+
             {visibleCastCount === 0 ? (
-              <p className="text-sm text-muted-foreground">{EMPTY_MESSAGE}</p>
+              <p className="text-sm text-muted-foreground">Your filters hide every cast. Clear them to see the rest.</p>
             ) : (
-              // Bounded height + vertical-only scroll so a long log scrolls
-              // inside the card instead of stretching the page.
+              // Scrolls inside the card, so a long log doesn't stretch the page.
               <div
                 ref={containerRef}
                 onScroll={handleScroll}
-                className="max-h-[400px] overflow-y-auto overflow-x-hidden"
+                role="region"
+                aria-label="Casts in order"
+                tabIndex={0}
+                className="max-h-[min(30rem,70svh)] overflow-x-hidden overflow-y-auto rounded-sm border-y border-border"
               >
                 <div style={{ height: topSpacer }} />
                 {visibleRows.map((row, i) =>
                   renderRow(row, `${row.kind}-${row.fightTimeMs}-${startIndex + i}`, gameVersion)
                 )}
                 <div style={{ height: bottomSpacer }} />
-
-                {result.truncated && (
-                  <div className="h-10 flex items-center justify-center text-caption text-status-warn">
-                    Log truncated — showing first {result.castCount} casts
-                  </div>
-                )}
               </div>
             )}
           </div>

@@ -4,43 +4,48 @@ import {
   Select,
   SelectContent,
   SelectItem,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ReportMeta } from "@/lib/wcl-types";
-import { formatBossPercent, formatFightTime } from "@/lib/utils";
+import type { ReportMeta } from "@/lib/wcl-types";
+import { describePull } from "@/lib/pull-label";
+
+const ALL_KILLS = "kills";
 
 interface Props {
+  id: string;
   fights: ReportMeta["fights"];
   selectedFightId: number | null;
   onSelect: (fightId: number) => void;
+  /** Adds every boss kill as a choice, where a view can show them together. */
+  allKills?: { label: string; selected: boolean; onSelect: () => void };
 }
 
-export default function FightSelector({ fights, selectedFightId, onSelect }: Props) {
+export default function FightSelector({ id, fights, selectedFightId, onSelect, allKills }: Props) {
   return (
     <Select
-      value={selectedFightId?.toString() ?? ""}
-      onValueChange={(v) => onSelect(parseInt(v, 10))}
+      value={allKills?.selected ? ALL_KILLS : (selectedFightId?.toString() ?? "")}
+      onValueChange={(v) => (v === ALL_KILLS ? allKills?.onSelect() : onSelect(Number(v)))}
     >
-      <SelectTrigger className="w-full sm:w-64" aria-label="Fight">
-        <SelectValue placeholder="Select a fight..." />
+      <SelectTrigger id={id} className="w-full data-[size=default]:h-11 sm:data-[size=default]:h-10">
+        <SelectValue placeholder="Pick a pull" />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent position="popper">
+        {allKills && (
+          <>
+            <SelectItem value={ALL_KILLS} className="min-h-10">
+              {allKills.label}
+            </SelectItem>
+            <SelectSeparator />
+          </>
+        )}
         {fights.map((f) => (
-          <SelectItem key={f.id} value={f.id.toString()}>
-            <span className="flex items-center gap-2">
-              {f.kill ? (
-                <span className="h-2 w-2 rounded-full bg-status-good" role="img" aria-label="Kill" />
-              ) : (
-                <span className="h-2 w-2 rounded-full bg-status-bad" role="img" aria-label="Wipe" />
-              )}
+          <SelectItem key={f.id} value={f.id.toString()} className="min-h-10">
+            <span className="min-w-0 truncate">
               {f.name}
-              <span className="text-muted-foreground text-xs">
-                ({formatFightTime(f.duration)}
-                {!f.kill && f.bossPercentage > 0
-                  ? ` — ${formatBossPercent(f.bossPercentage)}`
-                  : ""}
-                )
+              <span className={f.kill ? "ml-2 text-status-good" : "ml-2 text-muted-foreground"}>
+                {describePull(fights, f)}
               </span>
             </span>
           </SelectItem>

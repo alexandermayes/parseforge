@@ -1,33 +1,30 @@
 "use client";
 
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useCallback } from "react";
+import { withParams } from "./report-url";
 
 /**
- * Tab state backed by a URL search param, so the active sub-view is shareable
- * and deep-linkable (the Share button copies window.location.href). Defaults
- * are omitted from the URL to keep it clean, and an optional allow-list guards
- * against stale or hand-edited values that wouldn't match any tab.
+ * Tab state kept in a URL search param, so a section can be linked to. The
+ * default stays out of the URL to keep it short, and the allow-list ignores
+ * stale or hand-edited values. Replaces the history entry rather than adding
+ * one, so Back leaves the raider instead of stepping through sections.
  */
-export function useUrlTabState(
+export function useUrlTabState<T extends string>(
   key: string,
-  defaultValue: string,
-  allowed?: readonly string[],
-): [string, (value: string) => void] {
-  const searchParams = useSearchParams();
-  const router = useRouter();
-
-  const raw = searchParams.get(key);
-  const value = raw && (!allowed || allowed.includes(raw)) ? raw : defaultValue;
+  defaultValue: T,
+  allowed: readonly T[],
+): [T, (value: T) => void] {
+  const raw = useSearchParams().get(key);
+  const value = allowed.find((v) => v === raw) ?? defaultValue;
 
   const setValue = useCallback(
-    (next: string) => {
-      const params = new URLSearchParams(window.location.search);
-      if (next === defaultValue) params.delete(key);
-      else params.set(key, next);
-      router.replace(`?${params.toString()}`, { scroll: false });
+    (next: T) => {
+      const { pathname, search } = window.location;
+      const query = withParams(search, { [key]: next === defaultValue ? null : next });
+      window.history.replaceState(null, "", `${pathname}${query}`);
     },
-    [key, defaultValue, router],
+    [key, defaultValue],
   );
 
   return [value, setValue];

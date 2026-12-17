@@ -1,24 +1,17 @@
 "use client";
 
-import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Copy, Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { AnalysisResult, ImprovementSuggestion, MetricPercentileAnalysis } from "@/lib/wcl-types";
-import { AnalysisSnapshot } from "@/lib/analysis-history";
-import { GRADE_COLORS, PerformanceGrade } from "@/lib/constants";
-import { Copy, Check, Link2 } from "lucide-react";
-import { ShineBorder } from "@/components/ui/shine-border";
-import { NumberTicker } from "@/components/ui/number-ticker";
+import type { AnalysisResult, ImprovementSuggestion, MetricPercentile } from "@/lib/wcl-types";
+import type { AnalysisSnapshot } from "@/lib/analysis-history";
+import { GRADE_COLORS, percentileColor, type PerformanceGrade } from "@/lib/constants";
+import { evidenceFor, isGap, nextAction, type PlayerSection } from "@/lib/next-action";
 import { buildPlayerShareUrl } from "@/lib/share-links";
-import { formatOrdinal, ordinalSuffix } from "@/lib/utils";
+import { formatOrdinal, spacedName } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import CopyButton from "./CopyButton";
+import StatusMark from "./StatusMark";
 import posthog from "posthog-js";
-
-const priorityStyles: Record<string, string> = {
-  high: "badge-bad",
-  medium: "badge-warn",
-  low: "badge-info",
-};
 
 const categoryLabels: Record<string, string> = {
   dps: "DPS",
@@ -29,100 +22,171 @@ const categoryLabels: Record<string, string> = {
   healing: "Healing",
 };
 
-function ScorecardCell({
-  label,
-  value,
-  status,
-}: {
-  label: string;
-  value: string;
-  status: "good" | "warn" | "bad" | "neutral";
-}) {
-  const statusColors = {
-    good: "badge-good",
-    warn: "badge-warn",
-    bad: "badge-bad",
-    neutral: "badge-neutral",
-  };
+const PRIORITY: Record<ImprovementSuggestion["priority"], { label: string; className: string }> = {
+  high: { label: "High priority", className: "text-status-bad" },
+  medium: { label: "Medium priority", className: "text-status-warn" },
+  low: { label: "Low priority", className: "text-muted-foreground" },
+};
 
-  return (
-    <div
-      className={`flex flex-col items-center justify-center rounded-lg border px-3 py-2.5 min-w-[80px] ${statusColors[status]}`}
-    >
-      <span className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">
-        {label}
-      </span>
-      <span className="text-sm font-semibold">{value}</span>
-    </div>
-  );
-}
+const whole = (n: number) => Math.round(n).toLocaleString("en-US");
+const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "\u2212" : ""}${whole(Math.abs(n))}`;
 
-function DeltaBadge({ value, suffix = "", invert = false }: { value: number; suffix?: string; invert?: boolean }) {
+/** Change since the last report, coloured by whether it is an improvement. */
+function Delta({ value, suffix = "" }: { value: number; suffix?: string }) {
   if (value === 0) return null;
-  const positive = invert ? value < 0 : value > 0;
-  const sign = value > 0 ? "+" : "";
   return (
-    <span className={`text-[11px] font-medium ${positive ? "text-status-good" : "text-status-bad"}`}>
-      {sign}{value}{suffix}
+    <span className={cn("font-medium", value > 0 ? "text-status-good" : "text-status-bad")}>
+      {signed(value)}
+      {suffix}
     </span>
   );
 }
 
-function PerformanceBreakdown({ data, previousSnapshot }: { data: MetricPercentileAnalysis; previousSnapshot?: AnalysisSnapshot | null }) {
-  if (data.metrics.length === 0) return null;
+/** How the number compares, in a sentence that names what it is compared with. */
+function Comparison({ data, metric }: { data: AnalysisResult; metric: string }) {
+  const { dps, playerSpec, playerClass, encounterName } = data;
+  const who = `${spacedName(playerSpec)} ${spacedName(playerClass)}`;
+  if (dps.sampleSize === 0) {
+    return <>There are no ranked {who} parses on {encounterName} to compare with yet.</>;
+  }
+  const basis = `the median of the top ${dps.sampleSize} ranked ${who} parses on ${encounterName} (${whole(dps.medianDps)} ${metric})`;
+  if (dps.gapToMedian > 0) {
+    return <><strong className="font-semibold text-foreground">{dps.gapToMedian}% below</strong> {basis}.</>;
+  }
+  if (dps.gapToMedian < 0) {
+    return <><strong className="font-semibold text-foreground">{-dps.gapToMedian}% above</strong> {basis}.</>;
+  }
+  return <>Level with {basis}.</>;
+}
 
-  const overallGradeColor = GRADE_COLORS[data.overallGrade as PerformanceGrade] ?? GRADE_COLORS.D;
+function unrankedReason(kill: boolean | null): string {
+  if (kill === false) return "Wipes aren\u2019t ranked, so there is no percentile for this pull.";
+  return "Warcraft Logs hasn\u2019t ranked this parse. It ranks kills on public logs, and a new one can take a few minutes.";
+}
+
+function HealerFacts({ healer }: { healer: NonNullable<AnalysisResult["healer"]> }) {
+  if (!healer.hasHealing) {
+    return <p className="text-sm text-muted-foreground">This log has no healing from you on this pull.</p>;
+  }
+  const facts = [
+    { label: "Overheal", you: healer.overhealPercent, top: healer.topOverhealPercent },
+    { label: "Time spent healing", you: healer.activityPercent, top: healer.topActivityPercent },
+  ];
+  return (
+    <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+      {facts.map(({ label, you, top }) => (
+        <div key={label} className="flex gap-1.5">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className="tabular-nums">
+            <span className="font-medium">{you}%</span>
+            {healer.topSampleCount > 0 && <span className="text-muted-foreground"> (top healers {top}%)</span>}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+const METRIC_LABELS: Record<string, string> = {
+  activeTime: "Casts per minute",
+  consumables: "Consumables",
+  enchants: "Enchants",
+  talents: "Talents",
+  gearMeta: "Popular gear",
+};
+
+function MetricEvidence({ metric, data }: { metric: MetricPercentile; data: AnalysisResult }) {
+  switch (metric.metric) {
+    case "activeTime":
+      return <>{metric.playerValue} against {metric.topAvgValue} for the top players</>;
+    case "enchants":
+      return <>{metric.playerValue} of {metric.topAvgValue} slots enchanted</>;
+    case "gearMeta":
+      return <>{metric.playerValue} of {metric.topAvgValue} slots use an item top players favor</>;
+    case "consumables": {
+      const { flask, food, weaponEnhancement } = data.consumables;
+      return (
+        <span className="flex flex-wrap gap-x-3 gap-y-1">
+          {[
+            { label: "Flask or elixir", value: flask },
+            { label: "Food", value: food },
+            { label: "Weapon buff", value: weaponEnhancement },
+          ]
+            .filter(({ value }) => value !== null)
+            .map(({ label, value }) => (
+              <span key={label} className="inline-flex items-center gap-1">
+                <StatusMark value={value} label={label} className="size-3.5" />
+                <span aria-hidden>{label}</span>
+              </span>
+            ))}
+        </span>
+      );
+    }
+    default:
+      return <>{metric.description}</>;
+  }
+}
+
+/**
+ * ParseForge's own score. It says how closely a raider's prep and play match
+ * the top players', which is a different question from their percentile, so it
+ * sits apart from it and says so.
+ */
+function PrepPanel({ data, previous }: { data: AnalysisResult; previous?: AnalysisSnapshot | null }) {
+  const { metrics, overallScore, overallGrade } = data.metricPercentiles;
+  const gradeColor = (grade: string) => GRADE_COLORS[grade as PerformanceGrade] ?? GRADE_COLORS.D;
+  const textColor = (grade: string) => gradeColor(grade).split(" ")[0];
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-2">
-        <h3 className="text-sm font-medium text-muted-foreground">
-          Performance Breakdown
-        </h3>
-        <Badge variant="outline" className={overallGradeColor}>
-          {data.overallGrade} ({data.overallScore}%)
-          {previousSnapshot && previousSnapshot.overallScore > 0 && (
-            <> <DeltaBadge value={data.overallScore - previousSnapshot.overallScore} suffix="%" /></>
-          )}
-        </Badge>
+    <section aria-labelledby="prep-heading" className="surface-card space-y-4 p-4 sm:p-5">
+      <div className="space-y-1">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <h3 id="prep-heading" className="text-heading">
+            Prep and play
+          </h3>
+          <p className="text-sm tabular-nums">
+            <span className={cn("font-semibold", textColor(overallGrade))}>{overallGrade}</span>{" "}
+            <span className="font-medium">{overallScore}%</span>
+            {previous && previous.overallScore > 0 && (
+              <> <Delta value={overallScore - previous.overallScore} suffix="%" /></>
+            )}
+          </p>
+        </div>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          How closely these match the top players. It&apos;s ParseForge&apos;s own score, not your percentile.
+        </p>
       </div>
-      <div className="space-y-2">
-        {data.metrics.map((m) => {
-          const gradeColor = GRADE_COLORS[m.grade as PerformanceGrade] ?? GRADE_COLORS.D;
-          const barColor =
-            m.percentile >= 75
-              ? "progress-gradient-gold"
-              : m.percentile >= 50
-                ? "progress-gradient-blue"
-                : "bg-status-bad/60";
-          const prevMetric = previousSnapshot?.metrics.find((pm) => pm.metric === m.metric);
 
+      <ul className="space-y-3">
+        {metrics.map((m) => {
+          const before = previous?.metrics.find((p) => p.metric === m.metric);
           return (
-            <div key={m.metric} className="space-y-1">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm">{m.label}</span>
-                  <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${gradeColor}`}>
-                    {m.grade}
-                  </Badge>
-                </div>
-                <span className="text-xs font-mono text-muted-foreground">
-                  {m.percentile}%
-                  {prevMetric && <> <DeltaBadge value={m.percentile - prevMetric.percentile} suffix="%" /></>}
+            <li key={m.metric} className="space-y-1.5">
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="font-medium">{METRIC_LABELS[m.metric] ?? m.label}</span>
+                <span className="tabular-nums">
+                  <span className={textColor(m.grade)}>{m.grade}</span> {m.percentile}%
+                  {before && <> <Delta value={m.percentile - before.percentile} suffix="%" /></>}
                 </span>
               </div>
-              <div className="h-1.5 w-full rounded-full bg-surface-2">
-                <div
-                  className={`h-full rounded-full ${barColor}`}
-                  style={{ width: `${m.percentile}%` }}
-                />
+              <div aria-hidden className="h-1.5 w-full overflow-hidden rounded-full bg-surface-3">
+                <div className="h-full rounded-full bg-status-info" style={{ width: `${m.percentile}%` }} />
               </div>
-              <p className="text-xs text-muted-foreground">{m.description}</p>
-            </div>
+              <div className="text-sm text-muted-foreground">
+                <MetricEvidence metric={m} data={data} />
+              </div>
+            </li>
           );
         })}
-      </div>
-    </div>
+      </ul>
+
+      {data.gear.playerAvgIlvl > 0 && (
+        <p className="border-t border-border pt-3 text-sm">
+          <span className="text-muted-foreground">Average item level</span>{" "}
+          <span className="font-medium tabular-nums">{data.gear.playerAvgIlvl}</span>
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -186,248 +250,159 @@ function formatForDiscord(data: AnalysisResult, shareUrl?: string): string {
 
 export default function ComparisonSummary({
   data,
-  previousSnapshot,
+  previousSnapshot: previous,
+  kill,
   reportCode,
   fightId,
   sourceId,
+  onOpenSection,
 }: {
   data: AnalysisResult;
   previousSnapshot?: AnalysisSnapshot | null;
+  /** Whether the pull was a kill; null when that isn't known. */
+  kill: boolean | null;
   reportCode: string;
   fightId: number | null;
   sourceId: number | null;
+  onOpenSection: (section: PlayerSection) => void;
 }) {
-  const [copied, setCopied] = useState(false);
-  const [sharedPlayer, setSharedPlayer] = useState(false);
+  const { dps } = data;
+  const metric = data.playerRole === "healer" ? "HPS" : "DPS";
+  const action = nextAction(data);
+  const fixes = data.suggestions.filter((s) => !isGap(s));
 
-  // The one normalized permalink for this player's parse (D-09) — built from
-  // explicit props, never the browser's current URL, so a stale tab or other
-  // param can never ride along. Shared by both share surfaces below so no
-  // surface in this component ever reads the browser's current location.
-  const playerShareUrl =
-    fightId != null && sourceId != null && typeof window !== "undefined"
+  // The one normalized permalink for this player's parse (D-09), built from
+  // explicit props and never the address bar, so no stale param rides along.
+  const playerShareUrl = () =>
+    fightId !== null && sourceId !== null
       ? buildPlayerShareUrl(window.location.origin, { reportCode, fightId, sourceId })
       : undefined;
-
-  const handleCopyDiscord = async () => {
-    const text = formatForDiscord(data, playerShareUrl);
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
-    posthog.capture("discord_copied", {
-      player_name: data.playerName,
-      player_class: data.playerClass,
-      encounter: data.encounterName,
-      percentile: data.dps.percentile,
-      overall_grade: data.metricPercentiles?.overallGrade,
-      has_link: !!playerShareUrl,
-    });
-    posthog.capture("share_action", {
-      kind: "discord_text",
-      report_code: reportCode,
-      fight_id: fightId,
-      tab: "player",
-    });
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  // "Share my parse" — the primary action (D-09/D-11).
-  const handleSharePlayer = async () => {
-    if (!playerShareUrl) return;
-    await navigator.clipboard.writeText(playerShareUrl);
-    setSharedPlayer(true);
-    posthog.capture("share_action", {
-      kind: "player_link",
-      report_code: reportCode,
-      fight_id: fightId,
-      tab: "player",
-    });
-    setTimeout(() => setSharedPlayer(false), 2000);
-  };
-
-  const metricLabel = data.playerRole === "healer" ? "HPS" : "DPS";
-  const { consumables, gear, dps, suggestions, metricPercentiles } = data;
-
-  // Determine status colors for each scorecard cell
-  const pctStatus =
-    dps.percentile === null
-      ? "neutral"
-      : dps.percentile >= 75 ? "good" : dps.percentile >= 50 ? "warn" : "bad";
-  const flaskStatus = consumables.flask ? "good" : "bad";
-  const foodStatus = consumables.food ? "good" : "bad";
-  const wepEnhStatus = consumables.weaponEnhancement ? "good" : "bad";
-  const enchantStatus =
-    gear.missingEnchants === 0
-      ? "good"
-      : gear.missingEnchants <= 2
-        ? "warn"
-        : "bad";
+  const captureShare = (kind: "player_link" | "discord_text") =>
+    posthog.capture("share_action", { kind, report_code: reportCode, fight_id: fightId, tab: "player" });
 
   return (
-    <Card className="relative overflow-hidden">
-      <ShineBorder
-        shineColor={["var(--gold-from)", "var(--arcane-from)"]}
-        borderWidth={1}
-        duration={12}
-      />
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <CardTitle className="text-lg">Player Scorecard</CardTitle>
+    <div className="space-y-5">
+      <section aria-label="Result" className="surface-card grid lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
+        <div className="space-y-4 p-4 sm:p-5">
+          <div className="space-y-2">
+            <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="text-3xl font-semibold tracking-tight tabular-nums">
+                {whole(dps.playerDps)}
+                <span className="ml-1.5 text-base font-medium tracking-normal text-muted-foreground">{metric}</span>
+              </span>
+              {dps.percentile !== null && (
+                <span className={cn("text-lg font-semibold tabular-nums", percentileColor(dps.percentile))}>
+                  {formatOrdinal(dps.percentile)} percentile
+                </span>
+              )}
+            </p>
+            <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+              <Comparison data={data} metric={metric} />{" "}
+              {dps.percentile === null && unrankedReason(kill)}
+            </p>
+          </div>
+
+          {data.healer && <HealerFacts healer={data.healer} />}
+
+          {previous && (
+            <p className="text-sm text-muted-foreground">
+              <Delta value={Math.round(dps.playerDps - previous.dps)} suffix={` ${metric}`} />
+              {Math.round(dps.playerDps - previous.dps) === 0 && `Same ${metric}`}
+              {previous.percentile !== null && dps.percentile !== null && dps.percentile !== previous.percentile && (
+                <>
+                  {" "}and <Delta value={dps.percentile - previous.percentile} suffix=" percentile points" />
+                </>
+              )}{" "}
+              compared with the last report you checked for this boss (
+              {new Date(previous.timestamp).toLocaleDateString(undefined, { day: "numeric", month: "short" })}).
+            </p>
+          )}
+
           <div className="flex flex-wrap items-center gap-2">
-            {fightId != null && sourceId != null && (
-              <Button
-                variant="default"
-                size="sm"
-                onClick={handleSharePlayer}
-                className="gap-1.5"
+            {fightId !== null && sourceId !== null && (
+              <CopyButton
+                icon={<Link2 aria-hidden />}
                 data-protected="share-player"
+                getText={() => playerShareUrl() ?? ""}
+                onCopied={() => captureShare("player_link")}
               >
-                {sharedPlayer ? (
-                  <>
-                    <Check className="w-4 h-4" /> Copied!
-                  </>
-                ) : (
-                  <>
-                    <Link2 className="w-4 h-4" /> Share my parse
-                  </>
-                )}
-              </Button>
+                Share my parse
+              </CopyButton>
             )}
-            <Button
+            <CopyButton
               variant="outline"
-              size="sm"
-              onClick={handleCopyDiscord}
-              className="gap-1.5"
+              icon={<Copy aria-hidden />}
               data-protected="share-discord"
+              getText={() => formatForDiscord(data, playerShareUrl())}
+              onCopied={() => {
+                posthog.capture("discord_copied", {
+                  player_name: data.playerName,
+                  player_class: data.playerClass,
+                  encounter: data.encounterName,
+                  percentile: dps.percentile,
+                  overall_grade: data.metricPercentiles?.overallGrade,
+                  has_link: !!playerShareUrl(),
+                });
+                captureShare("discord_text");
+              }}
             >
-              {copied ? (
-                <>
-                  <Check className="w-4 h-4" /> Copied!
-                </>
-              ) : (
-                <>
-                  <Copy className="w-4 h-4" /> Copy for Discord
-                </>
-              )}
-            </Button>
+              Copy for Discord
+            </CopyButton>
           </div>
         </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {/* Scorecard grid */}
-        <div className="flex flex-wrap gap-2">
-          <div
-            className={`flex flex-col items-center justify-center rounded-lg border px-3 py-2.5 min-w-[80px] ${
-              { good: "badge-good", warn: "badge-warn", bad: "badge-bad", neutral: "badge-neutral" }[pctStatus]
-            }`}
-          >
-            <span className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">
-              {metricLabel}
-            </span>
-            <NumberTicker value={Math.round(dps.playerDps)} className="text-sm font-semibold" />
-            {previousSnapshot && (
-              <DeltaBadge value={Math.round(dps.playerDps - previousSnapshot.dps)} />
-            )}
+
+        <div className="space-y-3 border-t border-border p-4 sm:p-5 lg:border-t-0 lg:border-l">
+          <h3 className="text-sm font-medium text-muted-foreground">
+            {action ? "Fix this first" : "Nothing to fix in your prep"}
+          </h3>
+          <div className="space-y-1.5">
+            <p className="text-lg leading-snug font-semibold text-balance">
+              {action?.title ?? "Compare your casts with the top players"}
+            </p>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {action?.detail ?? "The log shows no missing enchants or consumables on this pull."}
+            </p>
           </div>
-          <div
-            className={`flex flex-col items-center justify-center rounded-lg border px-3 py-2.5 min-w-[80px] ${
-              { good: "badge-good", warn: "badge-warn", bad: "badge-bad", neutral: "badge-neutral" }[pctStatus]
-            }`}
-          >
-            <span className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">
-              Percentile
-            </span>
-            <span className="text-sm font-semibold">
-              {dps.percentile === null ? (
-                "Not ranked"
-              ) : (
-                <>
-                  <NumberTicker value={dps.percentile} className="text-sm font-semibold" />
-                  {ordinalSuffix(dps.percentile)}
-                </>
-              )}
-            </span>
-            {previousSnapshot?.percentile != null && dps.percentile !== null && (
-              <DeltaBadge value={dps.percentile - previousSnapshot.percentile} />
-            )}
-          </div>
-          <ScorecardCell
-            label="Flask"
-            value={consumables.flask ? "Yes" : "No"}
-            status={flaskStatus}
-          />
-          <ScorecardCell
-            label="Food"
-            value={consumables.food ? "Yes" : "No"}
-            status={foodStatus}
-          />
-          {consumables.weaponEnhancement !== null && (
-            <ScorecardCell
-              label="Wep Enh"
-              value={consumables.weaponEnhancement ? "Yes" : "No"}
-              status={wepEnhStatus}
-            />
-          )}
-          <ScorecardCell
-            label="Enchants"
-            value={
-              gear.missingEnchants === 0
-                ? "All"
-                : `${gear.missingEnchants} missing`
-            }
-            status={enchantStatus}
-          />
-          {gear.playerAvgIlvl > 0 && (
-            <ScorecardCell
-              label="Avg iLvl"
-              value={`${gear.playerAvgIlvl}`}
-              status="neutral"
-            />
-          )}
+          <Button variant="outline" size="sm" onClick={() => onOpenSection(action?.section ?? "casts")}>
+            {action?.linkLabel ?? "View casts"}
+          </Button>
         </div>
+      </section>
 
-        {/* Performance Breakdown */}
-        {metricPercentiles.metrics.length > 0 && <PerformanceBreakdown data={metricPercentiles} previousSnapshot={previousSnapshot} />}
-
-        {/* Suggestions */}
-        {suggestions.length === 0 ? (
-          <p className="text-sm text-status-good">
-            Nothing stood out to fix on this pull.
-          </p>
-        ) : (
-          <div className="space-y-3">
-            <h3 className="text-sm font-medium text-muted-foreground">
-              Suggestions
+      <div className={cn("grid items-start gap-5", fixes.length > 1 && "lg:grid-cols-2")}>
+        {fixes.length > 1 && (
+          <section aria-labelledby="fixes-heading" className="surface-card p-4 sm:p-5">
+            <h3 id="fixes-heading" className="text-heading">
+              Everything to fix
             </h3>
-            {suggestions.map((s, i) => (
-              <div
-                key={i}
-                className="surface-card p-3 space-y-2"
-              >
-                <div className="flex items-center gap-2 flex-wrap">
-                  <Badge
-                    variant="outline"
-                    className={priorityStyles[s.priority]}
-                  >
-                    {s.priority}
-                  </Badge>
-                  <Badge variant="secondary">
-                    {categoryLabels[s.category] ?? s.category}
-                  </Badge>
-                  <span className="font-medium text-sm">{s.title}</span>
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  {s.description}
-                </p>
-                {s.estimatedImpact && (
-                  <p className="text-xs text-status-good">
-                    {s.estimatedImpact}
-                  </p>
-                )}
-              </div>
-            ))}
-          </div>
+            <ol className="divide-y divide-border">
+              {fixes.map((s) => {
+                const { section, linkLabel } = evidenceFor(s);
+                return (
+                  <li key={s.title} className="space-y-1 py-3 last:pb-0">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                      <p className="text-sm font-medium">{s.title}</p>
+                      <p className={cn("text-xs font-medium", PRIORITY[s.priority].className)}>
+                        {PRIORITY[s.priority].label}
+                      </p>
+                    </div>
+                    <p className="text-sm leading-relaxed text-muted-foreground">{s.description}</p>
+                    {s.estimatedImpact && <p className="text-sm text-muted-foreground">{s.estimatedImpact}</p>}
+                    <button
+                      type="button"
+                      onClick={() => onOpenSection(section)}
+                      className="link inline-flex min-h-6 items-center text-sm"
+                    >
+                      {linkLabel}
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
         )}
-      </CardContent>
-    </Card>
+        {data.metricPercentiles.metrics.length > 0 && <PrepPanel data={data} previous={previous} />}
+      </div>
+    </div>
   );
 }

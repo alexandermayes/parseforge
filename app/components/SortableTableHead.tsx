@@ -1,63 +1,57 @@
 "use client";
 
-import { ChevronUp, ChevronDown, ChevronsUpDown } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { STICKY_HEAD } from "./ScrollTable";
+
+export interface SortState<K extends string> {
+  key: K;
+  dir: "asc" | "desc";
+}
 
 interface SortableTableHeadProps<K extends string> {
   label: string;
   sortKey: K;
-  currentSort: K;
-  currentDir: "asc" | "desc";
-  onSort: (key: K) => void;
+  sort: SortState<K>;
+  onSort: (sort: SortState<K>) => void;
+  /** Which way the first click sorts: whichever puts the raiders to look at on top. */
+  firstDir?: SortState<K>["dir"];
   className?: string;
-  /** Aligns the header content to match the column's cells. Defaults to left. */
   align?: "left" | "right" | "center";
 }
 
 export default function SortableTableHead<K extends string>({
   label,
   sortKey,
-  currentSort,
-  currentDir,
+  sort,
   onSort,
+  firstDir = "asc",
   className,
   align = "left",
 }: SortableTableHeadProps<K>) {
-  const isActive = currentSort === sortKey;
-  const justify =
-    align === "right" ? "justify-end" : align === "center" ? "justify-center" : "justify-start";
+  const active = sort.key === sortKey;
+  const Icon = !active ? ChevronsUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
 
   return (
     <th
       scope="col"
-      aria-sort={isActive ? (currentDir === "asc" ? "ascending" : "descending") : "none"}
-      className={`px-3 py-2 text-label select-none whitespace-nowrap ${className ?? ""}`}
+      aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
+      className={cn("p-0 text-xs font-medium whitespace-nowrap text-muted-foreground", STICKY_HEAD, className)}
     >
       <button
         type="button"
-        onClick={() => onSort(sortKey)}
-        aria-label={`Sort by ${label}${
-          isActive ? (currentDir === "asc" ? " (ascending)" : " (descending)") : ""
-        }`}
-        className={`group inline-flex w-full items-center gap-1 ${justify} cursor-pointer transition-colors hover:text-gold-from ${
-          isActive ? "text-gold-from" : ""
-        }`}
+        onClick={() =>
+          onSort({ key: sortKey, dir: active ? (sort.dir === "asc" ? "desc" : "asc") : firstDir })
+        }
+        className={cn(
+          "inline-flex h-11 w-full cursor-pointer items-center gap-1 px-3 transition-colors hover:text-foreground focus-visible:-outline-offset-2",
+          align === "right" && "justify-end",
+          align === "center" && "justify-center",
+          active && "text-foreground",
+        )}
       >
         {label}
-        {isActive ? (
-          currentDir === "asc" ? (
-            <ChevronUp className="w-3 h-3 shrink-0 text-gold-from" aria-hidden="true" />
-          ) : (
-            <ChevronDown className="w-3 h-3 shrink-0 text-gold-from" aria-hidden="true" />
-          )
-        ) : (
-          // Neutral indicator so every sortable column reads as clickable
-          // (the previous version showed nothing on inactive columns, which
-          // drove header rageclicks — users couldn't tell they could sort).
-          <ChevronsUpDown
-            className="w-3 h-3 shrink-0 opacity-30 transition-opacity group-hover:opacity-70"
-            aria-hidden="true"
-          />
-        )}
+        <Icon aria-hidden className={cn("size-3 shrink-0", active ? "text-gold-from" : "opacity-50")} />
       </button>
     </th>
   );

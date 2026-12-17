@@ -1,7 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { classColor } from "@/lib/constants";
+import { spacedName } from "@/lib/utils";
 import { ChevronRight } from "lucide-react";
 
 interface PlayerAccordionRowProps {
@@ -10,42 +11,55 @@ interface PlayerAccordionRowProps {
   spec: string;
   isExpanded: boolean;
   onToggle: () => void;
-  badges?: ReactNode;
+  /** What is inside, so most rows never need opening. */
+  summary: ReactNode;
   children?: ReactNode;
 }
 
+/** One raider in a list. Put the rows in an `AccordionList`. */
 export default function PlayerAccordionRow({
   name,
   className,
   spec,
   isExpanded,
   onToggle,
-  badges,
+  summary,
   children,
 }: PlayerAccordionRowProps) {
-  const playerColor = classColor(className);
+  const panelId = useId();
 
   return (
-    <div className="rounded-lg glass overflow-hidden">
+    <li>
       <button
+        type="button"
         onClick={onToggle}
         aria-expanded={isExpanded}
-        className="w-full px-3 py-2 bg-surface-2 hover:bg-surface-2/80 transition-colors flex items-center justify-between text-left"
+        aria-controls={panelId}
+        className="flex w-full cursor-pointer items-start gap-2 px-3 py-2.5 text-left text-sm transition-colors hover:bg-surface-2 focus-visible:-outline-offset-2 sm:px-4"
       >
-        <div className="flex items-center gap-2">
-          <ChevronRight
-            className={`w-4 h-4 text-muted-foreground transition-transform ${isExpanded ? "rotate-90" : ""}`}
-          />
-          <span className="font-medium" style={{ color: playerColor }}>
-            {name}
+        <ChevronRight
+          aria-hidden
+          className={`mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform ${isExpanded ? "rotate-90" : ""}`}
+        />
+        <span className="grid min-w-0 flex-1 gap-x-4 gap-y-0.5 sm:grid-cols-[14rem_minmax(0,1fr)]">
+          <span className="min-w-0">
+            <span className="block truncate font-medium" style={{ color: classColor(className) }}>
+              {name}
+            </span>
+            <span className="block text-xs text-muted-foreground">
+              {spacedName(spec)} {spacedName(className)}
+            </span>
           </span>
-          <span className="text-xs text-muted-foreground">
-            {spec} {className}
-          </span>
-        </div>
-        {badges && <div className="flex items-center gap-2">{badges}</div>}
+          <span className="min-w-0">{summary}</span>
+        </span>
       </button>
-      {isExpanded && children}
-    </div>
+      <div id={panelId} hidden={!isExpanded} className="border-t border-border bg-surface-0 px-4 sm:pl-10">
+        {isExpanded && children}
+      </div>
+    </li>
   );
+}
+
+export function AccordionList({ children }: { children: ReactNode }) {
+  return <ul className="surface-card divide-y divide-border overflow-hidden">{children}</ul>;
 }

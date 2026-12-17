@@ -1,87 +1,47 @@
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { GearAnalysis, GearPopularityAnalysis } from "@/lib/wcl-types";
+import type { GearAnalysis, GearPopularityAnalysis } from "@/lib/wcl-types";
 import { useWowheadTooltips } from "@/lib/use-wowhead";
-import { toWowheadDomain, type GameVersionId } from "@/lib/game-versions";
+import type { GameVersionId } from "@/lib/game-versions";
+import ComparisonBar from "./ComparisonBar";
+import ItemLink, { GemLinks } from "./ItemLink";
 
-function wowheadItemUrl(itemId: number, domain: string): string {
-  return `https://www.wowhead.com/${domain}/item=${itemId}`;
-}
-
-function itemLabel(item: { id: number; name?: string; itemLevel?: number }): string {
-  if (item.name) return item.name;
-  return `Item #${item.id}`;
-}
-
-function GearPopularity({
-  data,
-  domain,
-}: {
-  data: GearPopularityAnalysis;
-  domain: string;
-}) {
+function GearPopularity({ data, gameVersion }: { data: GearPopularityAnalysis; gameVersion: GameVersionId }) {
   if (data.sampleSize === 0 || data.slots.length === 0) return null;
 
   return (
     <Card>
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <CardTitle className="text-lg">Gear Popularity</CardTitle>
-          <Badge variant="outline">
-            {data.popularMatchCount}/{data.totalSlots} popular items
-          </Badge>
-        </div>
+      <CardHeader>
+        <CardTitle>What top players wear</CardTitle>
       </CardHeader>
-      <CardContent>
-        <p className="text-xs text-muted-foreground mb-3">
-          Most used items across {data.sampleSize} top players
+      <CardContent className="space-y-4">
+        <p className="max-w-prose text-sm text-muted-foreground">
+          The most common items across {data.sampleSize} top players. You wear one of them in{" "}
+          <span className="font-medium text-foreground tabular-nums">
+            {data.popularMatchCount} of {data.totalSlots}
+          </span>{" "}
+          slots.
         </p>
-        <div className="space-y-3">
+        <ul className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
           {data.slots.map((slot) => (
-            <div key={slot.slot} className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="text-label w-20 shrink-0">
-                  {slot.slotName}
-                </span>
-                {slot.playerUsesPopular && (
-                  <span className="text-[10px] text-status-good">{"\u2713"} popular</span>
-                )}
-              </div>
-              <div className="pl-1 space-y-0.5">
-                {slot.items.slice(0, 3).map((item) => {
-                  const isPlayerItem = slot.playerItemId === item.id;
-                  return (
-                    <div key={item.id} className="flex items-center gap-2 text-xs">
-                      <div className="w-8 bar-xs rounded-full bg-surface-2 overflow-hidden shrink-0">
-                        <div
-                          className="h-full rounded-full bg-gold-from/60"
-                          style={{ width: `${item.percentage}%` }}
-                        />
-                      </div>
-                      <span className="font-mono text-muted-foreground w-8 text-right shrink-0">
-                        {item.percentage}%
-                      </span>
-                      <a
-                        href={wowheadItemUrl(item.id, domain)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={`hover:underline truncate ${
-                          isPlayerItem ? "text-status-info" : "text-muted-foreground"
-                        }`}
-                        data-wowhead={`item=${item.id}&domain=${domain}`}
-                      >
-                        {item.name || `Item #${item.id}`}
-                        {isPlayerItem && " (yours)"}
-                      </a>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+            <li key={slot.slot} className="min-w-0 space-y-1.5">
+              <h5 className="text-sm font-medium">{slot.slotName}</h5>
+              <ul className="space-y-1">
+                {slot.items.slice(0, 3).map((item) => (
+                  <li key={item.id} className="grid grid-cols-[2.5rem_2.5rem_minmax(0,1fr)] items-center gap-2 text-sm">
+                    <ComparisonBar kind="them" percent={item.percentage} className="h-1.5" />
+                    <span className="text-right text-muted-foreground tabular-nums">{item.percentage}%</span>
+                    <span className="min-w-0">
+                      <ItemLink id={item.id} name={item.name} gameVersion={gameVersion} />
+                      {slot.playerItemId === item.id && <span className="font-medium text-status-good"> Yours</span>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </li>
           ))}
-        </div>
+        </ul>
       </CardContent>
     </Card>
   );
@@ -97,130 +57,88 @@ export default function GearComparison({
   gameVersion: GameVersionId;
 }) {
   useWowheadTooltips([data, popularity]);
-  const domain = toWowheadDomain(gameVersion);
-  const interestingSlots = data.slots.filter(
-    (s) => s.playerItem || s.topItem
-  );
+  const slots = data.slots.filter((s) => s.playerItem || s.topItem);
 
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <CardTitle className="text-lg">Gear Comparison</CardTitle>
-            <div className="flex gap-2">
-              {data.playerAvgIlvl > 0 && (
-                <Badge variant="outline">
-                  Avg ilvl: {data.playerAvgIlvl}
-                </Badge>
-              )}
-              {data.missingEnchants > 0 && (
-                <Badge variant="status_bad">
-                  {data.missingEnchants} missing enchant{data.missingEnchants > 1 ? "s" : ""}
-                </Badge>
-              )}
-            </div>
-          </div>
+        <CardHeader>
+          <CardTitle>Your gear</CardTitle>
         </CardHeader>
-        <CardContent>
-          <div className="space-y-2">
-            <div className="grid grid-cols-[90px_1fr_1fr] gap-2 text-label border-b border-border/50 pb-2">
-              <span>Slot</span>
-              <span>Your Item</span>
-              <span>Top Player</span>
-            </div>
-            {interestingSlots.map((slot) => (
-              <div
-                key={slot.slot}
-                className={`grid grid-cols-[90px_1fr_1fr] gap-2 text-sm py-1.5 border-b border-border/50 last:border-0 ${
-                  slot.missingEnchant ? "bg-status-bad/10 rounded px-1" : ""
-                } ${slot.isSame ? "opacity-60" : ""}`}
-              >
-                <span className="text-muted-foreground text-xs pt-0.5">
-                  {slot.slotName}
-                </span>
-                <div className="min-w-0">
-                  {slot.playerItem ? (
-                    <div>
-                      <a
-                        href={wowheadItemUrl(slot.playerItem.id, domain)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="hover:underline truncate block text-status-info"
-                        data-wowhead={`item=${slot.playerItem.id}&domain=${domain}`}
-                      >
-                        {itemLabel(slot.playerItem)}
-                      </a>
-                      <div className="flex gap-2 flex-wrap">
-                        {slot.playerItem.itemLevel && (
-                          <span className="text-xs text-muted-foreground">
-                            ilvl {slot.playerItem.itemLevel}
-                          </span>
+        <CardContent className="space-y-3">
+          {slots.length === 0 ? (
+            <p className="text-sm text-muted-foreground">This log doesn&apos;t record gear for this raider.</p>
+          ) : (
+            <>
+              <p className="text-sm text-muted-foreground">
+                {data.playerAvgIlvl > 0 && (
+                  <>
+                    Average item level{" "}
+                    <span className="font-medium text-foreground tabular-nums">{data.playerAvgIlvl}</span>.{" "}
+                  </>
+                )}
+                {data.missingEnchants > 0 ? (
+                  <span className="font-medium text-status-bad">
+                    {data.missingEnchants} missing {data.missingEnchants === 1 ? "enchant" : "enchants"}.
+                  </span>
+                ) : (
+                  "No missing enchants."
+                )}
+              </p>
+              <ul className="divide-y divide-border border-t border-border text-sm">
+                {slots.map((slot) => {
+                  const { playerItem, topItem } = slot;
+                  return (
+                    <li
+                      key={slot.slot}
+                      className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 py-2.5 sm:grid-cols-[6.5rem_minmax(0,1fr)_minmax(0,1fr)]"
+                    >
+                      <span className="text-muted-foreground">{slot.slotName}</span>
+                      <div className="min-w-0 space-y-0.5">
+                        {playerItem ? (
+                          <ItemLink
+                            id={playerItem.id}
+                            name={playerItem.name}
+                            gameVersion={gameVersion}
+                            className="font-medium"
+                          />
+                        ) : (
+                          <span className="text-muted-foreground">Nothing equipped</span>
                         )}
-                        {slot.playerEnchant && (
-                          // permanentEnchant is a SpellItemEnchantment ID, NOT a
-                          // spell ID — linking it as spell=ID makes Wowhead's
-                          // renameLinks rewrite the text to an unrelated spell.
-                          // Render the curated enchant name as plain text instead.
-                          <span className="text-xs text-status-good">
-                            {slot.playerEnchant}
-                          </span>
-                        )}
-                        {slot.playerItem.gems && slot.playerItem.gems.length > 0 && (
-                          <span className="text-xs text-arcane-from flex gap-1">
-                            {slot.playerItem.gems.map((gem, gi) => (
-                              <a
-                                key={gi}
-                                href={`https://www.wowhead.com/${domain}/item=${gem.id}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="hover:underline"
-                                data-wowhead={`item=${gem.id}&domain=${domain}`}
-                              >
-                                {gem.name || `Gem${slot.playerItem!.gems!.length > 1 ? ` ${gi + 1}` : ""}`}
-                              </a>
-                            ))}
-                          </span>
-                        )}
-                        {slot.missingEnchant && (
-                          <span className="text-xs text-status-bad font-medium">
-                            No enchant
-                          </span>
-                        )}
+                        <p className="flex flex-wrap gap-x-3 text-muted-foreground">
+                          {!!playerItem?.itemLevel && (
+                            <span className="tabular-nums">Item level {playerItem.itemLevel}</span>
+                          )}
+                          {/* permanentEnchant is an enchantment id, not a spell
+                              id, so Wowhead would rename a link to it after an
+                              unrelated spell. Plain text instead. */}
+                          {slot.playerEnchant && <span>{slot.playerEnchant}</span>}
+                          {!!playerItem?.gems?.length && (
+                            <GemLinks gems={playerItem.gems} gameVersion={gameVersion} />
+                          )}
+                          {slot.missingEnchant && <span className="font-medium text-status-bad">No enchant</span>}
+                        </p>
                       </div>
-                    </div>
-                  ) : (
-                    <span className="text-muted-foreground">Empty</span>
-                  )}
-                </div>
-                <div className="min-w-0">
-                  {slot.topItem ? (
-                    <div>
-                      <a
-                        href={wowheadItemUrl(slot.topItem.id, domain)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={`hover:underline truncate block ${
-                          slot.isSame ? "text-muted-foreground" : "text-gold-from"
-                        }`}
-                        data-wowhead={`item=${slot.topItem.id}&domain=${domain}`}
-                      >
-                        {itemLabel(slot.topItem)}
-                        {slot.isSame && " (same)"}
-                      </a>
-                    </div>
-                  ) : (
-                    <span className="text-muted-foreground">-</span>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
+                      <p className="col-start-2 min-w-0 text-muted-foreground sm:col-start-3">
+                        {slot.isSame
+                          ? "Same as the top player"
+                          : topItem && (
+                              <>
+                                Top player:{" "}
+                                <ItemLink id={topItem.id} name={topItem.name} gameVersion={gameVersion} />
+                              </>
+                            )}
+                      </p>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
         </CardContent>
       </Card>
 
-      {/* Gear Popularity */}
-      {popularity && <GearPopularity data={popularity} domain={domain} />}
+      {popularity && <GearPopularity data={popularity} gameVersion={gameVersion} />}
     </div>
   );
 }
