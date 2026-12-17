@@ -10,6 +10,7 @@ import { cacheGet, cacheSet, cacheDelete } from "./kv-cache";
 export type WCLErrorKind =
   | "not_found"
   | "private"
+  | "archived"
   | "rate_limited"
   | "timeout"
   | "upstream";
@@ -23,6 +24,10 @@ const WCL_ERROR_INFO: Record<WCLErrorKind, { status: number; message: string }> 
     status: 403,
     message:
       "This log looks private. Open the report on Warcraft Logs, set its visibility to Public or Unlisted, then try again.",
+  },
+  archived: {
+    status: 410,
+    message: "Warcraft Logs has archived this log, so ParseForge can't read it. Try a newer one.",
   },
   rate_limited: {
     status: 429,
@@ -56,6 +61,8 @@ function classifyGraphQLError(message: string): WCLErrorKind {
   const m = message.toLowerCase();
   if (m.includes("does not exist") || m.includes("not found") || m.includes("no such report"))
     return "not_found";
+  // Before "private": the archive message also says who can "access" the report.
+  if (m.includes("archived")) return "archived";
   if (
     m.includes("permission") ||
     m.includes("private") ||

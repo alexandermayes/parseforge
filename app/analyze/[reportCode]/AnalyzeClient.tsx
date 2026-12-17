@@ -24,7 +24,7 @@ import { pushParams, replaceParams, useReportSelection } from "./hooks/useReport
 import { useRaidOverview } from "./hooks/useRaidOverview";
 import { usePlayerAnalysis } from "./hooks/usePlayerAnalysis";
 import { useCLA } from "./hooks/useCLA";
-import { errorMessage, isRaiderAbsent } from "@/lib/api-error";
+import { errorMessage, isArchived, isRaiderAbsent } from "@/lib/api-error";
 import { classColor } from "@/lib/constants";
 import { describePull } from "@/lib/pull-label";
 import { defaultFightId, lastFightId, type ReportTab } from "@/lib/report-url";
@@ -190,6 +190,13 @@ export default function AnalyzeClient({
     // Intentionally runs once on mount only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // An archived log still lists its pulls, so this first shows up on a tab.
+  const newerLogForm = isArchived(active.error) && (
+    <div className="border-t border-border pt-5">
+      <ReportUrlForm destination={tab === "cla" ? "audit" : "report"} compact />
+    </div>
+  );
 
   const pullText = fight && fights ? `${fight.name} · ${describePull(fights, fight)}` : null;
 
@@ -383,7 +390,7 @@ export default function AnalyzeClient({
               still there when someone comes back from a raider. */}
           <TabsContent value="raid" forceMount className="data-[state=inactive]:hidden">
             {raid.error && !raid.loading ? (
-              <LoadError error={raid.error} onRetry={raid.run} />
+              <LoadError error={raid.error} onRetry={raid.run}>{newerLogForm}</LoadError>
             ) : raid.data ? (
               <RaidOverview
                 data={raid.data}
@@ -411,7 +418,7 @@ export default function AnalyzeClient({
           >
             {source === null ? (
               raid.error && !raid.loading ? (
-                <LoadError error={raid.error} onRetry={raid.run} />
+                <LoadError error={raid.error} onRetry={raid.run}>{newerLogForm}</LoadError>
               ) : raid.data ? (
                 <PlayerQuickGrid players={raid.data.players} gameVersion={raid.data.gameVersion} onPlayerClick={openPlayer} />
               ) : (
@@ -451,7 +458,7 @@ export default function AnalyzeClient({
                     <p className="text-sm text-muted-foreground">Pick another pull or another raider above.</p>
                   </div>
                 ) : player.error && !player.loading ? (
-                  <LoadError error={player.error} onRetry={player.run} />
+                  <LoadError error={player.error} onRetry={player.run}>{newerLogForm}</LoadError>
                 ) : player.data ? (
                   <AnalysisView
                     key={`${fightId}:${source}`}
@@ -475,7 +482,7 @@ export default function AnalyzeClient({
 
           <TabsContent value="cla">
             {cla.error && !cla.loading ? (
-              <LoadError error={cla.error} onRetry={cla.run} />
+              <LoadError error={cla.error} onRetry={cla.run}>{newerLogForm}</LoadError>
             ) : cla.data ? (
               <CLAView
                 data={cla.data}

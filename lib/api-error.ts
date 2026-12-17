@@ -6,6 +6,7 @@ export type LoadErrorKind = WCLErrorKind | "offline" | "unknown";
 const API_KINDS: readonly string[] = [
   "not_found",
   "private",
+  "archived",
   "rate_limited",
   "timeout",
   "upstream",
@@ -73,6 +74,11 @@ export function isRaiderAbsent(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404 && error.kind === "unknown";
 }
 
+/** Loading it again won't help, and neither will another tab. */
+export function isArchived(error: unknown): boolean {
+  return error instanceof ApiError && error.kind === "archived";
+}
+
 export interface LoadErrorCopy {
   title: string;
   body: string;
@@ -89,6 +95,12 @@ export function describeReportError(error: unknown): LoadErrorCopy {
         title: "This log is private",
         body: "Whoever uploaded it can set it to Public or Unlisted on Warcraft Logs. Then load it again here.",
         action: "open-log",
+      };
+    case "archived":
+      return {
+        title: "This log is archived",
+        body: "Warcraft Logs archives old logs, and ParseForge can't read them after that. Paste a newer log below.",
+        action: "edit",
       };
     case "not_found":
       return {

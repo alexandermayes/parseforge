@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { ApiError, fetchJson, describeReportError, isRaiderAbsent } from "./api-error";
+import { ApiError, fetchJson, describeReportError, isArchived, isRaiderAbsent } from "./api-error";
 import { errorResponse } from "./api-utils";
 import { WCLError, type WCLErrorKind } from "./wcl-client";
 
@@ -67,10 +67,18 @@ describe("isRaiderAbsent", () => {
   });
 });
 
+describe("isArchived", () => {
+  it("tells an archived log from a private one", () => {
+    expect(isArchived(new ApiError("x", { status: 410, kind: "archived" }))).toBe(true);
+    expect(isArchived(new ApiError("x", { status: 403, kind: "private" }))).toBe(false);
+    expect(isArchived(null)).toBe(false);
+  });
+});
+
 describe("describeReportError", () => {
   it("only brings up log visibility when the log is private", async () => {
     expect((await describeRouteError("private")).body).toMatch(/Public or Unlisted/);
-    for (const kind of ["rate_limited", "timeout", "upstream", "not_found"] as const) {
+    for (const kind of ["archived", "rate_limited", "timeout", "upstream", "not_found"] as const) {
       const { title, body } = await describeRouteError(kind);
       expect(`${title} ${body}`).not.toMatch(/private|public|unlisted|visibility/i);
     }
@@ -82,6 +90,7 @@ describe("describeReportError", () => {
     expect((await describeRouteError("upstream")).action).toBe("retry");
     expect((await describeRouteError("not_found")).action).toBe("edit");
     expect((await describeRouteError("private")).action).toBe("open-log");
+    expect((await describeRouteError("archived")).action).toBe("edit");
   });
 
   it("gives a wait only when the server sent one", () => {
