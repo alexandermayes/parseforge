@@ -15,20 +15,14 @@ export default function GuidesIndex() {
   return (
     <main className="mx-auto max-w-3xl space-y-8 py-10 sm:py-14">
       <BreadcrumbJsonLd name="Guides" path="/guides" />
-      <div className="space-y-3">
-        <h1 className="text-3xl font-semibold tracking-tight text-balance">
-          WoW Forever & Classic Guides
-        </h1>
-        <p className="text-muted-foreground">
-          Practical guides to help you get more out of your raid logs and improve
-          your performance in WoW Forever and WoW Classic.
-        </p>
-      </div>
+      <h1 className="text-3xl font-semibold tracking-tight text-balance">
+        WoW Forever & Classic Guides
+      </h1>
 
       <ul className="divide-y divide-border border-y border-border">
         {GUIDES.map((g) => (
           <li key={g.slug}>
-            <Link href={guidePath(g)} className="group block space-y-1 py-5">
+            <Link href={guidePath(g)} className="group block space-y-1 py-4">
               <h2 className="text-heading underline-offset-4 group-hover:underline">{g.title}</h2>
               <p className="max-w-measure leading-relaxed text-muted-foreground">{g.description}</p>
             </Link>

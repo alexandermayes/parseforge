@@ -23,8 +23,7 @@ export default function ErrorPage({
           Something went wrong
         </h1>
         <p className="text-sm text-muted-foreground leading-relaxed">
-          ParseForge hit an error loading this page. Trying again usually fixes it. If it
-          doesn&apos;t, start over from the home page.
+          Trying again usually fixes it.
         </p>
       </div>
       <div className="flex gap-2">

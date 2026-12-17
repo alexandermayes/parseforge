@@ -8,12 +8,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { invalidLinkReason, parseWCLUrl } from "@/lib/url-parser";
 import { DEMO_REPORT, demoReportPath } from "@/lib/demo-report";
-import { buildLogsUrl, SUPPORTED_GAMES_TEXT } from "@/lib/game-versions";
+import { buildLogsUrl } from "@/lib/game-versions";
 import { withParams } from "@/lib/report-url";
 import posthog from "posthog-js";
 
-// A public report, so the example is a link that really opens.
-const EXAMPLE_URL = buildLogsUrl("tbc", DEMO_REPORT.code, DEMO_REPORT.fight);
+// Shows in the empty field. A public report, so it really opens if someone types it.
+const EXAMPLE = `e.g. ${buildLogsUrl("tbc", DEMO_REPORT.code).replace("https://", "")}`;
 
 export default function ReportUrlForm({
   destination = "report",
@@ -24,13 +24,12 @@ export default function ReportUrlForm({
   /** Where the link opens: the raid or raider it names, or straight on the audit. */
   destination?: "report" | "audit";
   initialUrl?: string;
-  /** Only the field, for places that have already explained it. */
+  /** Only the field, without the example report. */
   compact?: boolean;
   /** The report on screen that didn't load. Sending the same link again retries it. */
   failed?: { code: string; retry: () => void };
 }) {
   const inputId = useId();
-  const hintId = useId();
   const errorId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [url, setUrl] = useState(initialUrl);
@@ -54,8 +53,8 @@ export default function ReportUrlForm({
       posthog.capture("report_url_invalid", { reason });
       return fail(
         reason === "character_page"
-          ? "That's a character page, not a report. Open one of the character's logs and copy its address."
-          : "That isn't a Warcraft Logs report link. Open your log and copy the address from your browser.",
+          ? "That's a character page. Open one of their logs and paste that link."
+          : "That isn't a Warcraft Logs report link. Open your log and copy its address.",
       );
     }
 
@@ -93,7 +92,8 @@ export default function ReportUrlForm({
             autoCapitalize="none"
             spellCheck={false}
             aria-invalid={error ? true : undefined}
-            aria-describedby={[error && errorId, !compact && hintId].filter(Boolean).join(" ") || undefined}
+            aria-describedby={error ? errorId : undefined}
+            placeholder={EXAMPLE}
             value={url}
             onChange={(e) => {
               setUrl(e.target.value);
@@ -117,25 +117,19 @@ export default function ReportUrlForm({
       </div>
 
       {!compact && (
-        <>
-          <p id={hintId} className="max-w-measure text-sm leading-relaxed text-muted-foreground">
-            It looks like <span className="font-mono text-xs break-all text-foreground">{EXAMPLE_URL}</span>. The code on
-            its own works too, for {SUPPORTED_GAMES_TEXT}.
-          </p>
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
-            No log handy?
-            <Button asChild variant="outline">
-              {/* Not prefetched: opening a report asks Warcraft Logs for it. */}
-              <Link
-                href={demoReportPath(destination === "audit" ? "cla" : "player")}
-                prefetch={false}
-                onClick={() => posthog.capture("demo_report_clicked", { report_code: DEMO_REPORT.code })}
-              >
-                Open an example TBC {destination === "audit" ? "audit" : "report"}
-              </Link>
-            </Button>
-          </p>
-        </>
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
+          No log handy?
+          <Button asChild variant="outline">
+            {/* Not prefetched: opening a report asks Warcraft Logs for it. */}
+            <Link
+              href={demoReportPath(destination === "audit" ? "cla" : "player")}
+              prefetch={false}
+              onClick={() => posthog.capture("demo_report_clicked", { report_code: DEMO_REPORT.code })}
+            >
+              Try an example {destination === "audit" ? "audit" : "report"}
+            </Link>
+          </Button>
+        </p>
       )}
     </form>
   );

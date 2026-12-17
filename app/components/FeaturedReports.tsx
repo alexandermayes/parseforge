@@ -40,7 +40,7 @@ export default async function FeaturedReports() {
 
   return (
     <section className="space-y-3">
-      <h2 className="text-xl font-semibold tracking-tight">Recently Analyzed Reports</h2>
+      <h2 className="text-xl font-semibold tracking-tight">Recently analyzed reports</h2>
       <ul className="divide-y divide-border border-y border-border">
         {shown.map(({ code, meta }) => (
           <li key={code}>

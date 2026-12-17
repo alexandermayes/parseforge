@@ -4,7 +4,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { DpsComparison as DpsData, HealerComparison } from "@/lib/wcl-types";
 import type { AnalysisSnapshot } from "@/lib/analysis-history";
 import { activityColor, overhealColor } from "@/lib/constants";
-import { formatFightTime } from "@/lib/utils";
 import ComparisonBar from "./ComparisonBar";
 
 export default function DpsComparison({
@@ -36,7 +35,7 @@ export default function DpsComparison({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{metric} against ranked parses</CardTitle>
+        <CardTitle>{metric} vs ranked parses</CardTitle>
       </CardHeader>
       <CardContent className="space-y-5">
         <dl className="space-y-3">
@@ -86,12 +85,9 @@ export default function DpsComparison({
           </table>
         )}
 
-        <p className="text-sm text-muted-foreground">
-          {data.sampleSize === 0
-            ? "There are no ranked parses for this spec and boss yet, so there is nothing to compare with."
-            : data.gapToTop > 0 && `${data.gapToTop}% below the best ranked parse.`}{" "}
-          The pull lasted {formatFightTime(data.fightDuration)}.
-        </p>
+        {data.sampleSize === 0 && (
+          <p className="text-sm text-muted-foreground">No ranked parses for this spec and boss yet.</p>
+        )}
       </CardContent>
     </Card>
   );

@@ -93,7 +93,7 @@ export function describeReportError(error: unknown): LoadErrorCopy {
     case "private":
       return {
         title: "This log is private",
-        body: "Whoever uploaded it can set it to Public or Unlisted on Warcraft Logs. Then load it again here.",
+        body: "The uploader can set it to Public or Unlisted on Warcraft Logs.",
         action: "open-log",
       };
     case "archived":
@@ -105,7 +105,7 @@ export function describeReportError(error: unknown): LoadErrorCopy {
     case "not_found":
       return {
         title: "No log with that code",
-        body: "It may have been deleted, or part of the link may be missing. Check it and paste it again.",
+        body: "It may have been deleted, or part of the link is missing.",
         action: "edit",
       };
     case "rate_limited": {
@@ -113,15 +113,15 @@ export function describeReportError(error: unknown): LoadErrorCopy {
       return {
         title: "Too many requests right now",
         body: seconds
-          ? `Nothing is wrong with your log. Wait ${seconds} ${seconds === 1 ? "second" : "seconds"}, then try again.`
-          : "Nothing is wrong with your log. Wait a moment, then try again.",
+          ? `Your log is fine. Wait ${seconds} ${seconds === 1 ? "second" : "seconds"}, then try again.`
+          : "Your log is fine. Wait a moment, then try again.",
         action: "retry",
       };
     }
     case "timeout":
       return {
         title: "Warcraft Logs took too long to answer",
-        body: "Long raid nights can be slow to load. Trying again often works.",
+        body: "Long raids load slowly. Trying again often works.",
         action: "retry",
       };
     case "upstream":
@@ -139,7 +139,7 @@ export function describeReportError(error: unknown): LoadErrorCopy {
     default:
       return {
         title: "Something went wrong",
-        body: "ParseForge hit an error loading this. Try again.",
+        body: "Trying again usually fixes it.",
         action: "retry",
       };
   }

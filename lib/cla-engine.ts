@@ -139,6 +139,13 @@ const SEVERITY_ORDER: Record<string, number> = { error: 0, warning: 1, info: 2 }
 // Warcraft Logs lists non-gem entries with small ids among an item's gems.
 const MIN_GEM_ITEM_ID = 20000;
 
+const GEM_ROLE_WORDS: Record<RaidRole, string> = {
+  Tank: "tank",
+  Healer: "healer",
+  Caster: "caster",
+  Physical: "physical DPS",
+};
+
 export function analyzeGearIssues(
   gameVersion: GameVersionId,
   combatantInfo: WCLCombatantInfoEvent | undefined,
@@ -171,13 +178,13 @@ export function analyzeGearIssues(
       });
 
     if (enchantableSlots.has(slot) && !item.permanentEnchant) {
-      report("missing_enchant", "error", `Missing enchant on ${slotName}`);
+      report("missing_enchant", "error", "No enchant");
     }
 
     if (hasGems && item.gems) {
       const empty = item.gems.filter((gem) => gem.id < MIN_GEM_ITEM_ID).length;
       if (empty > 0) {
-        report("empty_socket", "warning", `${empty} empty gem socket(s) on ${slotName}`);
+        report("empty_socket", "warning", `${empty} empty gem ${empty === 1 ? "socket" : "sockets"}`);
       }
       for (const gem of item.gems) {
         const info = gemStats.get(gem.id);
@@ -185,13 +192,13 @@ export function analyzeGearIssues(
         report(
           "wrong_gem_type",
           "warning",
-          `${info.statType.replace(/_/g, " ")} gem (${info.name}) on ${role} — consider a role-appropriate gem instead`,
+          `${info.name} is a ${info.statType.replace(/_/g, " ")} gem, wrong for a ${GEM_ROLE_WORDS[role]}`,
         );
       }
     }
 
     if (hasWeaponEnhancements && GEAR_SLOTS[slot] === "Main Hand" && !item.temporaryEnchant) {
-      report("missing_weapon_enhancement", "info", "No temporary weapon enhancement");
+      report("missing_weapon_enhancement", "info", "No oil, stone or poison");
     }
 
     const ilvl = item.itemLevel ?? 0;
@@ -199,7 +206,7 @@ export function analyzeGearIssues(
       report(
         "low_ilvl",
         "info",
-        `Item level ${ilvl} is ${Math.round(avgIlvl - ilvl)} below average (${Math.round(avgIlvl)})`,
+        `ilvl ${ilvl}, ${Math.round(avgIlvl - ilvl)} below their average`,
       );
     }
   }

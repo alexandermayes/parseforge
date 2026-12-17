@@ -27,6 +27,11 @@ changes their order or severity. The rest of the suggestions and all the evidenc
 | A sortable column | `SortableTableHead` | Every sortable header shows it can sort, and `aria-sort` says which way. |
 | You against top players | `ComparisonBar`, `ComparisonLegend` | You are blue, they are grey, everywhere. |
 | A report link field | `ReportUrlForm` | The label stays, the text survives an error, and the example is one the parser accepts. |
+| An explanation that helps but isn't needed | `Hint` | Hover, focus or tap. Never hides a problem, a fix or an error. |
+| A game icon | `GameIcon` | Decoration: the words next to it carry the meaning. |
+| How ParseForge works | `HowItWorks` | Three pictures, the same on every page and in the dialog. |
+| Which slots need an enchant | `GearSlots` | Drawn from the game's own slot list, so it can't go stale. |
+| A guide | `GuidePage`, `GuideSection`, `GuideFigures` | The Discord bot's help text is read from these files: run `node scripts/build-bot-data.mjs` after an edit. |
 | A pull in words | `describePull` | Boss, pull number, kill or wipe with its percentage, and length. |
 
 Report state in the URL goes through `useReportUrl`: one call changes every related parameter together.
@@ -55,6 +60,9 @@ Requests go through `useLatestRequest`, which drops an answer to a question nobo
 
 ## Words
 
+- Show it before you write it. If a bar, an icon or a checkmark says it, the sentence goes.
+- One short sentence is the limit for an intro. If it needs more, the rest goes in a `Hint`.
+- Don't repeat a title in the line below it.
 - Write like a raid leader: pull, wipe, kill, uptime, DPS, HPS.
 - Say what to do: "Use a flask or elixir before the pull", not "Consumables suboptimal".
 - A raider who wasn't there, a value the log doesn't have, and a real zero are three different things. Say which.

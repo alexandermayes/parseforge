@@ -15,6 +15,7 @@ export type PlayerSection = (typeof PLAYER_SECTIONS)[number];
 
 export interface NextAction {
   title: string;
+  /** Empty when the title says it all. */
   detail: string;
   /** Where the numbers behind it are. */
   section: PlayerSection;
@@ -80,38 +81,45 @@ export function fixTitle({ category, title }: ImprovementSuggestion, gameVersion
   return title;
 }
 
+/** A suggestion as an instruction, with this raider's own numbers where there are some. */
+export function describeFix(
+  suggestion: ImprovementSuggestion,
+  { gear, casts, gameVersion }: Pick<AnalysisResult, "gear" | "casts" | "gameVersion">,
+): NextAction {
+  const fix = {
+    title: fixTitle(suggestion, gameVersion),
+    detail: suggestion.description,
+    ...evidenceFor(suggestion),
+  };
+
+  if (suggestion.category === "gear") {
+    const slots = gear.slots
+      .filter((s) => s.missingEnchant)
+      .map((s) => SLOT_WORDS[s.slotName] ?? s.slotName.toLowerCase());
+    if (slots.length === 0) return fix;
+    return {
+      ...fix,
+      title: slots.length <= 4 ? `Enchant your ${joinWords(slots)}` : `Enchant ${slots.length} more slots`,
+      // Up to four fit in the title, which then says it all.
+      detail: slots.length <= 4 ? "" : `Your ${joinWords(slots)}.`,
+    };
+  }
+  if (suggestion.category === "casts") {
+    return {
+      ...fix,
+      detail: `You cast ${casts.playerActiveTime.toFixed(1)} times a minute. The top players average ${casts.topActiveTime.toFixed(1)}. Move early for mechanics and fill the gaps.`,
+    };
+  }
+  return fix;
+}
+
 /**
- * The one thing to change before the next pull, worded as an instruction. The
- * analysis engine decides the order; this only skips gaps and says it plainly.
- * Null when nothing in the log can be fixed.
+ * The one thing to change before the next pull. The analysis engine decides the
+ * order; this only skips gaps. Null when nothing in the log can be fixed.
  */
 export function nextAction(
   data: Pick<AnalysisResult, "suggestions" | "gear" | "casts" | "gameVersion">,
 ): NextAction | null {
   const first = data.suggestions.find((s) => !isGap(s));
-  if (!first) return null;
-  const action = { title: fixTitle(first, data.gameVersion), detail: first.description, ...evidenceFor(first) };
-
-  if (first.category === "gear") {
-    const slots = data.gear.slots
-      .filter((s) => s.missingEnchant)
-      .map((s) => SLOT_WORDS[s.slotName] ?? s.slotName.toLowerCase());
-    if (slots.length === 0) return action;
-    return {
-      ...action,
-      title: slots.length <= 4 ? `Enchant your ${joinWords(slots)}` : `Enchant ${slots.length} more slots`,
-      detail:
-        slots.length <= 4
-          ? "The log shows no enchant on any of them."
-          : `The log shows no enchant on your ${joinWords(slots)}.`,
-    };
-  }
-  if (first.category === "casts") {
-    const { playerActiveTime, topActiveTime } = data.casts;
-    return {
-      ...action,
-      detail: `You cast ${playerActiveTime.toFixed(1)} times a minute. The top players average ${topActiveTime.toFixed(1)}. Move early for mechanics and fill the gaps between abilities.`,
-    };
-  }
-  return action;
+  return first ? describeFix(first, data) : null;
 }

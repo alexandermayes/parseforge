@@ -28,7 +28,7 @@ export default function PlayerQuickGrid({
     return (
       <div className="space-y-1">
         <h2 className="text-heading">No raiders in this pull</h2>
-        <p className="text-sm text-muted-foreground">The log has no player data for it. Pick another pull above.</p>
+        <p className="text-sm text-muted-foreground">Pick another pull above.</p>
       </div>
     );
   }
@@ -39,7 +39,7 @@ export default function PlayerQuickGrid({
 
   return (
     <div className="space-y-3">
-      <h2 className="text-heading">Pick a raider to compare with the top players</h2>
+      <h2 className="text-heading">Pick a raider</h2>
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {sorted.map((p) => {
           const gaps = prepGaps(p, gameVersion);

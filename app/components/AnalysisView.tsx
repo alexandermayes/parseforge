@@ -16,6 +16,7 @@ import AbilityBreakdown from "./AbilityBreakdown";
 import AbilityPriorityHeatmap from "./AbilityPriorityHeatmap";
 import ComparisonSummary from "./ComparisonSummary";
 import CastTimeline from "./CastTimeline";
+import Hint from "./Hint";
 import { useTimeline } from "@/app/analyze/[reportCode]/hooks/useTimeline";
 
 export function AnalysisLoading({ children }: { children: ReactNode }) {
@@ -84,11 +85,11 @@ export default function AnalysisView({
       />
 
       <section aria-labelledby="details-heading" className="space-y-3">
-        <div className="space-y-1">
+        <div className="flex items-center gap-1">
           <h3 id="details-heading" ref={detailsRef} tabIndex={-1} className="w-fit rounded-sm text-heading">
-            The numbers behind it
+            Details
           </h3>
-          {basis && <p className="max-w-measure text-sm text-muted-foreground">{basis}</p>}
+          {basis && <Hint label="Who the top players are">{basis}</Hint>}
         </div>
 
         <Tabs value={section} onValueChange={(v) => setSection(v as PlayerSection)} activationMode="manual">

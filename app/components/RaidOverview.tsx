@@ -14,6 +14,7 @@ import { buildAwardsShareUrl, buildAwardsOgPath } from "@/lib/share-links";
 import posthog from "posthog-js";
 import ComparisonBar from "./ComparisonBar";
 import CopyButton from "./CopyButton";
+import Hint from "./Hint";
 import RoleBadge from "./RoleBadge";
 import ScrollTable, { STICKY_COLUMN } from "./ScrollTable";
 import SortableTableHead, { type SortState } from "./SortableTableHead";
@@ -141,7 +142,7 @@ export default function RaidOverview({
         <div className="space-y-1">
           <p className="font-medium">No player data for this pull</p>
           <p className="text-sm text-muted-foreground">
-            The log has the pull but not who was in it. Pick another pull above.
+            Pick another pull above.
           </p>
         </div>
       </div>
@@ -220,7 +221,7 @@ function Roster({
           Roster
         </h3>
         <p className="text-sm text-muted-foreground">
-          Pick a raider to see what to change. Pick a column to sort by it.
+          Pick a raider to see their fixes.
         </p>
       </div>
       <ScrollTable label="Roster">
@@ -238,7 +239,7 @@ function Roster({
               <SortableTableHead {...head} label="Weapon buff" sortKey="weaponEnhancement" align="center" />
             )}
             <SortableTableHead {...head} label="Enchants" sortKey="missingEnchants" firstDir="desc" align="right" />
-            <SortableTableHead {...head} label="Item level" sortKey="avgItemLevel" firstDir="desc" align="right" />
+            <SortableTableHead {...head} label="ilvl" sortKey="avgItemLevel" firstDir="desc" align="right" />
           </tr>
         </thead>
         <tbody>
@@ -404,7 +405,7 @@ function AwardsPanel({
             className="h-auto w-full rounded-md border border-border"
             data-protected="awards-preview"
           />
-          <span className="block">The link shows this card in Discord</span>
+          <span className="block">Discord preview</span>
         </a>
       </div>
     </section>
@@ -462,13 +463,13 @@ function RaidBuffs({ buffs }: { buffs: RaidBuffCoverage[] }) {
 
   return (
     <section id="raid-buffs" aria-labelledby="buffs-heading" className="surface-card space-y-3 p-4 sm:p-5 lg:col-span-2">
-      <div className="space-y-1">
+      <div className="flex items-center gap-1">
         <h3 id="buffs-heading" className="text-heading">
           Who can bring each raid buff
         </h3>
-        <p className="text-sm text-muted-foreground">
-          This goes by the classes in the raid. The buff &amp; gear audit shows who actually had them.
-        </p>
+        <Hint label="About raid buffs">
+          Based on the classes in the raid. The buff &amp; gear audit shows who actually had them.
+        </Hint>
       </div>
       <ul className="grid gap-x-8 text-sm sm:grid-cols-2">
         {[...missing, ...covered].map((buff) => (
@@ -494,15 +495,9 @@ function DeathLog({ deaths, fightDuration }: { deaths: DeathDetail[]; fightDurat
 
   return (
     <section id="deaths" aria-labelledby="deaths-heading" className="surface-card space-y-3 p-4 sm:p-5">
-      <div className="space-y-1">
-        <h3 id="deaths-heading" className="text-heading">
-          Deaths
-        </h3>
-        <p className="text-sm text-muted-foreground">
-          {deaths.length === 1 ? "1 death" : `${deaths.length} deaths`}, the first at{" "}
-          {formatFightTime(deaths[0].fightTimeMs)}.
-        </p>
-      </div>
+      <h3 id="deaths-heading" className="text-heading">
+        Deaths <span className="font-normal text-muted-foreground tabular-nums">{deaths.length}</span>
+      </h3>
 
       <div aria-hidden className="relative h-2 overflow-hidden rounded-full bg-surface-3">
         {deaths.map((d, i) => (

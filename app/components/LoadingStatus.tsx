@@ -19,7 +19,7 @@ export default function LoadingStatus({ children }: { children: string }) {
       <LoaderCircle aria-hidden className="mt-0.5 size-4 shrink-0 animate-spin" />
       <span>
         {children}
-        {slow && " Still working: Warcraft Logs can be slow with a long fight."}
+        {slow && " Still working. Long fights take a while."}
       </span>
     </p>
   );

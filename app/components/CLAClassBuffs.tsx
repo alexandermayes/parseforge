@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Check, CircleHelp, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import type { CLAPlayerResult, CLAClassBuff } from "@/lib/cla-types";
 import { getGameVersion, type GameVersionId } from "@/lib/game-versions";
+import Hint from "./Hint";
 import PlayerAccordionRow, { AccordionList } from "./PlayerAccordionRow";
 
 type Severity = CLAClassBuff["severity"];
@@ -91,11 +92,12 @@ export default function CLAClassBuffs({
 
   return (
     <div className="space-y-3">
-      <p className="max-w-measure text-sm text-muted-foreground">
-        The class buffs each raider had, with the most missing first.
-        {!recordsPrePullBuffs &&
-          ` ${label} logs leave out most raid buffs cast before the pull, so a buff that isn't in the log isn't counted as missing.`}
-      </p>
+      {!recordsPrePullBuffs && (
+        <p className="flex items-center gap-1 text-sm text-muted-foreground">
+          {label} logs leave out most buffs cast before the pull.
+          <Hint label="About missing buffs">A buff that isn&apos;t in the log isn&apos;t counted as missing.</Hint>
+        </p>
+      )}
       {raidWide.length > 0 && (
         <section aria-labelledby="raid-wide-heading" className="surface-card space-y-2 p-4 sm:p-5">
           <h3 id="raid-wide-heading" className="text-heading">

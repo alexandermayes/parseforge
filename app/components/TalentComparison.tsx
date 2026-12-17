@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { spacedName } from "@/lib/utils";
 import ComparisonBar from "./ComparisonBar";
+import Hint from "./Hint";
 import { TalentAnalysis, TalentConsensusAnalysis, TalentDiff, TalentTreeSummary } from "@/lib/wcl-types";
 
 function TalentConsensus({ data }: { data: TalentConsensusAnalysis }) {
@@ -71,6 +72,10 @@ function TalentConsensus({ data }: { data: TalentConsensusAnalysis }) {
   );
 }
 
+function ClosestBuildHint({ name }: { name: string }) {
+  return <Hint label={`Why ${name}`}>{name} is the top-ranked player whose build is closest to yours.</Hint>;
+}
+
 function MatchBadge({ data }: { data: TalentAnalysis }) {
   if (data.matchPercentage === null) return null;
   if (data.totalDiffs === 0) return <Badge variant="status_good">Matching</Badge>;
@@ -113,11 +118,6 @@ function TreeComparison({ data, treeSummary }: { data: TalentAnalysis; treeSumma
         </div>
       </CardHeader>
       <CardContent>
-        {data.topPlayer && (
-          <p className="text-sm text-muted-foreground mb-3">
-            Compared with {data.topPlayer.name}, the top-ranked player whose build is closest to yours.
-          </p>
-        )}
         {/* Spec summary */}
         <div className="flex items-center gap-3 mb-4">
           <div className="text-sm">
@@ -131,6 +131,7 @@ function TreeComparison({ data, treeSummary }: { data: TalentAnalysis; treeSumma
                 <span className="text-muted-foreground">{data.topPlayer?.name ?? "Top"}: </span>
                 <span className="tabular-nums font-medium">{topDistribution.join(" / ")}</span>
               </div>
+              {data.topPlayer && <ClosestBuildHint name={data.topPlayer.name} />}
             </>
           )}
         </div>
@@ -205,8 +206,9 @@ export default function TalentComparison({
             </div>
           </CardHeader>
           <CardContent className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              Compared with {data.topPlayer.name} ({spacedName(data.topPlayer.spec)}), the top-ranked player whose build is closest to yours.
+            <p className="flex items-center gap-1 text-sm text-muted-foreground">
+              Compared with {data.topPlayer.name} ({spacedName(data.topPlayer.spec)})
+              <ClosestBuildHint name={data.topPlayer.name} />
             </p>
             {data.diffs.length > 0 && <TalentDiffTable diffs={data.diffs} />}
           </CardContent>
@@ -218,7 +220,7 @@ export default function TalentComparison({
           </CardHeader>
           <CardContent>
             <p className="text-sm text-muted-foreground">
-              This log doesn&apos;t record a talent build for this player on this pull.
+              This log doesn&apos;t record this raider&apos;s talents.
             </p>
           </CardContent>
         </Card>

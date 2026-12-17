@@ -6,11 +6,13 @@ import type { AnalysisResult, ImprovementSuggestion, MetricPercentile } from "@/
 import type { AnalysisSnapshot } from "@/lib/analysis-history";
 import { GRADE_COLORS, percentileColor, type PerformanceGrade } from "@/lib/constants";
 import { getGameVersion } from "@/lib/game-versions";
-import { evidenceFor, fixTitle, isGap, nextAction, type PlayerSection } from "@/lib/next-action";
+import { describeFix, isGap, nextAction, type PlayerSection } from "@/lib/next-action";
 import { buildPlayerShareUrl } from "@/lib/share-links";
 import { formatOrdinal, spacedName } from "@/lib/utils";
 import { cn } from "@/lib/utils";
+import ComparisonBar from "./ComparisonBar";
 import CopyButton from "./CopyButton";
+import Hint from "./Hint";
 import StatusMark from "./StatusMark";
 import posthog from "posthog-js";
 
@@ -43,26 +45,53 @@ function Delta({ value, suffix = "" }: { value: number; suffix?: string }) {
   );
 }
 
-/** How the number compares, in a sentence that names what it is compared with. */
+/** The raider's number as a bar against the median of the top parses. */
 function Comparison({ data, metric }: { data: AnalysisResult; metric: string }) {
   const { dps, playerSpec, playerClass, encounterName } = data;
   const who = `${spacedName(playerSpec)} ${spacedName(playerClass)}`;
   if (dps.sampleSize === 0) {
-    return <>There are no ranked {who} parses on {encounterName} to compare with yet.</>;
+    return (
+      <p className="text-sm text-muted-foreground">
+        No ranked {who} parses on {encounterName} to compare with yet.
+      </p>
+    );
   }
-  const basis = `the median of the top ${dps.sampleSize} ranked ${who} parses on ${encounterName} (${whole(dps.medianDps)} ${metric})`;
-  if (dps.gapToMedian > 0) {
-    return <><strong className="font-semibold text-foreground">{dps.gapToMedian}% below</strong> {basis}.</>;
-  }
-  if (dps.gapToMedian < 0) {
-    return <><strong className="font-semibold text-foreground">{-dps.gapToMedian}% above</strong> {basis}.</>;
-  }
-  return <>Level with {basis}.</>;
+  const max = Math.max(dps.playerDps, dps.medianDps, 1);
+  const gap = dps.gapToMedian;
+  const rows = [
+    { label: "You", value: dps.playerDps, kind: "you" as const },
+    { label: `Top ${dps.sampleSize} median`, value: dps.medianDps, kind: "them" as const },
+  ];
+  return (
+    <div className="max-w-md space-y-2 text-sm">
+      <dl className="space-y-2">
+        {rows.map(({ label, value, kind }) => (
+          <div key={label} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="tabular-nums">
+              {whole(value)} <span className="text-muted-foreground">{metric}</span>
+            </dd>
+            <dd aria-hidden className="col-span-2">
+              <ComparisonBar kind={kind} percent={(value / max) * 100} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="flex items-center gap-1">
+        <span className="font-medium">
+          {gap === 0 ? "Level with the median" : `${Math.abs(gap)}% ${gap > 0 ? "below" : "above"} the median`}
+        </span>
+        <Hint label="About this median">
+          The middle of the top {dps.sampleSize} ranked {who} parses on {encounterName}.
+        </Hint>
+      </p>
+    </div>
+  );
 }
 
 function unrankedReason(kill: boolean | null): string {
-  if (kill === false) return "Wipes aren\u2019t ranked, so there is no percentile for this pull.";
-  return "Warcraft Logs hasn\u2019t ranked this parse. It ranks kills on public logs, and a new one can take a few minutes.";
+  if (kill === false) return "No percentile: wipes aren\u2019t ranked.";
+  return "No percentile yet. Warcraft Logs ranks kills on public logs, and a new one can take a few minutes.";
 }
 
 function HealerFacts({ healer }: { healer: NonNullable<AnalysisResult["healer"]> }) {
@@ -99,11 +128,11 @@ const METRIC_LABELS: Record<string, string> = {
 function MetricEvidence({ metric, data }: { metric: MetricPercentile; data: AnalysisResult }) {
   switch (metric.metric) {
     case "activeTime":
-      return <>{metric.playerValue} against {metric.topAvgValue} for the top players</>;
+      return <>{metric.playerValue} vs {metric.topAvgValue} for top players</>;
     case "enchants":
-      return <>{metric.playerValue} of {metric.topAvgValue} slots enchanted</>;
+      return <>{metric.playerValue} of {metric.topAvgValue} slots</>;
     case "gearMeta":
-      return <>{metric.playerValue} of {metric.topAvgValue} slots use an item top players favor</>;
+      return <>{metric.playerValue} of {metric.topAvgValue} slots</>;
     case "consumables": {
       const { flask, food, weaponEnhancement } = data.consumables;
       const { splitsElixirs } = getGameVersion(data.gameVersion);
@@ -141,21 +170,22 @@ function PrepPanel({ data, previous }: { data: AnalysisResult; previous?: Analys
 
   return (
     <section aria-labelledby="prep-heading" className="surface-card space-y-4 p-4 sm:p-5">
-      <div className="space-y-1">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <div className="flex items-center gap-1">
           <h3 id="prep-heading" className="text-heading">
             Prep and play
           </h3>
-          <p className="text-sm tabular-nums">
-            <span className={cn("font-semibold", textColor(overallGrade))}>{overallGrade}</span>{" "}
-            <span className="font-medium">{overallScore}%</span>
-            {previous && previous.overallScore > 0 && (
-              <> <Delta value={overallScore - previous.overallScore} suffix="%" /></>
-            )}
-          </p>
+          <Hint label="About this score">
+            How closely your prep and casts match the top players&apos;. It&apos;s ParseForge&apos;s own score. Your
+            percentile comes from Warcraft Logs.
+          </Hint>
         </div>
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          How closely these match the top players. It&apos;s ParseForge&apos;s own score, not your percentile.
+        <p className="text-sm tabular-nums">
+          <span className={cn("font-semibold", textColor(overallGrade))}>{overallGrade}</span>{" "}
+          <span className="font-medium">{overallScore}%</span>
+          {previous && previous.overallScore > 0 && (
+            <> <Delta value={overallScore - previous.overallScore} suffix="%" /></>
+          )}
         </p>
       </div>
 
@@ -165,17 +195,19 @@ function PrepPanel({ data, previous }: { data: AnalysisResult; previous?: Analys
           return (
             <li key={m.metric} className="space-y-1.5">
               <div className="flex items-baseline justify-between gap-3 text-sm">
-                <span className="font-medium">{METRIC_LABELS[m.metric] ?? m.label}</span>
-                <span className="tabular-nums">
+                <div className="flex min-w-0 flex-wrap gap-x-2">
+                  <span className="font-medium">{METRIC_LABELS[m.metric] ?? m.label}</span>
+                  <span className="text-muted-foreground tabular-nums">
+                    <MetricEvidence metric={m} data={data} />
+                  </span>
+                </div>
+                <span className="shrink-0 tabular-nums">
                   <span className={textColor(m.grade)}>{m.grade}</span> {m.percentile}%
                   {before && <> <Delta value={m.percentile - before.percentile} suffix="%" /></>}
                 </span>
               </div>
               <div aria-hidden className="h-1.5 w-full overflow-hidden rounded-full bg-surface-3">
                 <div className="h-full rounded-full bg-status-info" style={{ width: `${m.percentile}%` }} />
-              </div>
-              <div className="text-sm text-muted-foreground">
-                <MetricEvidence metric={m} data={data} />
               </div>
             </li>
           );
@@ -184,7 +216,7 @@ function PrepPanel({ data, previous }: { data: AnalysisResult; previous?: Analys
 
       {data.gear.playerAvgIlvl > 0 && (
         <p className="border-t border-border pt-3 text-sm">
-          <span className="text-muted-foreground">Average item level</span>{" "}
+          <span className="text-muted-foreground">Average ilvl</span>{" "}
           <span className="font-medium tabular-nums">{data.gear.playerAvgIlvl}</span>
         </p>
       )}
@@ -299,11 +331,12 @@ export default function ComparisonSummary({
                 </span>
               )}
             </p>
-            <p className="max-w-measure text-sm leading-relaxed text-muted-foreground">
-              <Comparison data={data} metric={metric} />{" "}
-              {dps.percentile === null && unrankedReason(kill)}
-            </p>
+            {dps.percentile === null && (
+              <p className="max-w-measure text-sm text-muted-foreground">{unrankedReason(kill)}</p>
+            )}
           </div>
+
+          <Comparison data={data} metric={metric} />
 
           {data.healer && <HealerFacts healer={data.healer} />}
 
@@ -313,11 +346,12 @@ export default function ComparisonSummary({
               {Math.round(dps.playerDps - previous.dps) === 0 && `Same ${metric}`}
               {previous.percentile !== null && dps.percentile !== null && dps.percentile !== previous.percentile && (
                 <>
-                  {" "}and <Delta value={dps.percentile - previous.percentile} suffix=" percentile points" />
+
+                  , <Delta value={dps.percentile - previous.percentile} suffix=" percentile points" />
                 </>
               )}{" "}
-              compared with the last report you checked for this boss (
-              {new Date(previous.timestamp).toLocaleDateString(undefined, { day: "numeric", month: "short" })}).
+              since your last report on this boss,{" "}
+              {new Date(previous.timestamp).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
             </p>
           )}
 
@@ -360,11 +394,13 @@ export default function ComparisonSummary({
           </h3>
           <div className="space-y-1.5">
             <p className="text-lg leading-snug font-semibold text-balance">
-              {action?.title ?? "Compare your casts with the top players"}
+              {action?.title ?? "Look at your casts next"}
             </p>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              {action?.detail ?? "The log shows no missing enchants or consumables on this pull."}
-            </p>
+            {action?.detail !== "" && (
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                {action?.detail ?? "No missing enchants or consumables on this pull."}
+              </p>
+            )}
           </div>
           <Button variant="outline" size="sm" onClick={() => onOpenSection(action?.section ?? "casts")}>
             {action?.linkLabel ?? "View casts"}
@@ -380,17 +416,16 @@ export default function ComparisonSummary({
             </h3>
             <ol className="divide-y divide-border">
               {laterFixes.map((s) => {
-                const { section, linkLabel } = evidenceFor(s);
+                const { title, detail, section, linkLabel } = describeFix(s, data);
                 return (
                   <li key={s.title} className="space-y-1 py-3 last:pb-0">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                      <p className="text-sm font-medium">{fixTitle(s, data.gameVersion)}</p>
+                      <p className="text-sm font-medium">{title}</p>
                       <p className={cn("text-xs font-medium", PRIORITY[s.priority].className)}>
                         {PRIORITY[s.priority].label}
                       </p>
                     </div>
-                    <p className="text-sm leading-relaxed text-muted-foreground">{s.description}</p>
-                    {s.estimatedImpact && <p className="text-sm text-muted-foreground">{s.estimatedImpact}</p>}
+                    {detail && <p className="text-sm leading-relaxed text-muted-foreground">{detail}</p>}
                     <button
                       type="button"
                       onClick={() => onOpenSection(section)}

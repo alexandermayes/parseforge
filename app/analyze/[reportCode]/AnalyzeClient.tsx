@@ -274,7 +274,7 @@ export default function AnalyzeClient({
           <div className="space-y-1">
             <h2 className="text-heading">No boss pulls in this log</h2>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              ParseForge reads boss pulls, and this log only has trash. Try a log with at least one boss in it.
+              Try a log with at least one boss in it.
             </p>
           </div>
           <ReportUrlForm compact />
@@ -358,7 +358,7 @@ export default function AnalyzeClient({
                   onClick={active.loading ? undefined : active.run}
                   aria-disabled={active.loading || undefined}
                   disabled={raiderAbsent}
-                  title="Ask Warcraft Logs for this again"
+                  title="Load this again"
                   className="h-11 w-11 px-0 has-[>svg]:px-0 sm:h-10 sm:w-auto sm:px-3 sm:has-[>svg]:px-3"
                 >
                   <RefreshCw aria-hidden className={active.loading ? "animate-spin" : undefined} />
@@ -367,8 +367,7 @@ export default function AnalyzeClient({
               </div>
               {linkedFightMissing && (
                 <p role="status" className="text-sm text-muted-foreground">
-                  The pull in that link isn&apos;t a boss pull in this log, so this is{" "}
-                  {fight?.kill ? "the first kill" : "the first pull"} instead.
+                  That link&apos;s pull isn&apos;t in this log. Showing the first {fight?.kill ? "kill" : "pull"} instead.
                 </p>
               )}
             </div>

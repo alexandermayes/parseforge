@@ -21,7 +21,7 @@ function ExampleResult() {
       className="surface-card block space-y-4 p-5 transition-interactive hover:border-muted-foreground/50"
     >
       <div className="space-y-0.5">
-        <p className="text-sm text-muted-foreground">From the example report</p>
+        <p className="text-sm text-muted-foreground">Example report</p>
         <h2 className="text-heading">A hunter on The Lurker Below</h2>
       </div>
       <p className="text-3xl font-semibold tracking-tight tabular-nums">
@@ -41,7 +41,7 @@ function ExampleResult() {
           );
         })}
       </ul>
-      <p className="link w-fit text-sm">Open this report</p>
+      <p className="link w-fit text-sm">See the full report</p>
     </Link>
   );
 }
@@ -56,8 +56,8 @@ export function LandingHero() {
               See what to fix before your next pull
             </h1>
             <p className="max-w-[58ch] text-lg leading-relaxed text-muted-foreground">
-              ParseForge reads your Warcraft Logs report and compares your WoW Forever or WoW Classic raid with
-              top-ranked players: DPS and HPS, gear, talents, buffs and casts.
+              Paste a WoW Forever or WoW Classic log. ParseForge puts your raid next to the top-ranked players and
+              tells you what to change.
             </p>
           </div>
           <div className="max-w-2xl">

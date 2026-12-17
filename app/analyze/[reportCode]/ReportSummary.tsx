@@ -28,25 +28,30 @@ export default function ReportSummary({
   const kills = pulls.filter((f) => f.kill).length;
   const combatMs = pulls.reduce((sum, f) => sum + (f.duration || 0), 0);
 
+  const stats = [
+    { label: pulls.length === 1 ? "Boss pull" : "Boss pulls", value: pulls.length },
+    ...(pulls.length > 0 ? [{ label: kills === 1 ? "Kill" : "Kills", value: kills }] : []),
+    ...(combatMs > 0 ? [{ label: "In combat", value: formatDuration(combatMs) }] : []),
+    { label: meta.players.length === 1 ? "Raider" : "Raiders", value: meta.players.length },
+  ];
+
   return (
     <section aria-labelledby="summary-heading" className="mt-10 space-y-6 border-t border-border pt-8">
       <div className="space-y-2">
         <h2 id="summary-heading" className="text-heading">
           {reportPageTitle(meta)}
         </h2>
-        <p className="max-w-measure leading-relaxed text-muted-foreground">
-          Performance analysis of <span className="text-foreground">{reportSubject(meta)}</span>, logged by {meta.owner}
-          . This report covers {pulls.length} boss {pulls.length === 1 ? "pull" : "pulls"}
-          {pulls.length > 0 && (
-            <>
-              {" "}
-              ({kills} {kills === 1 ? "kill" : "kills"})
-            </>
-          )}
-          {combatMs > 0 && <>, {formatDuration(combatMs)} of combat</>} and {meta.players.length}{" "}
-          {meta.players.length === 1 ? "raider" : "raiders"}. ParseForge compares each player&apos;s DPS, HPS, gear,
-          enchants, and consumable usage against the top-ranked parses and generates specific improvement suggestions.
+        <p className="text-muted-foreground">
+          {reportSubject(meta)}, logged by {meta.owner}
         </p>
+        <dl className="flex flex-wrap gap-x-8 gap-y-3 pt-2">
+          {stats.map(({ label, value }) => (
+            <div key={label} className="flex flex-col-reverse">
+              <dt className="text-sm text-muted-foreground">{label}</dt>
+              <dd className="text-xl font-semibold tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
 
       {pulls.length > 0 && (

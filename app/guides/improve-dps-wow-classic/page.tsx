@@ -1,6 +1,5 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
-import GuideFooter from "@/app/components/GuideFooter";
+import GuidePage, { GuideSection } from "@/app/components/GuidePage";
+import { CastGapsFigure } from "@/app/components/GuideFigures";
 import { pageMetadata } from "@/lib/page-metadata";
 
 export const metadata = pageMetadata({
@@ -10,178 +9,69 @@ export const metadata = pageMetadata({
   path: "/guides/improve-dps-wow-classic",
 });
 
-const breadcrumbJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  itemListElement: [
-    {
-      "@type": "ListItem",
-      position: 1,
-      name: "Home",
-      item: "https://parseforge.gg",
-    },
-    {
-      "@type": "ListItem",
-      position: 2,
-      name: "Guides",
-      item: "https://parseforge.gg/guides",
-    },
-    {
-      "@type": "ListItem",
-      position: 3,
-      name: "How to Improve Your DPS in WoW Classic",
-      item: "https://parseforge.gg/guides/improve-dps-wow-classic",
-    },
-  ],
-};
-
 export default function ImproveDpsGuide() {
   return (
-    <main className="mx-auto max-w-[36rem] py-10 sm:py-14">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
-      />
-      <article className="space-y-10">
-        <header className="space-y-3">
-          <Link
-            href="/guides"
-            className="inline-flex min-h-9 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft aria-hidden className="size-4" />
-            All guides
-          </Link>
-          <h1 className="text-3xl font-semibold tracking-tight text-balance">
-            How to Improve Your DPS in WoW Classic
-          </h1>
-          <p className="text-muted-foreground text-lg">
-            Parsing higher in WoW Classic or WoW Forever isn&apos;t just about
-            mashing buttons faster. Most DPS gains come from preparation, uptime,
-            and eliminating mistakes, not raw skill.
-          </p>
-        </header>
+    <GuidePage
+      slug="improve-dps-wow-classic"
+      intro="Most DPS in WoW Classic and WoW Forever comes from preparation and uptime. Both are easier to fix than your reflexes."
+      related={["how-to-analyze-wow-classic-logs", "raid-preparation-checklist"]}
+    >
+      <GuideSection title="1. Bring your consumables">
+        <p>
+          This is the biggest free DPS increase there is. Flasks, elixirs, food, weapon buffs and potions can add 10-20%
+          depending on your class. Check in your log that they stayed up all fight.
+        </p>
+      </GuideSection>
 
-        <section className="space-y-4">
-          <h2 className="text-xl font-semibold tracking-tight">
-            1. Get Your Consumables Right
-          </h2>
-          <p className="text-muted-foreground leading-relaxed">
-            Consumables are the single biggest &quot;free&quot; DPS increase.
-            Flasks, elixirs, food buffs, weapon enhancements, and potions can
-            add 10-20% to your total output depending on your class. Use
-            ParseForge&apos;s consumable tracker to verify you had full uptime —
-            a flask that falls off mid-fight is wasted gold.
-          </p>
-        </section>
+      <GuideSection title="2. Enchant and gem every slot">
+        <p>
+          Missing enchants and empty sockets are the most common leaks. Enchant temporary gear too if you raid in it.
+          WoW Forever has no gems, but it does have neck enchants.
+        </p>
+      </GuideSection>
 
-        <section className="space-y-4">
-          <h2 className="text-xl font-semibold tracking-tight">
-            2. Enchant and Gem Every Slot
-          </h2>
-          <p className="text-muted-foreground leading-relaxed">
-            Missing enchants and empty gem sockets are the most common
-            performance leaks. Even temporary gear should be enchanted if
-            you&apos;re raiding with it. ParseForge&apos;s gear audit flags
-            every missing enchant, empty socket, and gem that doesn&apos;t suit
-            your role. WoW Forever has no gems, but it does have neck enchants.
-          </p>
-        </section>
+      <GuideSection title="3. Keep casting">
+        <p>
+          If you cast for 85% of the fight, the other 15% is gone, and no upgrade brings it back. Look for long runs
+          during mechanics, slow swaps to adds, and standing still between phases.
+        </p>
+        <CastGapsFigure />
+      </GuideSection>
 
-        <section className="space-y-4">
-          <h2 className="text-xl font-semibold tracking-tight">
-            3. Maximize Your Active Time
-          </h2>
-          <p className="text-muted-foreground leading-relaxed">
-            Activity percentage is one of the most underrated metrics. If
-            you&apos;re only casting 85% of the fight, that&apos;s 15% of
-            potential damage left on the table — no gear upgrade will fix that.
-            Common culprits: running too far during mechanics, late
-            target-switching on adds, and standing idle during transitions.
-          </p>
-        </section>
+      <GuideSection title="4. Follow your rotation">
+        <p>
+          The gap between a 50th and a 90th percentile parse is often just sticking to your priority list under
+          pressure. Practice on a dummy, then look in your log for clipped DoTs and cooldowns you sat on.
+        </p>
+      </GuideSection>
 
-        <section className="space-y-4">
-          <h2 className="text-xl font-semibold tracking-tight">
-            4. Nail Your Rotation Priorities
-          </h2>
-          <p className="text-muted-foreground leading-relaxed">
-            Every class has a priority system for abilities. The difference
-            between a 50th and 90th percentile parse is often just executing
-            that priority correctly under pressure. Practice on target dummies,
-            then check your logs to see if you&apos;re clipping DoTs, delaying
-            cooldowns, or wasting global cooldowns on low-priority spells.
-          </p>
-        </section>
+      <GuideSection title="5. Use the right talent build">
+        <p>
+          ParseForge shows your talents next to the builds top players of your spec used on the same boss. One odd point
+          rarely matters. A completely different build can cost you several percent.
+        </p>
+      </GuideSection>
 
-        <section className="space-y-4">
-          <h2 className="text-xl font-semibold tracking-tight">
-            5. Use the Right Talent Build
-          </h2>
-          <p className="text-muted-foreground leading-relaxed">
-            Off-meta talent builds can cost you several percent of DPS.
-            ParseForge compares your talents with the builds top players of your
-            spec used on the same encounter. One misplaced talent point
-            usually isn&apos;t a dealbreaker, but a fundamentally different build
-            can be.
-          </p>
-        </section>
+      <GuideSection title="6. Keep your buffs up">
+        <p>
+          A Warlock who lets Curse of Elements drop, or a Warrior who forgets Battle Shout, costs the whole raid. Your
+          uptime is shown next to the top players&apos;.
+        </p>
+      </GuideSection>
 
-        <section className="space-y-4">
-          <h2 className="text-xl font-semibold tracking-tight">
-            6. Maintain Buff Uptime
-          </h2>
-          <p className="text-muted-foreground leading-relaxed">
-            Class buffs, debuffs on the boss, and self-buffs all need to stay
-            active. A Warlock who lets Curse of Elements drop, or a Warrior who
-            forgets Battle Shout, hurts the entire raid. ParseForge puts your
-            uptime next to the top players&apos; so you can see which buffs you
-            let drop.
-          </p>
-        </section>
+      <GuideSection title="7. Compare yourself with top players">
+        <p>
+          Pick someone of your spec on the same boss and look for the biggest gap. It might be gear, consumables or
+          uptime, and you won&apos;t know which until you look.
+        </p>
+      </GuideSection>
 
-        <section className="space-y-4">
-          <h2 className="text-xl font-semibold tracking-tight">
-            7. Benchmark Against Top Players
-          </h2>
-          <p className="text-muted-foreground leading-relaxed">
-            The fastest way to improve is to compare yourself to someone doing
-            it better. ParseForge pulls top-ranked data for your class, spec,
-            and encounter so you can see exactly where the gap is — whether
-            it&apos;s gear, consumables, uptime, or something else entirely.
-          </p>
-        </section>
-
-        <section className="space-y-4">
-          <h2 className="text-xl font-semibold tracking-tight">
-            8. Track Your Progress Over Time
-          </h2>
-          <p className="text-muted-foreground leading-relaxed">
-            Improvement isn&apos;t instant. Log every raid, analyze it
-            afterward, pick one or two things to fix, and check the next log to
-            see if it worked. ParseForge&apos;s history feature lets you track
-            DPS trends and percentile changes across multiple raids on the same
-            boss.
-          </p>
-        </section>
-
-        <section className="space-y-3 border-t border-border pt-8">
-          <h2 className="text-heading">Related Guides</h2>
-          <ul className="space-y-2">
-            <li>
-              <Link href="/guides/how-to-analyze-wow-classic-logs" className="link">
-                How to Analyze WoW Forever &amp; Classic Logs
-              </Link>
-            </li>
-            <li>
-              <Link href="/guides/raid-preparation-checklist" className="link">
-                WoW Forever &amp; Classic Raid Preparation Checklist
-              </Link>
-            </li>
-          </ul>
-        </section>
-
-        <GuideFooter />
-      </article>
-    </main>
+      <GuideSection title="8. Check again next week">
+        <p>
+          Fix one or two things per raid. ParseForge remembers your last report on each boss in your browser and shows
+          what changed.
+        </p>
+      </GuideSection>
+    </GuidePage>
   );
 }

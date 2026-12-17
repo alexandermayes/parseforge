@@ -7,6 +7,7 @@ import { flaskWords, type GameVersionId } from "@/lib/game-versions";
 import { useWowheadTooltips } from "@/lib/use-wowhead";
 import { useMemo } from "react";
 import ComparisonBar, { ComparisonLegend } from "./ComparisonBar";
+import StatusMark from "./StatusMark";
 
 export default function BuffUptimeComparison({
   data,
@@ -36,11 +37,9 @@ export default function BuffUptimeComparison({
       <CardContent className="space-y-4">
         <ul aria-label="Prep on this pull" className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
           {prep.map(({ label, value }) => (
-            <li key={label}>
-              {label}:{" "}
-              <span className={value ? "text-muted-foreground" : "font-medium text-status-bad"}>
-                {value ? "Yes" : "No"}
-              </span>
+            <li key={label} className="inline-flex items-center gap-1.5">
+              <StatusMark value={value} label={label} />
+              <span aria-hidden>{label}</span>
             </li>
           ))}
         </ul>
@@ -53,11 +52,10 @@ export default function BuffUptimeComparison({
                 {missingBuffs.length > 0 && (
                   <span className="font-medium text-status-bad">{missingBuffs.length} missing</span>
                 )}
-                {missingBuffs.length > 0 && lowUptimeBuffs.length > 0 && <>, </>}
+                {missingBuffs.length > 0 && lowUptimeBuffs.length > 0 && <> &middot; </>}
                 {lowUptimeBuffs.length > 0 && (
-                  <span className="font-medium text-status-warn">{lowUptimeBuffs.length} up much less</span>
-                )}{" "}
-                <span className="text-muted-foreground">than the top players have.</span>
+                  <span className="font-medium text-status-warn">{lowUptimeBuffs.length} low</span>
+                )}
               </p>
             )}
             <ComparisonLegend them="Top players" />

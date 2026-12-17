@@ -15,7 +15,7 @@ export default function AbilityBreakdown({ data, gameVersion }: { data: AbilityS
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Where the throughput came from</CardTitle>
+        <CardTitle>Share by ability</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         {data.length === 0 ? (

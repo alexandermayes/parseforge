@@ -12,6 +12,7 @@ import CLABuffTable from "./CLABuffTable";
 import { CLAGearIssuesView, CLAGearListing } from "./CLAGearIssues";
 import CLAClassBuffs from "./CLAClassBuffs";
 import CLABuffComparison from "./CLABuffComparison";
+import Hint from "./Hint";
 
 const SECTIONS = ["buffs", "gear-issues", "gear-listing", "class-buffs", "buff-comparison"] as const;
 type Section = (typeof SECTIONS)[number];
@@ -58,8 +59,11 @@ export default function CLAView({
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="space-y-1">
           <h2 className="text-xl font-semibold tracking-tight">Buff &amp; gear audit</h2>
-          <p className="text-sm text-muted-foreground">
-            {showingKills ? `Averages over ${kills}. Each raider counts only the kills they were in.` : pullText}
+          <p className="flex items-center gap-1 text-sm text-muted-foreground">
+            {showingKills ? `Averaged over ${kills}` : pullText}
+            {showingKills && (
+              <Hint label="About these averages">Each raider counts only the kills they were in.</Hint>
+            )}
           </p>
         </div>
         {showingKills && (
@@ -81,7 +85,7 @@ export default function CLAView({
 
         {showingKills && (section === "gear-issues" || section === "gear-listing") && (
           <p className="text-sm text-muted-foreground">
-            Gear is what each raider wore on their first kill in this log, not an average.
+            Gear from each raider&apos;s first kill.
           </p>
         )}
 
@@ -106,8 +110,8 @@ export default function CLAView({
                 <h3 className="text-heading">See who stays buffed all night</h3>
                 <p className="text-sm leading-relaxed text-muted-foreground">
                   {killCount > 1
-                    ? `You're looking at one pull. This compares every raider's consumables across ${kills}.`
-                    : "This compares consumables from boss to boss, and this log has fewer than two boss kills."}
+                    ? `Everyone's consumables across ${kills}.`
+                    : "This needs at least two boss kills, and this log has fewer."}
                 </p>
               </div>
               {killCount > 1 && <Button onClick={onShowAllKills}>Check {kills}</Button>}

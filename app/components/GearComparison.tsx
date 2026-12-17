@@ -16,8 +16,8 @@ function GearPopularity({ data, gameVersion }: { data: GearPopularityAnalysis; g
         <CardTitle>What top players wear</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <p className="max-w-measure text-sm text-muted-foreground">
-          The most common items across {data.sampleSize} top players. You wear one of them in{" "}
+        <p className="text-sm text-muted-foreground">
+          Across {data.sampleSize} top players. You match{" "}
           <span className="font-medium text-foreground tabular-nums">
             {data.popularMatchCount} of {data.totalSlots}
           </span>{" "}
@@ -73,7 +73,7 @@ export default function GearComparison({
               <p className="text-sm text-muted-foreground">
                 {data.playerAvgIlvl > 0 && (
                   <>
-                    Average item level{" "}
+                    Average ilvl{" "}
                     <span className="font-medium text-foreground tabular-nums">{data.playerAvgIlvl}</span>.{" "}
                   </>
                 )}
@@ -85,6 +85,13 @@ export default function GearComparison({
                   "No missing enchants."
                 )}
               </p>
+              <div
+                aria-hidden
+                className="grid grid-cols-[6.5rem_minmax(0,1fr)_minmax(0,1fr)] gap-x-3 text-xs font-medium text-muted-foreground max-sm:hidden"
+              >
+                <span className="col-start-2">You</span>
+                <span>Top player</span>
+              </div>
               <ul className="divide-y divide-border border-t border-border text-sm">
                 {slots.map((slot) => {
                   const { playerItem, topItem } = slot;
@@ -107,7 +114,7 @@ export default function GearComparison({
                         )}
                         <p className="flex flex-wrap gap-x-3 text-muted-foreground">
                           {!!playerItem?.itemLevel && (
-                            <span className="tabular-nums">Item level {playerItem.itemLevel}</span>
+                            <span className="tabular-nums">ilvl {playerItem.itemLevel}</span>
                           )}
                           {/* permanentEnchant is an enchantment id, not a spell
                               id, so Wowhead would rename a link to it after an
@@ -120,14 +127,10 @@ export default function GearComparison({
                         </p>
                       </div>
                       <p className="col-start-2 min-w-0 text-muted-foreground sm:col-start-3">
+                        {(slot.isSame || topItem) && <span className="sm:sr-only">Top player: </span>}
                         {slot.isSame
-                          ? "Same as the top player"
-                          : topItem && (
-                              <>
-                                Top player:{" "}
-                                <ItemLink id={topItem.id} name={topItem.name} gameVersion={gameVersion} />
-                              </>
-                            )}
+                          ? "Same"
+                          : topItem && <ItemLink id={topItem.id} name={topItem.name} gameVersion={gameVersion} />}
                       </p>
                     </li>
                   );

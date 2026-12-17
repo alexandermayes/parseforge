@@ -10,31 +10,31 @@ export const GUIDES: readonly Guide[] = [
     slug: "how-to-analyze-wow-classic-logs",
     title: "How to Analyze WoW Forever & Classic Logs",
     description:
-      "A step-by-step walkthrough of reading Warcraft Logs reports and using ParseForge to turn raw data into actionable improvements.",
+      "Read a Warcraft Logs report in seven steps, from upload to what to fix.",
   },
   {
     slug: "improve-dps-wow-classic",
     title: "How to Improve Your DPS in WoW Classic",
     description:
-      "Practical tips for boosting your damage output, from rotation fundamentals and consumables to gear optimization and buff uptime.",
+      "Eight fixes, starting with the ones that take five minutes.",
   },
   {
     slug: "raid-preparation-checklist",
     title: "WoW Forever & Classic Raid Preparation Checklist",
     description:
-      "Everything you need before pulling the first boss: consumables, enchants, talents, world buffs, and how to verify it all with ParseForge.",
+      "Consumables, enchants, talents and world buffs, ready to tick off.",
   },
   {
     slug: "wow-classic-loot-council-tools",
     title: "Best Loot Council Tools for WoW Classic",
     description:
-      "What to look for in a loot council tool, and how to combine one with log analysis for fairer loot decisions.",
+      "What to look for, and how logs help you make the call.",
   },
   {
     slug: "warcraft-logs-vs-parseforge",
     title: "Warcraft Logs vs ParseForge",
     description:
-      "Warcraft Logs stores your raid data. ParseForge analyzes it. Learn how they complement each other and when to use which.",
+      "What each one does, side by side.",
   },
 ];
 

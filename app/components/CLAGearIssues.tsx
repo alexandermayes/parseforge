@@ -50,7 +50,7 @@ export function CLAGearIssuesView({ players, gameVersion }: Props) {
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        {withIssues.length} of {players.length} raiders have something to fix, worst first.
+        {withIssues.length} of {players.length} raiders have something to fix.
       </p>
       <AccordionList>
         {withIssues.map((player) => {
@@ -145,7 +145,7 @@ export function CLAGearListing({ players, gameVersion }: Props) {
                         className="font-medium"
                       />
                       <p className="flex flex-wrap gap-x-3 text-muted-foreground">
-                        {slot.itemLevel > 0 && <span className="tabular-nums">Item level {slot.itemLevel}</span>}
+                        {slot.itemLevel > 0 && <span className="tabular-nums">ilvl {slot.itemLevel}</span>}
                         {/* An enchantment id, not a spell id: a Wowhead link
                             would rename it after an unrelated spell. */}
                         {slot.enchantId > 0 && <span>{slot.enchantName || "Enchanted"}</span>}

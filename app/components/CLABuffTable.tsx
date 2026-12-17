@@ -203,9 +203,9 @@ export default function CLABuffTable({
   return (
     <div className="space-y-5">
       <div className="space-y-3">
-        <p className="max-w-measure text-sm text-muted-foreground">
-          How much of the {averaged ? "time" : "pull"} each one was up. A dash means a flask or an elixir already covers
-          it.
+        <p className="flex flex-wrap gap-x-5 text-sm text-muted-foreground">
+          <span>Uptime{averaged ? " across these kills" : " on this pull"}</span>
+          <span aria-hidden>— covered by a flask or elixir</span>
         </p>
         <ScrollTable label="Consumable uptime">
           <thead>

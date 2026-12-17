@@ -6,6 +6,7 @@ import SpellLink, { buildRankedNames } from "./SpellLink";
 import type { GameVersionId } from "@/lib/game-versions";
 import { useWowheadTooltips } from "@/lib/use-wowhead";
 import { useMemo } from "react";
+import Hint from "./Hint";
 
 function RangeBar({
   min,
@@ -63,21 +64,21 @@ export default function AbilityPriorityHeatmap({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>What top players lean on</CardTitle>
+        <div className="flex items-center gap-1">
+          <CardTitle>What top players lean on</CardTitle>
+          <Hint label="About this list">Each ability&apos;s share of the total, most relied on first.</Hint>
+        </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        <p className="max-w-measure text-sm text-muted-foreground">
-          Each ability&apos;s share of the total, in the order top players rely on it.
-        </p>
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             <span aria-hidden className="h-4 w-1 rounded-sm bg-status-info" /> You
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span aria-hidden className="h-3 w-0.5 bg-foreground" /> Top players&apos; average
+            <span aria-hidden className="h-3 w-0.5 bg-foreground" /> Top average
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span aria-hidden className="h-2 w-4 rounded-sm bg-muted-foreground/40" /> Lowest to highest
+            <span aria-hidden className="h-2 w-4 rounded-sm bg-muted-foreground/40" /> Top range
           </span>
         </p>
         <ol className="divide-y divide-border border-t border-border">

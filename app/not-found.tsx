@@ -14,10 +14,9 @@ export default function NotFound() {
       <div className="space-y-3">
         <h1 className="text-3xl font-semibold tracking-tight text-balance">Page not found</h1>
         <p className="text-sm text-muted-foreground leading-relaxed">
-          This page doesn&apos;t exist or has moved. If you came to analyze a raid, paste your log
-          below, or go to{" "}
+          Paste a log to analyze it, or{" "}
           <Link href="/" className="link">
-            the home page
+            go home
           </Link>
           .
         </p>

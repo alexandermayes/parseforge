@@ -215,7 +215,7 @@ export default function CastTimeline({
       <CardContent>
         {loading && (
           <div className="space-y-3">
-            <LoadingStatus>Loading every cast from this pull.</LoadingStatus>
+            <LoadingStatus>Loading casts.</LoadingStatus>
             <div aria-hidden className="space-y-2">
               <Skeleton className="h-10 w-full" />
               <Skeleton className="h-10 w-full" />
@@ -235,7 +235,7 @@ export default function CastTimeline({
             {result.abilityCounts.length > 1 && (
               <div className="space-y-2">
                 <p id="timeline-filter" className="text-sm text-muted-foreground">
-                  Pick abilities to see only their casts.
+                  Filter by ability
                 </p>
                 <div role="group" aria-labelledby="timeline-filter" className="flex flex-wrap gap-1.5">
                   {result.abilityCounts.map((ability) => (
@@ -259,7 +259,7 @@ export default function CastTimeline({
                 {picked.size === 0
                   ? `${result.castCount} casts`
                   : `Showing ${visibleCastCount} of ${result.castCount} casts`}
-                {result.truncated && ". The log has more: these are the first ones."}
+                {result.truncated && " (the first part of the log)"}
               </p>
               {picked.size > 0 && (
                 <Button variant="ghost" size="sm" onClick={() => pick(new Set())}>
@@ -269,7 +269,7 @@ export default function CastTimeline({
             </div>
 
             {visibleCastCount === 0 ? (
-              <p className="text-sm text-muted-foreground">Your filters hide every cast. Clear them to see the rest.</p>
+              <p className="text-sm text-muted-foreground">Your filters hide every cast.</p>
             ) : (
               // Scrolls inside the card, so a long log doesn't stretch the page.
               <div

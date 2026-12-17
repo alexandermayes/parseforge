@@ -57,9 +57,9 @@ export default function CLABuffComparison({
 
   return (
     <div className="space-y-3">
-      <p className="max-w-measure text-sm text-muted-foreground">
-        How much of each kill a raider&apos;s consumables were up. A dash means they weren&apos;t in it. Open a raider
-        to see what they used.
+      <p className="flex flex-wrap gap-x-5 text-sm text-muted-foreground">
+        <span>Consumable uptime on each kill</span>
+        <span aria-hidden>— not in that kill</span>
       </p>
       <ScrollTable label="Consumable uptime on each boss kill" contained>
         <thead>

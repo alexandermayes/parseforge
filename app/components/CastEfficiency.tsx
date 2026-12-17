@@ -14,10 +14,19 @@ import SpellLink, { buildRankedNames } from "./SpellLink";
 import type { GameVersionId } from "@/lib/game-versions";
 import { useWowheadTooltips } from "@/lib/use-wowhead";
 import { useMemo } from "react";
+import ComparisonBar from "./ComparisonBar";
 
 export default function CastEfficiency({ data, gameVersion }: { data: CastAnalysis; gameVersion: GameVersionId }) {
   useWowheadTooltips([data]);
   const rankedNames = useMemo(() => buildRankedNames(data.casts), [data.casts]);
+
+  const rates = [
+    { label: "You", value: data.playerActiveTime, kind: "you" as const },
+    ...(data.topActiveTime > 0
+      ? [{ label: "Top players", value: data.topActiveTime, kind: "them" as const }]
+      : []),
+  ];
+  const max = Math.max(...rates.map((r) => r.value), 1);
 
   return (
     <Card>
@@ -25,17 +34,17 @@ export default function CastEfficiency({ data, gameVersion }: { data: CastAnalys
         <CardTitle>Casts per minute</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        <p className="text-sm text-muted-foreground">
-          You cast{" "}
-          <span className="font-medium text-foreground tabular-nums">{data.playerActiveTime.toFixed(1)}</span> times a
-          minute.
-          {data.topActiveTime > 0 && (
-            <>
-              {" "}The top players average{" "}
-              <span className="font-medium text-foreground tabular-nums">{data.topActiveTime.toFixed(1)}</span>.
-            </>
-          )}
-        </p>
+        <dl className="max-w-md space-y-2 text-sm">
+          {rates.map(({ label, value, kind }) => (
+            <div key={label} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="font-medium tabular-nums">{value.toFixed(1)}</dd>
+              <dd aria-hidden className="col-span-2">
+                <ComparisonBar kind={kind} percent={(value / max) * 100} />
+              </dd>
+            </div>
+          ))}
+        </dl>
         {data.casts.length === 0 ? (
           <p className="text-sm text-muted-foreground">This log has no casts from this raider on this pull.</p>
         ) : (
