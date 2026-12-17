@@ -35,3 +35,8 @@ export function ordinalSuffix(n: number): string {
 export function formatBossPercent(bossPercentage: number): string {
   return `${Number(bossPercentage.toFixed(1))}%`;
 }
+
+/** Warcraft Logs runs class and spec names together: "BeastMastery" -> "Beast Mastery". */
+export function spacedName(name: string): string {
+  return name.replace(/([a-z])([A-Z])/g, "$1 $2");
+}

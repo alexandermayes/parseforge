@@ -9,7 +9,7 @@ export default function RoleBadge({ role }: { role: RaidRole }) {
       className="text-xs font-semibold px-1.5 py-0.5 rounded"
       style={{
         color: roleColor(role),
-        backgroundColor: roleColorAlpha(role, 20),
+        backgroundColor: roleColorAlpha(role, 12),
       }}
     >
       {role}

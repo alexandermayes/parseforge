@@ -1,0 +1,108 @@
+import type { AnalysisResult, ImprovementSuggestion } from "./wcl-types";
+
+/** The sections of a raider's analysis, in the order they are shown. */
+export const PLAYER_SECTIONS = [
+  "dps",
+  "abilities",
+  "gear",
+  "talents",
+  "buffs",
+  "casts",
+  "timeline",
+] as const;
+export type PlayerSection = (typeof PLAYER_SECTIONS)[number];
+
+export interface NextAction {
+  title: string;
+  detail: string;
+  /** Where the numbers behind it are. */
+  section: PlayerSection;
+  linkLabel: string;
+}
+
+const SECTION_FOR: Record<ImprovementSuggestion["category"], { section: PlayerSection; linkLabel: string }> = {
+  dps: { section: "dps", linkLabel: "View DPS" },
+  hps: { section: "dps", linkLabel: "View HPS" },
+  healing: { section: "dps", linkLabel: "View healing" },
+  gear: { section: "gear", linkLabel: "View gear" },
+  consumables: { section: "buffs", linkLabel: "View buffs" },
+  casts: { section: "casts", linkLabel: "View casts" },
+};
+
+/** Slot names the way a raider would say them. */
+const SLOT_WORDS: Record<string, string> = {
+  Head: "helm",
+  Neck: "neck",
+  Shoulder: "shoulders",
+  Chest: "chest",
+  Waist: "belt",
+  Legs: "legs",
+  Feet: "boots",
+  Wrist: "bracers",
+  Hands: "gloves",
+  "Finger 1": "ring",
+  "Finger 2": "other ring",
+  Back: "cloak",
+  "Main Hand": "main hand",
+  "Off Hand": "off hand",
+  "Ranged / Relic": "ranged weapon",
+};
+
+function joinWords(words: string[]): string {
+  if (words.length < 2) return words.join("");
+  return `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
+}
+
+/**
+ * A gap says how far behind a raider is, not what to change, so it belongs
+ * beside the number rather than in the list of things to fix.
+ */
+export function isGap(suggestion: ImprovementSuggestion): boolean {
+  return suggestion.category === "dps" || suggestion.category === "hps" || /\bgap\b/i.test(suggestion.title);
+}
+
+export function evidenceFor(suggestion: ImprovementSuggestion): Pick<NextAction, "section" | "linkLabel"> {
+  return SECTION_FOR[suggestion.category];
+}
+
+/**
+ * The one thing to change before the next pull, worded as an instruction. The
+ * analysis engine decides the order; this only skips gaps and says it plainly.
+ * Null when nothing in the log can be fixed.
+ */
+export function nextAction(
+  data: Pick<AnalysisResult, "suggestions" | "gear" | "casts">,
+): NextAction | null {
+  const first = data.suggestions.find((s) => !isGap(s));
+  if (!first) return null;
+  const action = { title: first.title, detail: first.description, ...evidenceFor(first) };
+
+  if (first.category === "gear") {
+    const slots = data.gear.slots
+      .filter((s) => s.missingEnchant)
+      .map((s) => SLOT_WORDS[s.slotName] ?? s.slotName.toLowerCase());
+    if (slots.length === 0) return action;
+    return {
+      ...action,
+      title: slots.length <= 4 ? `Enchant your ${joinWords(slots)}` : `Enchant ${slots.length} more slots`,
+      detail:
+        slots.length <= 4
+          ? "The log shows no enchant on any of them."
+          : `The log shows no enchant on your ${joinWords(slots)}.`,
+    };
+  }
+  if (first.category === "consumables") {
+    if (/flask/i.test(first.title)) return { ...action, title: "Use a flask or elixir before the pull" };
+    if (/food/i.test(first.title)) return { ...action, title: "Eat before the pull" };
+    if (/weapon/i.test(first.title)) return { ...action, title: "Put a buff on your weapon before the pull" };
+  }
+  if (first.category === "casts") {
+    const { playerActiveTime, topActiveTime } = data.casts;
+    return {
+      ...action,
+      title: "Keep casting",
+      detail: `You cast ${playerActiveTime.toFixed(1)} times a minute. The top players average ${topActiveTime.toFixed(1)}. Move early for mechanics and fill the gaps between abilities.`,
+    };
+  }
+  return action;
+}
