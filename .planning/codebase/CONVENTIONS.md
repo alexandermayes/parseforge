@@ -265,6 +265,10 @@ if (value == null || value === "") {
 - Types live in `wcl-types.ts`, `cla-types.ts` rather than scattered
 - Database/constant types defined where used (e.g., `CachedWclToken` in `wcl-client.ts`)
 
+## Interface
+
+Components to reuse, plus the rules for look, motion and wording, are in `docs/UI-RULES.md`.
+
 ## Server vs Client Components
 
 **Server Components (default in Next.js 16 App Router):**
