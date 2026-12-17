@@ -114,27 +114,27 @@ const FAQ: FaqItem[] = [
 
 export default function TbcAuditPage() {
   return (
-    <main className="mx-auto max-w-3xl py-16 space-y-14">
+    <main className="mx-auto max-w-3xl space-y-14 py-10 sm:py-14">
       <BreadcrumbJsonLd name="TBC Raid Audit" path="/tbc-audit" />
 
       <header className="space-y-5">
-        <h1 className="text-3xl font-bold tracking-tight text-gradient-gold">
+        <h1 className="text-3xl font-semibold tracking-tight text-balance">
           WoW TBC Raid Audit
         </h1>
-        <p className="text-muted-foreground leading-relaxed">
+        <p className="max-w-prose text-lg leading-relaxed text-muted-foreground">
           Paste a Warcraft Logs report URL and ParseForge audits every raider in
           it — missing enchants, empty gem sockets, flasks, food buffs, weapon
           oils, raid buffs, and unspent talent points. Free, no account, no
           addon.
         </p>
-        <ReportUrlForm gameVersion="tbc" />
+        <ReportUrlForm destination="audit" />
       </header>
 
       <section className="space-y-5">
-        <h2 className="text-xl font-bold tracking-tight text-foreground">
+        <h2 className="text-xl font-semibold tracking-tight">
           Gear checks
         </h2>
-        <p className="text-sm text-muted-foreground leading-relaxed">
+        <p className="max-w-prose leading-relaxed text-muted-foreground">
           Gear is read from the combat log itself, so it reflects what each
           raider actually had on during the pull — not what they were wearing
           when they last logged out.
@@ -145,29 +145,29 @@ export default function TbcAuditPage() {
       <AdSlot id="tbc-audit-mid" />
 
       <section className="space-y-5">
-        <h2 className="text-xl font-bold tracking-tight text-foreground">
+        <h2 className="text-xl font-semibold tracking-tight">
           Consumable, buff & talent checks
         </h2>
         <CheckCards cards={CONSUMABLE_CHECKS} />
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-bold tracking-tight text-foreground">
+        <h2 className="text-xl font-semibold tracking-tight">
           How to audit your TBC raid
         </h2>
-        <ol className="space-y-2 text-sm text-muted-foreground list-decimal list-inside leading-relaxed">
+        <ol className="max-w-prose list-decimal space-y-2 pl-5 leading-relaxed text-muted-foreground">
           <li>Upload your raid night to Warcraft Logs as usual.</li>
-          <li>Paste the report URL into the box above.</li>
           <li>
-            Open the <strong className="text-foreground">Buff &amp; Gear Audit</strong>{" "}
-            tab to see the whole raid at once.
+            Paste the report URL into the box above. It opens on the{" "}
+            <strong className="text-foreground">Buff &amp; gear audit</strong>, with the
+            whole raid at once.
           </li>
           <li>
             Pick a single pull, or check every kill of the night at once, to work
             through what came back.
           </li>
         </ol>
-        <p className="text-sm text-muted-foreground leading-relaxed">
+        <p className="max-w-prose leading-relaxed text-muted-foreground">
           Findings are ordered by severity, so missing enchants surface above
           cosmetic notes. A raid of 25 usually has a handful of genuine problems
           buried in it, and they tend to be the same two or three people every
@@ -177,18 +177,18 @@ export default function TbcAuditPage() {
 
       <FaqSection items={FAQ} />
 
-      <section className="space-y-3 border-t border-white/[0.06] pt-10">
+      <section className="space-y-3 border-t border-border pt-10">
         <h2 className="text-lg font-semibold text-foreground">Related</h2>
-        <ul className="space-y-2 text-sm leading-relaxed">
+        <ul className="space-y-2 leading-relaxed">
           <li>
-            <Link href="/wow-forever" className="text-gold-from hover:underline">
+            <Link href="/wow-forever" className="link">
               WoW Forever Log Analyzer
             </Link>
           </li>
           <li>
             <Link
               href="/guides/raid-preparation-checklist"
-              className="text-gold-from hover:underline"
+              className="link"
             >
               Raid Preparation Checklist
             </Link>{" "}
@@ -199,7 +199,7 @@ export default function TbcAuditPage() {
           <li>
             <Link
               href="/guides/how-to-analyze-wow-classic-logs"
-              className="text-gold-from hover:underline"
+              className="link"
             >
               How to Analyze Your Logs
             </Link>{" "}
@@ -210,14 +210,14 @@ export default function TbcAuditPage() {
           <li>
             <Link
               href="/guides/improve-dps-wow-classic"
-              className="text-gold-from hover:underline"
+              className="link"
             >
               How to Improve Your DPS in WoW Classic
             </Link>
           </li>
           <li>
-            <Link href="/guides" className="text-muted-foreground hover:text-foreground">
-              All guides &rarr;
+            <Link href="/guides" className="link">
+              All guides
             </Link>
           </li>
         </ul>

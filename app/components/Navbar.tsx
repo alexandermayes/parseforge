@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Menu } from "lucide-react";
 import {
   DropdownMenu,
@@ -25,81 +25,99 @@ const LINKS = [
   { href: "/guides", label: "Guides" },
 ];
 
+const ITEM =
+  "inline-flex h-9 items-center rounded-md px-3 text-sm transition-colors hover:text-foreground";
+
 export default function Navbar() {
   const pathname = usePathname() ?? "/";
   const [howItWorksOpen, setHowItWorksOpen] = useState(false);
+  const menuRef = useRef<HTMLButtonElement>(null);
+  const howItWorksRef = useRef<HTMLButtonElement>(null);
 
-  const links = pathname === "/" ? LINKS : [{ href: "/", label: "New Report" }, ...LINKS];
+  const links = pathname === "/" ? LINKS : [{ href: "/", label: "New report" }, ...LINKS];
   const isCurrent = (href: string) =>
     href !== "/" && (pathname === href || pathname.startsWith(`${href}/`));
 
   return (
-    <nav
-      aria-label="Main"
-      className="navbar-fixed fixed top-0 left-0 right-0 z-50 glass-strong border-b border-white/[0.04]"
-    >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex h-16 items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <Image src="/logo.png" alt="" width={20} height={20} className="transition-transform group-hover:-rotate-12" />
-            <span className="text-lg font-bold tracking-tight text-gradient-gold">
-              ParseForge
-            </span>
-          </Link>
+    <header className="sticky top-0 z-50 border-b border-border bg-background">
+      <nav
+        aria-label="Main"
+        className="mx-auto flex h-(--header-height) max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8"
+      >
+        <Link href="/" className="-ml-1 flex h-11 items-center gap-2 px-1">
+          <Image src="/logo.png" alt="" width={20} height={20} />
+          <span className="text-lg font-semibold tracking-tight text-gold-from">ParseForge</span>
+        </Link>
 
-          <div className="flex items-center gap-2 md:gap-4">
-            <div className="hidden md:flex items-center gap-4">
-              {links.map(({ href, label }) => (
-                <Link
-                  key={href}
-                  href={href}
-                  aria-current={isCurrent(href) ? "page" : undefined}
-                  className={cn(
-                    "text-xs hover:text-gold-from transition-interactive",
-                    isCurrent(href) ? "text-foreground" : "text-muted-foreground",
-                  )}
-                >
-                  {label}
-                </Link>
-              ))}
-              <Button
-                variant="outline"
-                size="sm"
-                className="text-xs"
-                onClick={() => setHowItWorksOpen(true)}
+        <div className="flex items-center gap-1">
+          <div className="hidden items-center md:flex">
+            {links.map(({ href, label }) => (
+              <Link
+                key={href}
+                href={href}
+                aria-current={isCurrent(href) ? "page" : undefined}
+                className={cn(
+                  ITEM,
+                  isCurrent(href) ? "font-medium text-foreground" : "text-muted-foreground",
+                )}
               >
-                How It Works
-              </Button>
-            </div>
-
-            <ThemeToggle />
-
-            {/* Non-modal: opening the dialog from a modal menu leaves the page
-                unclickable once both close. */}
-            <DropdownMenu modal={false}>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" className="md:hidden" aria-label="Menu">
-                  <Menu className="size-4" aria-hidden />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                {links.map(({ href, label }) => (
-                  <DropdownMenuItem key={href} asChild className="min-h-11">
-                    <Link href={href} aria-current={isCurrent(href) ? "page" : undefined}>
-                      {label}
-                    </Link>
-                  </DropdownMenuItem>
-                ))}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem className="min-h-11" onSelect={() => setHowItWorksOpen(true)}>
-                  How It Works
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                {label}
+              </Link>
+            ))}
+            <button
+              ref={howItWorksRef}
+              type="button"
+              className={cn(ITEM, "text-muted-foreground")}
+              onClick={() => setHowItWorksOpen(true)}
+            >
+              How it works
+            </button>
           </div>
+
+          <ThemeToggle />
+
+          {/* Non-modal: opening the dialog from a modal menu leaves the page
+              unclickable once both close. */}
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <Button
+                ref={menuRef}
+                variant="ghost"
+                size="icon"
+                className="-mr-2 size-11 md:hidden"
+                aria-label="Menu"
+              >
+                <Menu aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52">
+              {links.map(({ href, label }) => (
+                <DropdownMenuItem key={href} asChild className="min-h-11">
+                  <Link href={href} aria-current={isCurrent(href) ? "page" : undefined}>
+                    {label}
+                  </Link>
+                </DropdownMenuItem>
+              ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="min-h-11" onSelect={() => setHowItWorksOpen(true)}>
+                How it works
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
-      </div>
-      <HowItWorksDialog open={howItWorksOpen} onOpenChange={setHowItWorksOpen} />
-    </nav>
+      </nav>
+      <HowItWorksDialog
+        open={howItWorksOpen}
+        onOpenChange={setHowItWorksOpen}
+        onCloseAutoFocus={(event) => {
+          // The menu item that opened this is gone by now, so hand focus back
+          // to whichever opener is on screen.
+          const opener = [howItWorksRef, menuRef].find((ref) => ref.current?.offsetParent);
+          if (!opener) return;
+          event.preventDefault();
+          opener.current?.focus();
+        }}
+      />
+    </header>
   );
 }

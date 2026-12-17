@@ -91,7 +91,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      // On <html>, because --font-sans is declared on :root and can only see
+      // variables set there.
+      className={`${geistSans.variable} ${geistMono.variable}`}
+    >
       <head>
         <Script id="wowhead-config" strategy="beforeInteractive">
           {`const whTooltips = {colorLinks: true, iconizeLinks: true, renameLinks: true, iconSize: 'small'};`}
@@ -109,13 +115,17 @@ export default function RootLayout({
           />
         )}
       </head>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased min-h-screen bg-background bg-noise`}
-      >
+      <body className="flex min-h-screen flex-col bg-background antialiased">
         <ThemeProvider>
           <PostHogProvider>
+            <a
+              href="#content"
+              className="fixed top-2 left-2 z-[60] -translate-y-20 rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground focus:translate-y-0"
+            >
+              Skip to content
+            </a>
             <Navbar />
-            <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-16">
+            <div id="content" tabIndex={-1} className="mx-auto w-full max-w-7xl flex-1 px-4 outline-none sm:px-6 lg:px-8">
               {children}
             </div>
             <Footer />

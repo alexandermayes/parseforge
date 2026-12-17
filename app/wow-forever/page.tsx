@@ -92,30 +92,30 @@ const FAQ: FaqItem[] = [
 
 export default function WowForeverPage() {
   return (
-    <main className="mx-auto max-w-3xl py-16 space-y-14">
+    <main className="mx-auto max-w-3xl space-y-14 py-10 sm:py-14">
       <BreadcrumbJsonLd name="WoW Forever" path="/wow-forever" />
 
       <header className="space-y-5">
-        <h1 className="text-3xl font-bold tracking-tight text-gradient-gold">
+        <h1 className="text-3xl font-semibold tracking-tight text-balance">
           WoW Forever Log Analyzer
         </h1>
-        <p className="text-muted-foreground leading-relaxed">
+        <p className="max-w-prose text-lg leading-relaxed text-muted-foreground">
           Paste a WoW Forever report from Warcraft Logs. See how you compare with
           the top-ranked players of your spec, and what your raid forgot: enchants,
           flasks, food, weapon buffs and talent points. Free, no account, no addon.
         </p>
-        <ReportUrlForm gameVersion="forever" />
+        <ReportUrlForm />
       </header>
 
       <section className="space-y-5">
-        <h2 className="text-xl font-bold tracking-tight text-foreground">
+        <h2 className="text-xl font-semibold tracking-tight">
           Raids and bosses
         </h2>
         <div className="space-y-3">
           {FOREVER_RAIDS.map((raid) => (
             <div
               key={raid.name}
-              className="rounded-xl border border-white/[0.06] bg-surface-1 p-5 space-y-2"
+              className="surface-card p-4 sm:p-5 space-y-2"
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h3 className="font-semibold text-foreground">{raid.name}</h3>
@@ -124,7 +124,7 @@ export default function WowForeverPage() {
                   {raid.bosses.length === 1 ? "boss" : "bosses"}
                 </span>
               </div>
-              <p className="text-sm text-muted-foreground leading-relaxed">
+              <p className="max-w-prose leading-relaxed text-muted-foreground">
                 {raid.bosses.map((boss) => boss.name).join(" · ")}
               </p>
             </div>
@@ -133,8 +133,8 @@ export default function WowForeverPage() {
       </section>
 
       <section className="space-y-5">
-        <h2 className="text-xl font-bold tracking-tight text-foreground">Gear checks</h2>
-        <p className="text-sm text-muted-foreground leading-relaxed">
+        <h2 className="text-xl font-semibold tracking-tight">Gear checks</h2>
+        <p className="max-w-prose leading-relaxed text-muted-foreground">
           Gear is read from the combat log, so it is what each raider had on during
           the pull, not what they were wearing when they logged out. WoW Forever has
           no gem sockets, so ParseForge never asks for any.
@@ -143,23 +143,23 @@ export default function WowForeverPage() {
       </section>
 
       <section className="space-y-5">
-        <h2 className="text-xl font-bold tracking-tight text-foreground">
+        <h2 className="text-xl font-semibold tracking-tight">
           Consumables, buffs & talents
         </h2>
         <CheckCards cards={OTHER_CHECKS} />
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-bold tracking-tight text-foreground">
+        <h2 className="text-xl font-semibold tracking-tight">
           How to analyze a WoW Forever raid
         </h2>
-        <ol className="space-y-2 text-sm text-muted-foreground list-decimal list-inside leading-relaxed">
+        <ol className="max-w-prose list-decimal space-y-2 pl-5 leading-relaxed text-muted-foreground">
           <li>Upload your raid night to Warcraft Logs as usual.</li>
           <li>Paste the report URL into the box above and pick a boss.</li>
           <li>
-            Open <strong className="text-foreground">Raid Overview</strong> for the
-            whole raid at once, or{" "}
-            <strong className="text-foreground">Buff &amp; Gear Audit</strong> for
+            Open the <strong className="text-foreground">Raid</strong> tab for the whole
+            raid at once, or{" "}
+            <strong className="text-foreground">Buff &amp; gear audit</strong> for
             everything that was missing.
           </li>
           <li>
@@ -171,13 +171,13 @@ export default function WowForeverPage() {
 
       <FaqSection items={FAQ} />
 
-      <section className="space-y-3 border-t border-white/[0.06] pt-10">
+      <section className="space-y-3 border-t border-border pt-10">
         <h2 className="text-lg font-semibold text-foreground">Related</h2>
-        <ul className="space-y-2 text-sm leading-relaxed">
+        <ul className="space-y-2 leading-relaxed">
           <li>
             <Link
               href="/guides/raid-preparation-checklist"
-              className="text-gold-from hover:underline"
+              className="link"
             >
               Raid Preparation Checklist
             </Link>
@@ -185,13 +185,13 @@ export default function WowForeverPage() {
           <li>
             <Link
               href="/guides/how-to-analyze-wow-classic-logs"
-              className="text-gold-from hover:underline"
+              className="link"
             >
               How to Analyze Your Logs
             </Link>
           </li>
           <li>
-            <Link href="/tbc-audit" className="text-gold-from hover:underline">
+            <Link href="/tbc-audit" className="link">
               TBC Raid Audit
             </Link>
           </li>

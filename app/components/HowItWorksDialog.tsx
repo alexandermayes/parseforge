@@ -1,110 +1,76 @@
 "use client";
 
-import { Hammer, Shield, TrendingUp, Sparkles, BarChart3, History } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SUPPORTED_GAMES_TEXT } from "@/lib/game-versions";
 
 const STEPS = [
-  "Paste a Warcraft Logs report URL. ParseForge reads the game from the log.",
-  "Pick a boss fight and your character",
-  "See how you compare with the top-ranked players of your spec",
-  "Work through the suggestions, ranked by impact",
+  "Paste a Warcraft Logs report link. ParseForge reads the game from the log.",
+  "Pick a pull, then a raider.",
+  "Fix the first thing it tells you to, then work down the list.",
 ];
 
-const FEATURES = [
+const PARTS = [
   {
-    icon: BarChart3,
-    title: "DPS & HPS Analysis",
+    title: "Raid",
     description:
-      "Your Warcraft Logs percentile, and how far you are from the top-ranked players of your spec on that boss.",
+      "Everyone on one pull: damage and healing, deaths, flasks, food, enchants and damage taken.",
   },
   {
-    icon: Shield,
-    title: "Gear & Enchant Audit",
+    title: "Player",
     description:
-      "Missing enchants, empty gem sockets where the game has them, and the gear top performers use in each slot.",
+      "One raider next to the top-ranked players of their spec on that boss: gear, talents, buffs and casts.",
   },
   {
-    icon: TrendingUp,
-    title: "Raid Overview",
+    title: "Buff & gear audit",
     description:
-      "Every player in the raid at a glance: throughput, deaths, consumables, activity, and avoidable damage taken.",
-  },
-  {
-    icon: Sparkles,
-    title: "Buff & Consumable Tracking",
-    description:
-      "Flask, elixir, food, and weapon buff uptime for every player, on one pull or across every kill.",
-  },
-  {
-    icon: Hammer,
-    title: "Talent Comparison",
-    description: "Your talent build next to the closest build among the top-ranked players of your spec.",
-  },
-  {
-    icon: History,
-    title: "Personal History",
-    description:
-      "DPS trends, percentile changes, and score deltas between your raids on the same boss.",
+      "Flask, elixir, food and weapon buff uptime plus gear problems for the whole raid, on one pull or across the boss kills.",
   },
 ];
 
 export default function HowItWorksDialog({
   open,
   onOpenChange,
+  onCloseAutoFocus,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="sm:max-w-2xl max-h-[85vh] overflow-y-auto !z-[200]"
+        className="max-h-[85vh] overflow-y-auto !z-[200]"
         aria-describedby={undefined}
+        onCloseAutoFocus={onCloseAutoFocus}
       >
-        <DialogHeader>
-          <DialogTitle className="text-xl text-gradient-gold">How ParseForge Works</DialogTitle>
+        <DialogHeader className="pr-10 text-left">
+          <DialogTitle className="text-heading">How ParseForge works</DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-6 mt-2">
-          <div className="space-y-3">
-            <h3 className="text-sm font-semibold text-foreground">Get Started in Seconds</h3>
-            <ol className="space-y-2">
-              {STEPS.map((step, i) => (
-                <li key={step} className="flex gap-3 text-sm text-muted-foreground">
-                  <span className="flex-shrink-0 w-6 h-6 rounded-full bg-gold-from/10 text-gold-from text-xs font-bold flex items-center justify-center">
-                    {i + 1}
-                  </span>
-                  {step}
-                </li>
-              ))}
-            </ol>
-          </div>
+        <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed marker:text-muted-foreground">
+          {STEPS.map((step) => (
+            <li key={step} className="pl-1">
+              {step}
+            </li>
+          ))}
+        </ol>
 
-          <div className="h-px bg-border" />
-
-          <div className="space-y-3">
-            <h3 className="text-sm font-semibold text-foreground">Features</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {FEATURES.map((f) => (
-                <div key={f.title} className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <f.icon className="w-4 h-4 text-gold-from" aria-hidden />
-                    <h4 className="text-sm font-medium text-foreground">{f.title}</h4>
-                  </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed">{f.description}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="h-px bg-border" />
-
-          <div className="space-y-1">
-            <h3 className="text-sm font-semibold text-foreground">Supported Games</h3>
-            <p className="text-xs text-muted-foreground">{SUPPORTED_GAMES_TEXT}.</p>
-          </div>
+        <div className="space-y-3 border-t border-border pt-4">
+          <h3 className="text-heading-sm">What&apos;s in a report</h3>
+          <dl className="space-y-3 text-sm leading-relaxed">
+            {PARTS.map(({ title, description }) => (
+              <div key={title}>
+                <dt className="font-medium">{title}</dt>
+                <dd className="text-muted-foreground">{description}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
+
+        <p className="border-t border-border pt-4 text-sm leading-relaxed text-muted-foreground">
+          Works with {SUPPORTED_GAMES_TEXT}. Your last raids on each boss are kept in this browser, so
+          you can see whether you improved.
+        </p>
       </DialogContent>
     </Dialog>
   );
