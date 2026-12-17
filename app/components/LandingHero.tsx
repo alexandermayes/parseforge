@@ -7,7 +7,7 @@ import ReportUrlForm from "./ReportUrlForm";
 // Read from the example report. They come from the log itself, so unlike a
 // percentile or a comparison they never change.
 const EXAMPLE_FIXES = [
-  { done: false, text: "Use a flask or elixir before the pull" },
+  { done: false, text: "Use a flask or both elixirs before the pull" },
   { done: false, text: "Enchant your boots, bracers and cloak" },
   { done: false, text: "Put a buff on your weapon before the pull" },
   { done: true, text: "Food buff was up" },

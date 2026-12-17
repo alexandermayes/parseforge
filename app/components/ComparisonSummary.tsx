@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import type { AnalysisResult, ImprovementSuggestion, MetricPercentile } from "@/lib/wcl-types";
 import type { AnalysisSnapshot } from "@/lib/analysis-history";
 import { GRADE_COLORS, percentileColor, type PerformanceGrade } from "@/lib/constants";
-import { evidenceFor, isGap, nextAction, type PlayerSection } from "@/lib/next-action";
+import { getGameVersion } from "@/lib/game-versions";
+import { evidenceFor, fixTitle, isGap, nextAction, type PlayerSection } from "@/lib/next-action";
 import { buildPlayerShareUrl } from "@/lib/share-links";
 import { formatOrdinal, spacedName } from "@/lib/utils";
 import { cn } from "@/lib/utils";
@@ -105,10 +106,11 @@ function MetricEvidence({ metric, data }: { metric: MetricPercentile; data: Anal
       return <>{metric.playerValue} of {metric.topAvgValue} slots use an item top players favor</>;
     case "consumables": {
       const { flask, food, weaponEnhancement } = data.consumables;
+      const { splitsElixirs } = getGameVersion(data.gameVersion);
       return (
         <span className="flex flex-wrap gap-x-3 gap-y-1">
           {[
-            { label: "Flask or elixir", value: flask },
+            { label: splitsElixirs ? "Flask or elixir pair" : "Flask or elixir", value: flask },
             { label: "Food", value: food },
             { label: "Weapon buff", value: weaponEnhancement },
           ]
@@ -269,7 +271,8 @@ export default function ComparisonSummary({
   const { dps } = data;
   const metric = data.playerRole === "healer" ? "HPS" : "DPS";
   const action = nextAction(data);
-  const fixes = data.suggestions.filter((s) => !isGap(s));
+  // The first one is the action above.
+  const laterFixes = data.suggestions.filter((s) => !isGap(s)).slice(1);
 
   // The one normalized permalink for this player's parse (D-09), built from
   // explicit props and never the address bar, so no stale param rides along.
@@ -296,7 +299,7 @@ export default function ComparisonSummary({
                 </span>
               )}
             </p>
-            <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+            <p className="max-w-measure text-sm leading-relaxed text-muted-foreground">
               <Comparison data={data} metric={metric} />{" "}
               {dps.percentile === null && unrankedReason(kill)}
             </p>
@@ -369,19 +372,19 @@ export default function ComparisonSummary({
         </div>
       </section>
 
-      <div className={cn("grid items-start gap-5", fixes.length > 1 && "lg:grid-cols-2")}>
-        {fixes.length > 1 && (
+      <div className={cn("grid items-start gap-5", laterFixes.length > 0 && "lg:grid-cols-2")}>
+        {laterFixes.length > 0 && (
           <section aria-labelledby="fixes-heading" className="surface-card p-4 sm:p-5">
             <h3 id="fixes-heading" className="text-heading">
-              Everything to fix
+              Then fix
             </h3>
             <ol className="divide-y divide-border">
-              {fixes.map((s) => {
+              {laterFixes.map((s) => {
                 const { section, linkLabel } = evidenceFor(s);
                 return (
                   <li key={s.title} className="space-y-1 py-3 last:pb-0">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                      <p className="text-sm font-medium">{s.title}</p>
+                      <p className="text-sm font-medium">{fixTitle(s, data.gameVersion)}</p>
                       <p className={cn("text-xs font-medium", PRIORITY[s.priority].className)}>
                         {PRIORITY[s.priority].label}
                       </p>

@@ -40,6 +40,7 @@ export function GemLinks({
       id={gem.id}
       name={gem.name || (gems.length > 1 ? `Gem ${i + 1}` : "Gem")}
       gameVersion={gameVersion}
+      className="inline-flex min-h-6 items-center"
     />
   ));
 }

@@ -29,7 +29,7 @@ const breadcrumbJsonLd = {
 
 export default function TermsOfServicePage() {
   return (
-    <main className="mx-auto max-w-[40rem] py-10 sm:py-14">
+    <main className="mx-auto max-w-[36rem] py-10 sm:py-14">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}

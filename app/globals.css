@@ -23,7 +23,11 @@
   --color-chart-2: var(--chart-2);
   --color-chart-1: var(--chart-1);
   --color-ring: var(--ring);
+  /* About 75 characters a line. Tailwind's own max-w-prose, 65ch, is nearer 90
+     in Geist, whose zero is much wider than its average letter. */
+  --container-measure: 52ch;
   --color-input: var(--input);
+  --color-field: var(--field);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-accent-foreground: var(--accent-foreground);
@@ -112,6 +116,8 @@
   --destructive: oklch(0.5 0.22 25);
   --border: oklch(0.2 0.02 270 / 10%);
   --input: oklch(0.2 0.02 270 / 15%);
+  /* The edge of a field: 3:1 on its surface, so it can be seen to be one. */
+  --field: oklch(0.2 0.02 270 / 50%);
   --ring: oklch(0.55 0.14 85);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
@@ -207,6 +213,7 @@
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
+  --field: oklch(1 0 0 / 38%);
   --ring: oklch(0.82 0.16 85);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);

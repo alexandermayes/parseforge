@@ -16,7 +16,7 @@ function GearPopularity({ data, gameVersion }: { data: GearPopularityAnalysis; g
         <CardTitle>What top players wear</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <p className="max-w-prose text-sm text-muted-foreground">
+        <p className="max-w-measure text-sm text-muted-foreground">
           The most common items across {data.sampleSize} top players. You wear one of them in{" "}
           <span className="font-medium text-foreground tabular-nums">
             {data.popularMatchCount} of {data.totalSlots}

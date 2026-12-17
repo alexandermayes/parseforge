@@ -24,7 +24,7 @@ export function GearCheckList({ checks }: { checks: readonly GearCheck[] }) {
             <span className="font-medium">{c.label}</span>
             <span className={`text-sm font-medium ${SEVERITY[c.severity].text}`}>{SEVERITY[c.severity].label}</span>
           </div>
-          <p className="max-w-prose leading-relaxed text-muted-foreground">{c.detail}</p>
+          <p className="max-w-measure leading-relaxed text-muted-foreground">{c.detail}</p>
         </li>
       ))}
     </ul>
@@ -82,7 +82,7 @@ export function FaqSection({ items }: { items: readonly FaqItem[] }) {
         {items.map((f) => (
           <div key={f.q} className="space-y-1.5">
             <h3 className="font-medium">{f.q}</h3>
-            <p className="max-w-prose leading-relaxed text-muted-foreground">{f.a}</p>
+            <p className="max-w-measure leading-relaxed text-muted-foreground">{f.a}</p>
           </div>
         ))}
       </div>

@@ -2,12 +2,13 @@
 
 import type { RaidPlayerMetrics } from "@/lib/wcl-types";
 import { classColor, ROLE_SORT_ORDER } from "@/lib/constants";
+import { flaskWords, type GameVersionId } from "@/lib/game-versions";
 import { spacedName } from "@/lib/utils";
 
 /** What a raider's prep is missing, in words. */
-function prepGaps({ consumables, missingEnchants }: RaidPlayerMetrics): string[] {
+function prepGaps({ consumables, missingEnchants }: RaidPlayerMetrics, gameVersion: GameVersionId): string[] {
   return [
-    consumables.flask === false && "No flask or elixir",
+    consumables.flask === false && `No ${flaskWords(gameVersion)}`,
     consumables.food === false && "No food",
     consumables.weaponEnhancement === false && "No weapon buff",
     missingEnchants > 0 && `${missingEnchants} missing ${missingEnchants === 1 ? "enchant" : "enchants"}`,
@@ -16,9 +17,11 @@ function prepGaps({ consumables, missingEnchants }: RaidPlayerMetrics): string[]
 
 export default function PlayerQuickGrid({
   players,
+  gameVersion,
   onPlayerClick,
 }: {
   players: RaidPlayerMetrics[];
+  gameVersion: GameVersionId;
   onPlayerClick: (sourceId: number) => void;
 }) {
   if (players.length === 0) {
@@ -39,7 +42,7 @@ export default function PlayerQuickGrid({
       <h2 className="text-heading">Pick a raider to compare with the top players</h2>
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {sorted.map((p) => {
-          const gaps = prepGaps(p);
+          const gaps = prepGaps(p, gameVersion);
           return (
             <li key={p.sourceId}>
               <button

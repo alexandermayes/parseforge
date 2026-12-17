@@ -1,3 +1,4 @@
+import { getGameVersion, type GameVersionId } from "./game-versions";
 import type { AnalysisResult, ImprovementSuggestion } from "./wcl-types";
 
 /** The sections of a raider's analysis, in the order they are shown. */
@@ -65,17 +66,31 @@ export function evidenceFor(suggestion: ImprovementSuggestion): Pick<NextAction,
   return SECTION_FOR[suggestion.category];
 }
 
+/** A suggestion's title as an instruction, where the engine's names the problem. */
+export function fixTitle({ category, title }: ImprovementSuggestion, gameVersion: GameVersionId): string {
+  if (category === "consumables") {
+    if (/flask/i.test(title)) {
+      return `Use a flask or ${getGameVersion(gameVersion).splitsElixirs ? "both elixirs" : "an elixir"} before the pull`;
+    }
+    if (/food/i.test(title)) return "Eat before the pull";
+    if (/weapon/i.test(title)) return "Put a buff on your weapon before the pull";
+  }
+  if (category === "casts" && /active time/i.test(title)) return "Keep casting";
+  if (category === "healing" && /overheal/i.test(title)) return "Cut your overhealing";
+  return title;
+}
+
 /**
  * The one thing to change before the next pull, worded as an instruction. The
  * analysis engine decides the order; this only skips gaps and says it plainly.
  * Null when nothing in the log can be fixed.
  */
 export function nextAction(
-  data: Pick<AnalysisResult, "suggestions" | "gear" | "casts">,
+  data: Pick<AnalysisResult, "suggestions" | "gear" | "casts" | "gameVersion">,
 ): NextAction | null {
   const first = data.suggestions.find((s) => !isGap(s));
   if (!first) return null;
-  const action = { title: first.title, detail: first.description, ...evidenceFor(first) };
+  const action = { title: fixTitle(first, data.gameVersion), detail: first.description, ...evidenceFor(first) };
 
   if (first.category === "gear") {
     const slots = data.gear.slots
@@ -91,16 +106,10 @@ export function nextAction(
           : `The log shows no enchant on your ${joinWords(slots)}.`,
     };
   }
-  if (first.category === "consumables") {
-    if (/flask/i.test(first.title)) return { ...action, title: "Use a flask or elixir before the pull" };
-    if (/food/i.test(first.title)) return { ...action, title: "Eat before the pull" };
-    if (/weapon/i.test(first.title)) return { ...action, title: "Put a buff on your weapon before the pull" };
-  }
   if (first.category === "casts") {
     const { playerActiveTime, topActiveTime } = data.casts;
     return {
       ...action,
-      title: "Keep casting",
       detail: `You cast ${playerActiveTime.toFixed(1)} times a minute. The top players average ${topActiveTime.toFixed(1)}. Move early for mechanics and fill the gaps between abilities.`,
     };
   }

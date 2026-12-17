@@ -156,6 +156,11 @@ export function isGameVersionId(value: unknown): value is GameVersionId {
 }
 
 /** Registry entry for an id that may have crossed an API boundary as a string. */
+/** What counts as covered: in some games one elixir on its own isn't enough. */
+export function flaskWords(id: GameVersionId): string {
+  return getGameVersion(id).splitsElixirs ? "flask or elixir pair" : "flask or elixir";
+}
+
 export function getGameVersion(id: string): GameVersion {
   return isGameVersionId(id) ? GAME_VERSIONS[id] : GAME_VERSIONS.classic;
 }

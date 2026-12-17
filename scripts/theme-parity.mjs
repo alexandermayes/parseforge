@@ -55,6 +55,7 @@ const THEME_DIVERGENT = [
   "--destructive",
   "--border",
   "--input",
+  "--field",
   "--ring",
   "--sidebar",
   "--sidebar-foreground",

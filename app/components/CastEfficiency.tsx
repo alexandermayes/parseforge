@@ -39,7 +39,7 @@ export default function CastEfficiency({ data, gameVersion }: { data: CastAnalys
         {data.casts.length === 0 ? (
           <p className="text-sm text-muted-foreground">This log has no casts from this raider on this pull.</p>
         ) : (
-          <Table>
+          <Table className="max-sm:[&_td]:px-1 max-sm:[&_th]:px-1">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead scope="col">Ability</TableHead>

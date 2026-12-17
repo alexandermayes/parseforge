@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { DeathDetail, HealerMetrics, RaidBuffCoverage, RaidOverviewResult, RaidPlayerMetrics, RaidRole } from "@/lib/wcl-types";
+import { getGameVersion, type GameVersionId } from "@/lib/game-versions";
 import { activityColor, classColor, overhealColor, ROLE_SORT_ORDER } from "@/lib/constants";
 import { formatFightTime, spacedName } from "@/lib/utils";
 import { Link2 } from "lucide-react";
@@ -174,7 +175,7 @@ export default function RaidOverview({
       {/* Awards stay ahead of the roster: the link people share opens here. */}
       <AwardsPanel data={data} reportCode={reportCode} fight={fight} openAwards={openAwards} />
 
-      <Roster players={data.players} sort={sort} onSort={onSort} onPlayerClick={onPlayerClick} />
+      <Roster players={data.players} gameVersion={data.gameVersion} sort={sort} onSort={onSort} onPlayerClick={onPlayerClick} />
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         {data.deathTimeline.length > 0 && (
@@ -189,11 +190,13 @@ export default function RaidOverview({
 
 function Roster({
   players,
+  gameVersion,
   sort,
   onSort,
   onPlayerClick,
 }: {
   players: RaidPlayerMetrics[];
+  gameVersion: GameVersionId;
   sort: RosterSort;
   onSort: (sort: RosterSort) => void;
   onPlayerClick: (sourceId: number) => void;
@@ -203,6 +206,9 @@ function Roster({
     return [...players].sort((a, b) => (sort.dir === "asc" ? compare(a, b) : compare(b, a)));
   }, [players, sort]);
 
+  // Where elixirs come in pairs, one on its own doesn't count.
+  const { splitsElixirs } = getGameVersion(gameVersion);
+  const flaskLabel = splitsElixirs ? "Flask, or battle and guardian elixir" : "Flask or elixir";
   // Games without oils, stones or poisons have nothing to show in this column.
   const hasWeaponBuffs = players.some((p) => p.consumables.weaponEnhancement !== null);
   const head = { sort, onSort };
@@ -226,7 +232,7 @@ function Roster({
             <SortableTableHead {...head} label="Deaths" sortKey="deaths" firstDir="desc" align="right" />
             <SortableTableHead {...head} label="Damage taken" sortKey="damageTaken" firstDir="desc" align="right" />
             <SortableTableHead {...head} label="Active" sortKey="activityPercent" align="right" />
-            <SortableTableHead {...head} label="Flask / elixir" sortKey="flask" align="center" />
+            <SortableTableHead {...head} label={splitsElixirs ? "Flask / elixirs" : "Flask / elixir"} sortKey="flask" align="center" />
             <SortableTableHead {...head} label="Food" sortKey="food" align="center" />
             {hasWeaponBuffs && (
               <SortableTableHead {...head} label="Weapon buff" sortKey="weaponEnhancement" align="center" />
@@ -264,7 +270,7 @@ function Roster({
                 {p.activityPercent.toFixed(0)}%
               </td>
               <td className="px-3 py-2 text-center">
-                <StatusMark value={p.consumables.flask} label="Flask or elixir" />
+                <StatusMark value={p.consumables.flask} label={flaskLabel} />
               </td>
               <td className="px-3 py-2 text-center">
                 <StatusMark value={p.consumables.food} label="Food" />

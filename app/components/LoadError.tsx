@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { CircleAlert, ExternalLink, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { describeReportError } from "@/lib/api-error";
@@ -24,8 +24,15 @@ export default function LoadError({
   children?: ReactNode;
 }) {
   const { title, body, action } = describeReportError(error);
+  const handleRetry = (e: MouseEvent<HTMLButtonElement>) => {
+    if (retrying) return;
+    // On a report tab this message goes away while it loads, so the keyboard's
+    // place moves to the panel the result will appear in.
+    e.currentTarget.closest<HTMLElement>('[role="tabpanel"]')?.focus({ preventScroll: true });
+    onRetry();
+  };
   const retry = (
-    <Button variant={action === "retry" ? "default" : "outline"} onClick={onRetry} disabled={retrying}>
+    <Button variant={action === "retry" ? "default" : "outline"} onClick={handleRetry} aria-disabled={retrying || undefined}>
       <RefreshCw aria-hidden className={retrying ? "animate-spin" : undefined} />
       {retrying ? "Trying again…" : "Try again"}
     </Button>

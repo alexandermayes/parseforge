@@ -39,15 +39,19 @@ Requests go through `useLatestRequest`, which drops an answer to a question nobo
 - A surface (`.surface-card`) holds things that belong together. No surface inside another; use a hairline.
 - Links in text use `.link`. Colour alone doesn't mark a link.
 - Numbers use `tabular-nums` and are right-aligned in tables. Monospace is for codes and times.
+- Running text stops at about 75 characters a line: `max-w-measure`, not `max-w-prose`, which is too wide in Geist.
 - Text is at least 12px, and at least 4.5:1 on its background in both themes.
+- The edge of a field is `border-field`, 3:1 on its surface. Other hairlines are `border-border` or `border-input`.
 - Focus rings come from the base styles. Don't add `outline-none`: in Tailwind 4 it also cancels
   `focus-visible:outline-*` on the same element.
 
 ## Motion
 
 - Numbers, results and headings are right on the first paint. Nothing counts up, fades in or waits for a scroll.
-- Only colour changes on hover, menus opening, and a spinner while something loads. CSS, under 200ms.
-- Moving to a raider and back jumps; it doesn't scroll smoothly.
+- Only colour changes on hover, menus opening, and a spinner or a placeholder's shimmer while something loads.
+  CSS, under 200ms except while loading.
+- Moving to a raider and back jumps; it doesn't scroll smoothly. Scroll to something that isn't sticky: a pinned
+  bar is always "in view", so the browser stays where it is.
 
 ## Words
 

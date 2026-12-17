@@ -30,7 +30,7 @@ export default function GuidesIndex() {
           <li key={g.slug}>
             <Link href={guidePath(g)} className="group block space-y-1 py-5">
               <h2 className="text-heading underline-offset-4 group-hover:underline">{g.title}</h2>
-              <p className="max-w-prose leading-relaxed text-muted-foreground">{g.description}</p>
+              <p className="max-w-measure leading-relaxed text-muted-foreground">{g.description}</p>
             </Link>
           </li>
         ))}

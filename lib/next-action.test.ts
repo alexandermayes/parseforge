@@ -12,15 +12,16 @@ const suggestion = (over: Partial<ImprovementSuggestion>): ImprovementSuggestion
 
 const gap = suggestion({ category: "dps", title: "Significant DPS gap" });
 
-function data(suggestions: ImprovementSuggestion[], missing: string[] = []) {
+function data(suggestions: ImprovementSuggestion[], missing: string[] = [], gameVersion = "tbc") {
   return {
+    gameVersion,
     suggestions,
     gear: {
       slots: missing.map((slotName, slot) => ({ slot, slotName, missingEnchant: true })),
       missingEnchants: missing.length,
     },
     casts: { casts: [], playerActiveTime: 18.94, topActiveTime: 43.6 },
-  } as unknown as Pick<AnalysisResult, "suggestions" | "gear" | "casts">;
+  } as unknown as Pick<AnalysisResult, "suggestions" | "gear" | "casts" | "gameVersion">;
 }
 
 describe("nextAction", () => {
@@ -56,8 +57,19 @@ describe("nextAction", () => {
     expect(action?.detail).toContain("You cast 18.9 times a minute. The top players average 43.6.");
   });
 
-  it("uses the engine's own words for advice it doesn't reword", () => {
+  it("asks for both elixirs only where one isn't enough", () => {
+    const flask = suggestion({ category: "consumables", title: "No flask or elixir detected" });
+    expect(nextAction(data([flask]))?.title).toBe("Use a flask or both elixirs before the pull");
+    expect(nextAction(data([flask], [], "vanilla"))?.title).toBe("Use a flask or an elixir before the pull");
+  });
+
+  it("turns high overheal into something to do, and keeps the numbers", () => {
     const overheal = suggestion({ category: "healing", title: "High overheal", description: "45% vs 20%." });
-    expect(nextAction(data([overheal]))).toMatchObject({ title: "High overheal", detail: "45% vs 20%." });
+    expect(nextAction(data([overheal]))).toMatchObject({ title: "Cut your overhealing", detail: "45% vs 20%." });
+  });
+
+  it("uses the engine's own words for advice it doesn't reword", () => {
+    const other = suggestion({ category: "healing", title: "Something new", description: "Why." });
+    expect(nextAction(data([other]))).toMatchObject({ title: "Something new", detail: "Why." });
   });
 });

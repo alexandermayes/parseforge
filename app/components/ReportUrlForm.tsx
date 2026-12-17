@@ -19,12 +19,15 @@ export default function ReportUrlForm({
   destination = "report",
   initialUrl = "",
   compact = false,
+  failed,
 }: {
   /** Where the link opens: the raid or raider it names, or straight on the audit. */
   destination?: "report" | "audit";
   initialUrl?: string;
   /** Only the field, for places that have already explained it. */
   compact?: boolean;
+  /** The report on screen that didn't load. Sending the same link again retries it. */
+  failed?: { code: string; retry: () => void };
 }) {
   const inputId = useId();
   const hintId = useId();
@@ -57,6 +60,9 @@ export default function ReportUrlForm({
       has_fight: !!parsed.fightId,
       has_source: !!parsed.sourceId,
     });
+
+    // Opening the page we're already on does nothing.
+    if (failed?.code === parsed.code && !parsed.fightId && !parsed.sourceId) return failed.retry();
 
     const query = withParams("", {
       fight: parsed.fightId || null,
@@ -91,7 +97,7 @@ export default function ReportUrlForm({
             readOnly={opening}
             className="h-12 text-base sm:flex-1"
           />
-          <Button type="submit" size="lg" aria-disabled={opening} className="sm:w-40">
+          <Button type="submit" size="lg" variant={failed ? "outline" : "default"} aria-disabled={opening} className="sm:w-40">
             {opening ? "Opening…" : "Analyze report"}
           </Button>
         </div>
@@ -107,7 +113,7 @@ export default function ReportUrlForm({
 
       {!compact && (
         <>
-          <p id={hintId} className="text-sm leading-relaxed text-muted-foreground">
+          <p id={hintId} className="max-w-measure text-sm leading-relaxed text-muted-foreground">
             It looks like <span className="font-mono text-xs break-all text-foreground">{EXAMPLE_URL}</span>. The code on
             its own works too, for {SUPPORTED_GAMES_TEXT}.
           </p>

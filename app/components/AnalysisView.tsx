@@ -88,7 +88,7 @@ export default function AnalysisView({
           <h3 id="details-heading" ref={detailsRef} tabIndex={-1} className="w-fit rounded-sm text-heading">
             The numbers behind it
           </h3>
-          {basis && <p className="max-w-prose text-sm text-muted-foreground">{basis}</p>}
+          {basis && <p className="max-w-measure text-sm text-muted-foreground">{basis}</p>}
         </div>
 
         <Tabs value={section} onValueChange={(v) => setSection(v as PlayerSection)} activationMode="manual">
@@ -127,7 +127,7 @@ export default function AnalysisView({
           </TabsContent>
 
           <TabsContent value="buffs">
-            <BuffUptimeComparison data={data.buffs} gameVersion={data.gameVersion} />
+            <BuffUptimeComparison data={data.buffs} consumables={data.consumables} gameVersion={data.gameVersion} />
           </TabsContent>
 
           <TabsContent value="casts">

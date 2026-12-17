@@ -39,6 +39,12 @@ const GUIDES = [
 ];
 
 /** Where the roster was when a raider was opened from it. */
+const LOADED: Record<ReportTab, string> = {
+  raid: "Raid loaded",
+  player: "Result loaded",
+  cla: "Audit loaded",
+};
+
 interface RosterPlace {
   scrollY: number;
   sourceId: number;
@@ -105,7 +111,9 @@ export default function AnalyzeClient({
     if (!heading || !focusPlayer.current) return;
     focusPlayer.current = false;
     heading.focus({ preventScroll: true });
-    heading.scrollIntoView({ block: "start", behavior: "instant" });
+    // Their bar is sticky, so it can already be in view with the result scrolled
+    // past above it. The panel it sits in isn't.
+    heading.closest('[role="tabpanel"]')?.scrollIntoView({ block: "start", behavior: "instant" });
   }, []);
 
   const openTab = useCallback((next: ReportTab, changes: Record<string, number | null> = {}) => {
@@ -212,13 +220,17 @@ export default function AnalyzeClient({
           )}
         </div>
         {report ? (
-          <p className="text-sm text-muted-foreground">
-            {getGameVersion(report.gameVersion).label} &middot; {report.zone} &middot; by {report.owner} &middot;{" "}
+          // One line whatever the font, or the page jumps when the font arrives.
+          <p className="flex gap-x-1 text-sm text-muted-foreground">
+            <span className="truncate">
+              {getGameVersion(report.gameVersion).label} &middot; {report.zone} &middot; by {report.owner}
+            </span>
+            <span aria-hidden>&middot;</span>
             <a
               href={buildLogsUrl(report.gameVersion, reportCode)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 whitespace-nowrap underline underline-offset-2 hover:text-foreground"
+              className="inline-flex shrink-0 items-center gap-1 underline underline-offset-2 hover:text-foreground"
             >
               Warcraft Logs
               <ExternalLink aria-hidden className="size-3" />
@@ -242,6 +254,7 @@ export default function AnalyzeClient({
             <ReportUrlForm
               initialUrl={`https://www.warcraftlogs.com/reports/${reportCode}`}
               destination={tab === "cla" ? "audit" : "report"}
+              failed={{ code: reportCode, retry }}
               compact
             />
           </div>
@@ -333,8 +346,10 @@ export default function AnalyzeClient({
                 {/* Every tab loads by itself; this only asks again. */}
                 <Button
                   variant="outline"
-                  onClick={active.run}
-                  disabled={active.loading || raiderAbsent}
+                  // Disabling it while it loads would drop the keyboard's place.
+                  onClick={active.loading ? undefined : active.run}
+                  aria-disabled={active.loading || undefined}
+                  disabled={raiderAbsent}
                   title="Ask Warcraft Logs for this again"
                   className="h-11 w-11 px-0 has-[>svg]:px-0 sm:h-10 sm:w-auto sm:px-3 sm:has-[>svg]:px-3"
                 >
@@ -356,6 +371,12 @@ export default function AnalyzeClient({
           {/* One reserved ad box for all three tabs. It shows as soon as the
               page does, so it never pushes the tab body down later (D-02, D-06). */}
           {report && <AdSlot id="analyze-mid" />}
+
+          {/* Always there, because a live region added along with its text often
+              isn't read out. */}
+          <p role="status" className="sr-only">
+            {active.data && !active.loading ? `${LOADED[tab]}${pullText ? `: ${pullText}` : ""}.` : ""}
+          </p>
 
           {/* Stays mounted once opened, so its sort and scroll position are
               still there when someone comes back from a raider. */}
@@ -381,12 +402,17 @@ export default function AnalyzeClient({
             )}
           </TabsContent>
 
-          <TabsContent value="player" className="space-y-5">
+          {/* The page's scroll padding leaves room for the pinned bar, which this
+              panel brings with it. */}
+          <TabsContent
+            value="player"
+            className="scroll-mt-[calc(var(--pinned-height)*-1-1rem)] space-y-5"
+          >
             {source === null ? (
               raid.error && !raid.loading ? (
                 <LoadError error={raid.error} onRetry={raid.run} />
               ) : raid.data ? (
-                <PlayerQuickGrid players={raid.data.players} onPlayerClick={openPlayer} />
+                <PlayerQuickGrid players={raid.data.players} gameVersion={raid.data.gameVersion} onPlayerClick={openPlayer} />
               ) : (
                 <LoadingStatus>Loading the roster.</LoadingStatus>
               )
@@ -394,7 +420,7 @@ export default function AnalyzeClient({
               <>
                 <div
                   data-pinned
-                  className="sticky top-(--header-height) z-40 -mx-4 flex h-11 items-center gap-2 border-b border-border bg-background px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
+                  className="sticky top-(--header-height) z-40 -mx-4 flex h-11 items-center gap-2 border-b border-border bg-background px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0"
                 >
                   <Button
                     variant="ghost"

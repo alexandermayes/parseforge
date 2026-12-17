@@ -66,7 +66,7 @@ export default function AbilityPriorityHeatmap({
         <CardTitle>What top players lean on</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <p className="max-w-prose text-sm text-muted-foreground">
+        <p className="max-w-measure text-sm text-muted-foreground">
           Each ability&apos;s share of the total, in the order top players rely on it.
         </p>
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">

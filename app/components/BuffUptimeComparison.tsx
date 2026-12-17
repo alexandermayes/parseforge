@@ -1,18 +1,32 @@
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { BuffAnalysis } from "@/lib/wcl-types";
+import { BuffAnalysis, type AnalysisResult } from "@/lib/wcl-types";
 import SpellLink, { buildRankedNames } from "./SpellLink";
-import type { GameVersionId } from "@/lib/game-versions";
+import { flaskWords, type GameVersionId } from "@/lib/game-versions";
 import { useWowheadTooltips } from "@/lib/use-wowhead";
 import { useMemo } from "react";
 import ComparisonBar, { ComparisonLegend } from "./ComparisonBar";
 
-export default function BuffUptimeComparison({ data, gameVersion }: { data: BuffAnalysis; gameVersion: GameVersionId }) {
+export default function BuffUptimeComparison({
+  data,
+  consumables,
+  gameVersion,
+}: {
+  data: BuffAnalysis;
+  consumables: AnalysisResult["consumables"];
+  gameVersion: GameVersionId;
+}) {
   useWowheadTooltips([data]);
   const rankedNames = useMemo(() => buildRankedNames(data.buffs), [data.buffs]);
 
   const { missingBuffs, lowUptimeBuffs } = data;
+  const flask = flaskWords(gameVersion);
+  const prep = [
+    { label: `${flask[0].toUpperCase()}${flask.slice(1)}`, value: consumables.flask },
+    { label: "Food", value: consumables.food },
+    { label: "Weapon buff", value: consumables.weaponEnhancement },
+  ].filter(({ value }) => value !== null);
 
   return (
     <Card>
@@ -20,6 +34,16 @@ export default function BuffUptimeComparison({ data, gameVersion }: { data: Buff
         <CardTitle>Buff uptime</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
+        <ul aria-label="Prep on this pull" className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+          {prep.map(({ label, value }) => (
+            <li key={label}>
+              {label}:{" "}
+              <span className={value ? "text-muted-foreground" : "font-medium text-status-bad"}>
+                {value ? "Yes" : "No"}
+              </span>
+            </li>
+          ))}
+        </ul>
         {data.buffs.length === 0 ? (
           <p className="text-sm text-muted-foreground">This log has no buffs to compare on this pull.</p>
         ) : (

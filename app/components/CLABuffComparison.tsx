@@ -3,15 +3,11 @@
 import { Fragment, useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import type { CLAConsumableDetail, CLAConsumableRow, CLAFightMeta, CLAPlayerResult } from "@/lib/cla-types";
-import { classColor, ROLE_SORT_ORDER } from "@/lib/constants";
+import { classColor } from "@/lib/constants";
 import { cn } from "@/lib/utils";
+import { uptimeColor } from "./CLABuffTable";
 import ScrollTable, { STICKY_COLUMN, STICKY_HEAD } from "./ScrollTable";
-
-function uptimeColor(pct: number): string {
-  if (pct >= 95) return "text-muted-foreground";
-  if (pct > 0) return "font-medium text-status-warn";
-  return "font-medium text-status-bad";
-}
+import SortableTableHead, { type SortState } from "./SortableTableHead";
 
 const withUptime = ({ spellName, uptimePercent }: CLAConsumableDetail) =>
   `${spellName} (${uptimePercent.toFixed(0)}%)`;
@@ -26,6 +22,12 @@ function describeConsumables(c: CLAConsumableRow): string {
   ].join(", ");
 }
 
+/** Null when the raider took part in none of the kills. */
+function averageUptime({ fightData }: CLAPlayerResult): number | null {
+  if (fightData.length === 0) return null;
+  return fightData.reduce((sum, fd) => sum + fd.consumables.averageUptime, 0) / fightData.length;
+}
+
 /** Every raider's consumables, kill by kill. */
 export default function CLABuffComparison({
   players,
@@ -35,44 +37,57 @@ export default function CLABuffComparison({
   fights: CLAFightMeta[];
 }) {
   const [openId, setOpenId] = useState<number | null>(null);
-  const sortedPlayers = useMemo(
-    () =>
-      [...players].sort(
-        (a, b) => ROLE_SORT_ORDER[a.role] - ROLE_SORT_ORDER[b.role] || a.name.localeCompare(b.name),
-      ),
-    [players],
-  );
-  const head = `${STICKY_HEAD} h-11 px-3 py-2 align-bottom text-xs leading-tight font-medium text-muted-foreground`;
+  // Lowest first: the raiders to talk to.
+  const [sort, setSort] = useState<SortState<"name" | "average">>({ key: "average", dir: "asc" });
+  const rows = useMemo(() => {
+    const direction = sort.dir === "asc" ? 1 : -1;
+    return players
+      .map((player) => ({ player, average: averageUptime(player) }))
+      .sort((a, b) => {
+        const byName = a.player.name.localeCompare(b.player.name);
+        if (sort.key === "name") return direction * byName;
+        // No data is neither good nor bad, so it stays at the end.
+        if (a.average === null || b.average === null) {
+          return Number(a.average === null) - Number(b.average === null) || byName;
+        }
+        return direction * (a.average - b.average) || byName;
+      });
+  }, [players, sort]);
+  const head = `${STICKY_HEAD} h-11 px-3 py-2 text-xs leading-tight font-medium text-muted-foreground`;
 
   return (
     <div className="space-y-3">
-      <p className="max-w-prose text-sm text-muted-foreground">
+      <p className="max-w-measure text-sm text-muted-foreground">
         How much of each kill a raider&apos;s consumables were up. A dash means they weren&apos;t in it. Open a raider
         to see what they used.
       </p>
       <ScrollTable label="Consumable uptime on each boss kill" contained>
         <thead>
           <tr>
-            <th scope="col" className={cn(head, "left-0 z-30 min-w-36 text-left")}>
-              Raider
-            </th>
+            <SortableTableHead
+              label="Raider"
+              sortKey="name"
+              sort={sort}
+              onSort={setSort}
+              className="left-0 z-30 min-w-36"
+            />
             {fights.map((fight) => (
               <th key={fight.id} scope="col" className={cn(head, "min-w-20 text-right")}>
                 {fight.name}
               </th>
             ))}
-            <th scope="col" className={cn(head, "text-right")}>
-              Average
-            </th>
+            <SortableTableHead
+              label="Average"
+              sortKey="average"
+              sort={sort}
+              onSort={setSort}
+              align="right"
+            />
           </tr>
         </thead>
         <tbody>
-          {sortedPlayers.map((player) => {
+          {rows.map(({ player, average }) => {
             const { fightData } = player;
-            const average =
-              fightData.length > 0
-                ? fightData.reduce((sum, fd) => sum + fd.consumables.averageUptime, 0) / fightData.length
-                : null;
             const open = openId === player.sourceId;
             return (
               <Fragment key={player.sourceId}>

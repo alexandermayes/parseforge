@@ -121,7 +121,7 @@ export default function TbcAuditPage() {
         <h1 className="text-3xl font-semibold tracking-tight text-balance">
           WoW TBC Raid Audit
         </h1>
-        <p className="max-w-prose text-lg leading-relaxed text-muted-foreground">
+        <p className="max-w-measure text-lg leading-relaxed text-muted-foreground">
           Paste a Warcraft Logs report URL and ParseForge audits every raider in
           it — missing enchants, empty gem sockets, flasks, food buffs, weapon
           oils, raid buffs, and unspent talent points. Free, no account, no
@@ -134,7 +134,7 @@ export default function TbcAuditPage() {
         <h2 className="text-xl font-semibold tracking-tight">
           Gear checks
         </h2>
-        <p className="max-w-prose leading-relaxed text-muted-foreground">
+        <p className="max-w-measure leading-relaxed text-muted-foreground">
           Gear is read from the combat log itself, so it reflects what each
           raider actually had on during the pull — not what they were wearing
           when they last logged out.
@@ -155,7 +155,7 @@ export default function TbcAuditPage() {
         <h2 className="text-xl font-semibold tracking-tight">
           How to audit your TBC raid
         </h2>
-        <ol className="max-w-prose list-decimal space-y-2 pl-5 leading-relaxed text-muted-foreground">
+        <ol className="max-w-measure list-decimal space-y-2 pl-5 leading-relaxed text-muted-foreground">
           <li>Upload your raid night to Warcraft Logs as usual.</li>
           <li>
             Paste the report URL into the box above. It opens on the{" "}
@@ -167,7 +167,7 @@ export default function TbcAuditPage() {
             through what came back.
           </li>
         </ol>
-        <p className="max-w-prose leading-relaxed text-muted-foreground">
+        <p className="max-w-measure leading-relaxed text-muted-foreground">
           Findings are ordered by severity, so missing enchants surface above
           cosmetic notes. A raid of 25 usually has a handful of genuine problems
           buried in it, and they tend to be the same two or three people every

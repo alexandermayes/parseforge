@@ -1,4 +1,17 @@
-import type { ReactNode } from "react";
+"use client";
+
+import type { FocusEvent, ReactNode } from "react";
+
+/** Tabbing backwards stops a cell under the fixed first column. Bring it out. */
+function uncoverFocused({ currentTarget: box, target }: FocusEvent<HTMLElement>) {
+  requestAnimationFrame(() => {
+    const cell = target.closest("th, td");
+    const fixed = box.querySelector("thead th");
+    if (!cell || !fixed || cell.matches(":first-child")) return;
+    const covered = fixed.getBoundingClientRect().right - cell.getBoundingClientRect().left;
+    if (covered > 0) box.scrollLeft -= covered;
+  });
+}
 
 /**
  * A table that may be wider than the screen. It scrolls inside its own box,
@@ -21,6 +34,7 @@ export default function ScrollTable({
       aria-label={label}
       tabIndex={0}
       data-contained={contained || undefined}
+      onFocus={uncoverFocused}
       className={`group/scroll scroll-x relative max-h-[80svh] overflow-y-auto scroll-pt-11 rounded-lg border border-border ${
         contained ? "" : "xl:max-h-none xl:overflow-visible"
       }`}

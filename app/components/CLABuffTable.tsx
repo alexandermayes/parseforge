@@ -45,9 +45,9 @@ function compareRows(a: Row, b: Row, key: SortKey): number {
   return SORT_VALUE[key](a.consumables) - SORT_VALUE[key](b.consumables);
 }
 
-/** Only what falls short gets a colour. */
-function uptimeColor(pct: number): string {
-  if (pct >= 99.5) return "text-muted-foreground";
+/** Only what falls short gets a colour, at the same point in both consumables tables. */
+export function uptimeColor(pct: number): string {
+  if (pct >= 95) return "text-muted-foreground";
   if (pct > 0) return "font-medium text-status-warn";
   return "font-medium text-status-bad";
 }
@@ -203,7 +203,7 @@ export default function CLABuffTable({
   return (
     <div className="space-y-5">
       <div className="space-y-3">
-        <p className="max-w-prose text-sm text-muted-foreground">
+        <p className="max-w-measure text-sm text-muted-foreground">
           How much of the {averaged ? "time" : "pull"} each one was up. A dash means a flask or an elixir already covers
           it.
         </p>

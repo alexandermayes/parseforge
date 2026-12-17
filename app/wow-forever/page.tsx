@@ -99,7 +99,7 @@ export default function WowForeverPage() {
         <h1 className="text-3xl font-semibold tracking-tight text-balance">
           WoW Forever Log Analyzer
         </h1>
-        <p className="max-w-prose text-lg leading-relaxed text-muted-foreground">
+        <p className="max-w-measure text-lg leading-relaxed text-muted-foreground">
           Paste a WoW Forever report from Warcraft Logs. See how you compare with
           the top-ranked players of your spec, and what your raid forgot: enchants,
           flasks, food, weapon buffs and talent points. Free, no account, no addon.
@@ -124,7 +124,7 @@ export default function WowForeverPage() {
                   {raid.bosses.length === 1 ? "boss" : "bosses"}
                 </span>
               </div>
-              <p className="max-w-prose leading-relaxed text-muted-foreground">
+              <p className="max-w-measure leading-relaxed text-muted-foreground">
                 {raid.bosses.map((boss) => boss.name).join(" · ")}
               </p>
             </div>
@@ -134,7 +134,7 @@ export default function WowForeverPage() {
 
       <section className="space-y-5">
         <h2 className="text-xl font-semibold tracking-tight">Gear checks</h2>
-        <p className="max-w-prose leading-relaxed text-muted-foreground">
+        <p className="max-w-measure leading-relaxed text-muted-foreground">
           Gear is read from the combat log, so it is what each raider had on during
           the pull, not what they were wearing when they logged out. WoW Forever has
           no gem sockets, so ParseForge never asks for any.
@@ -153,7 +153,7 @@ export default function WowForeverPage() {
         <h2 className="text-xl font-semibold tracking-tight">
           How to analyze a WoW Forever raid
         </h2>
-        <ol className="max-w-prose list-decimal space-y-2 pl-5 leading-relaxed text-muted-foreground">
+        <ol className="max-w-measure list-decimal space-y-2 pl-5 leading-relaxed text-muted-foreground">
           <li>Upload your raid night to Warcraft Logs as usual.</li>
           <li>Paste the report URL into the box above and pick a boss.</li>
           <li>

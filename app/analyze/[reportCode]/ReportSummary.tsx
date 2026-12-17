@@ -34,7 +34,7 @@ export default function ReportSummary({
         <h2 id="summary-heading" className="text-heading">
           {reportPageTitle(meta)}
         </h2>
-        <p className="max-w-prose leading-relaxed text-muted-foreground">
+        <p className="max-w-measure leading-relaxed text-muted-foreground">
           Performance analysis of <span className="text-foreground">{reportSubject(meta)}</span>, logged by {meta.owner}
           . This report covers {pulls.length} boss {pulls.length === 1 ? "pull" : "pulls"}
           {pulls.length > 0 && (

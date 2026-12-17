@@ -66,13 +66,13 @@ export default function Home() {
 
       <section aria-labelledby="games" className="space-y-6 border-t border-border pt-10">
         <h2 id="games" className="text-xl font-semibold tracking-tight">
-          Choose your game
+          Works with your game
         </h2>
         <ul className="grid gap-x-10 gap-y-8 md:grid-cols-3">
           {GAMES.map(({ href, title, body, link }) => (
             <li key={href} className="space-y-2">
               <h3 className="font-medium">{title}</h3>
-              <p className="max-w-prose leading-relaxed text-muted-foreground">{body}</p>
+              <p className="max-w-measure leading-relaxed text-muted-foreground">{body}</p>
               <Link href={href} className="link inline-flex min-h-9 items-center">
                 {link}
               </Link>
@@ -84,7 +84,7 @@ export default function Home() {
       <div className="grid gap-x-14 gap-y-12 border-t border-border pt-10 lg:grid-cols-2">
         <section className="space-y-3">
           <h2 className="text-xl font-semibold tracking-tight">What is ParseForge?</h2>
-          <p className="max-w-prose leading-relaxed text-muted-foreground">
+          <p className="max-w-measure leading-relaxed text-muted-foreground">
             ParseForge analyzes your Warcraft Logs reports and compares your performance against top-ranked players on
             every boss fight. Paste any WoW Forever or WoW Classic report URL to get a full performance breakdown: DPS
             percentile, gear audit, consumable tracking, buff uptime, talent comparison, and cast efficiency.
@@ -93,7 +93,7 @@ export default function Home() {
 
         <section className="space-y-3">
           <h2 className="text-xl font-semibold tracking-tight">How It Works</h2>
-          <ol className="max-w-prose list-decimal space-y-2 pl-5 leading-relaxed text-muted-foreground">
+          <ol className="max-w-measure list-decimal space-y-2 pl-5 leading-relaxed text-muted-foreground">
             <li>Paste a Warcraft Logs report URL.</li>
             <li>Select a boss fight and your character.</li>
             <li>See your percentile, gear audit and buff tracking for that pull.</li>

@@ -11,7 +11,7 @@ type Severity = CLAClassBuff["severity"];
 const SEVERITY: Record<Severity, { icon: LucideIcon; text: string; label: string }> = {
   missing: { icon: X, text: "text-status-bad", label: "Missing" },
   warning: { icon: TriangleAlert, text: "text-status-warn", label: "Check this one" },
-  unknown: { icon: CircleHelp, text: "text-muted-foreground", label: "Not in the log" },
+  unknown: { icon: CircleHelp, text: "text-muted-foreground", label: "Not recorded" },
   ok: { icon: Check, text: "text-muted-foreground", label: "Had it" },
 };
 const ORDER: Severity[] = ["missing", "warning", "unknown", "ok"];
@@ -28,15 +28,37 @@ function Summary({ buffs }: { buffs: CLAClassBuff[] }) {
   const names = (list: CLAClassBuff[]) => list.map((b) => b.buffFamily).join(", ");
   return (
     <>
-      {missing.length > 0 && <span className="block text-status-bad">Missing {names(missing)}</span>}
-      {warning.length > 0 && <span className="block text-status-warn">Check {names(warning)}</span>}
+      {missing.length > 0 &&
+        <span className="block">
+          <span className="font-medium text-status-bad">Missing</span> {names(missing)}
+        </span>
+      }
+      {warning.length > 0 &&
+        <span className="block">
+          <span className="font-medium text-status-warn">Check</span> {names(warning)}
+        </span>
+      }
       {unknown.length > 0 && (
         <span className="block text-muted-foreground">
-          {unknown.length} {unknown.length === 1 ? "buff" : "buffs"} not in the log
+          {unknown.length} {unknown.length === 1 ? "buff" : "buffs"} not recorded
         </span>
       )}
     </>
   );
+}
+
+/** Buffs the raid was short of, which one caster fixes, not each raider. */
+function missingAcrossRaid(players: CLAPlayerResult[]): { name: string; missing: number; of: number }[] {
+  const counts = new Map<string, { missing: number; of: number }>();
+  for (const { buffFamily, severity } of players.flatMap((p) => p.classBuffs)) {
+    if (severity === "unknown") continue;
+    const count = counts.get(buffFamily) ?? { missing: 0, of: 0 };
+    counts.set(buffFamily, { missing: count.missing + (severity === "missing" ? 1 : 0), of: count.of + 1 });
+  }
+  return [...counts]
+    .map(([name, count]) => ({ name, ...count }))
+    .filter(({ missing }) => missing > 1)
+    .sort((a, b) => b.missing - a.missing || a.name.localeCompare(b.name));
 }
 
 export default function CLAClassBuffs({
@@ -57,6 +79,8 @@ export default function CLAClassBuffs({
       .sort((a, b) => issues(b) - issues(a) || a.name.localeCompare(b.name));
   }, [players]);
 
+  const raidWide = useMemo(() => missingAcrossRaid(withBuffs), [withBuffs]);
+
   if (withBuffs.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
@@ -67,11 +91,28 @@ export default function CLAClassBuffs({
 
   return (
     <div className="space-y-3">
-      <p className="max-w-prose text-sm text-muted-foreground">
+      <p className="max-w-measure text-sm text-muted-foreground">
         The class buffs each raider had, with the most missing first.
         {!recordsPrePullBuffs &&
           ` ${label} logs leave out most raid buffs cast before the pull, so a buff that isn't in the log isn't counted as missing.`}
       </p>
+      {raidWide.length > 0 && (
+        <section aria-labelledby="raid-wide-heading" className="surface-card space-y-2 p-4 sm:p-5">
+          <h3 id="raid-wide-heading" className="text-heading">
+            Missing on more than one raider
+          </h3>
+          <ul className="divide-y divide-border text-sm">
+            {raidWide.map(({ name, missing, of }) => (
+              <li key={name} className="flex justify-between gap-3 py-2 last:pb-0">
+                <span className="font-medium">{name}</span>
+                <span className="shrink-0 text-muted-foreground tabular-nums">
+                  {missing} of {of} raiders
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <AccordionList>
         {withBuffs.map((player) => {
           const expanded = expandedPlayer === player.sourceId;
