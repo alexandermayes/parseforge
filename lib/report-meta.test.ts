@@ -161,6 +161,16 @@ describe("getReportMeta", () => {
     expect(serverMock.after).not.toHaveBeenCalled();
   });
 
+  it("opens an anonymous report but never lists it in the sitemap or on the homepage", async () => {
+    wclClientMock.wclQuery.mockResolvedValueOnce({ reportData: { report: makeReport() } });
+
+    const result = await getReportMeta("a:VALIDCODE0001");
+
+    expect(result.status).toBe("ok");
+    expect(wclClientMock.wclQuery).toHaveBeenLastCalledWith(expect.anything(), { code: "a:VALIDCODE0001" });
+    expect(kvCacheMock.recordRecentReport).not.toHaveBeenCalled();
+  });
+
   it("returns not_found for a malformed code without calling wclQuery", async () => {
     const result = await getReportMeta("bad code!");
 
@@ -170,6 +180,13 @@ describe("getReportMeta", () => {
 });
 
 describe("announceAnalyzeRender", () => {
+  it("never announces an anonymous report", async () => {
+    await announceAnalyzeRender("a:VALIDCODE0001", makeReport());
+
+    expect(serverMock.connection).toHaveBeenCalledTimes(1);
+    expect(serverMock.after).not.toHaveBeenCalled();
+  });
+
   it("does not register an after() callback until connection() resolves; the registered callback calls maybeAnnounceReport exactly once with the same report reference", async () => {
     let resolveConnection!: () => void;
     const deferred = new Promise<void>((resolve) => {

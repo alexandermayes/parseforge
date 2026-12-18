@@ -307,7 +307,7 @@ export function generateSuggestions(
       category: metricCategory,
       priority: "high",
       title: `Significant ${metricLabel} gap`,
-      description: `Your ${metricLabel} is ${dps.gapToMedian}% below ${benchmark} for this encounter. Focus on the suggestions below to close this gap.`,
+      description: `Your ${metricLabel} is ${dps.gapToMedian}% below ${benchmark}.`,
       estimatedImpact: `+${Math.round(dps.medianDps - dps.playerDps)} ${metricLabel} to reach that median`,
     });
   } else if (dps.gapToMedian > 5) {
@@ -315,7 +315,7 @@ export function generateSuggestions(
       category: metricCategory,
       priority: "medium",
       title: `Moderate ${metricLabel} gap`,
-      description: `Your ${metricLabel} is ${dps.gapToMedian}% below ${benchmark}. Small optimizations can close this gap.`,
+      description: `Your ${metricLabel} is ${dps.gapToMedian}% below ${benchmark}.`,
     });
   }
 
@@ -325,7 +325,7 @@ export function generateSuggestions(
       category: "gear",
       priority: gear.missingEnchants > 3 ? "high" : "medium",
       title: `${gear.missingEnchants} missing enchant${gear.missingEnchants > 1 ? "s" : ""}`,
-      description: `Enchant all available slots. Missing: ${gear.slots
+      description: `Missing on: ${gear.slots
         .filter((s) => s.missingEnchant)
         .map((s) => s.slotName)
         .join(", ")}.`,
@@ -339,8 +339,8 @@ export function generateSuggestions(
       priority: "high",
       title: "No flask or elixir detected",
       description: getGameVersion(gameVersion).splitsElixirs
-        ? "Use a flask, or a battle and a guardian elixir together, for every pull. This is free throughput."
-        : "Use a flask or an elixir for every pull. This is free throughput.",
+        ? "A flask, or a battle and a guardian elixir together."
+        : "The log shows neither on this pull.",
     });
   }
   if (!consumables.food) {
@@ -348,7 +348,7 @@ export function generateSuggestions(
       category: "consumables",
       priority: "high",
       title: "No food buff detected",
-      description: "Eat stat food before every pull. Even basic food provides a meaningful stat boost.",
+      description: "Even cheap stat food helps.",
     });
   }
   if (consumables.weaponEnhancement === false) {
@@ -356,7 +356,7 @@ export function generateSuggestions(
       category: "consumables",
       priority: "medium",
       title: "No weapon enhancement detected",
-      description: "Apply an oil, sharpening stone, weightstone or your class's own weapon buff before the pull.",
+      description: "An oil, sharpening stone, weightstone or your class's own weapon buff.",
     });
   }
 
@@ -373,7 +373,7 @@ export function generateSuggestions(
       priority: "high",
       title: "Low active time (ABC: Always Be Casting)",
       description:
-        "Your overall casts per minute is significantly lower than top players. Reduce idle time, pre-position for mechanics, and keep your GCD rolling.",
+        "You cast less often than the top players. Move early for mechanics and fill the gaps between abilities.",
     });
   }
 
@@ -401,7 +401,7 @@ export function generateSuggestions(
         category: "healing",
         priority: overhealRatio >= HEALER_OVERHEAL_HIGH_RATIO ? "high" : "medium",
         title: "High overheal",
-        description: `Your overheal is ${healer.overhealPercent}% vs ${healer.topOverhealPercent}% for top healers. Avoid pre-casting or topping off full-health targets.`,
+        description: `You overheal ${healer.overhealPercent}%. Top healers overheal ${healer.topOverhealPercent}%. Don't pre-cast or top off full-health targets.`,
       });
     }
 
@@ -410,7 +410,7 @@ export function generateSuggestions(
         category: "healing",
         priority: uptimeRatio <= HEALER_UPTIME_HIGH_RATIO ? "high" : "medium",
         title: "Low healing uptime",
-        description: `Your healing uptime is ${healer.activityPercent}% vs ${healer.topActivityPercent}% for top healers. Reduce idle time between casts and react to damage sooner.`,
+        description: `You spend ${healer.activityPercent}% of the fight healing. Top healers spend ${healer.topActivityPercent}%. React to damage sooner and leave shorter gaps between casts.`,
       });
     }
 
@@ -424,7 +424,7 @@ export function generateSuggestions(
         category: "healing",
         priority: dps.gapToTop >= HEALER_HPS_GAP_HIGH_THRESHOLD ? "high" : "medium",
         title: `${metricLabel} gap behind top healers`,
-        description: `Your effective HPS is ${dps.gapToTop}% below top healers (you: ${dps.playerDps}, top: ${dps.topDps}). Your overheal and uptime aren't far enough from theirs to explain it, so look at gear and consumables first.`,
+        description: `${dps.gapToTop}% below top healers (${dps.playerDps} against ${dps.topDps}). Your overheal and uptime don't explain it, so check your gear and consumables first.`,
       });
     }
   }

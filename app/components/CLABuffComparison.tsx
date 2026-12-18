@@ -1,152 +1,159 @@
 "use client";
 
-import { useMemo } from "react";
-import type { CLAPlayerResult, CLAFightMeta, CLAConsumableRow } from "@/lib/cla-types";
-import { classColor, ROLE_SORT_ORDER } from "@/lib/constants";
-import { Button } from "@/components/ui/button";
+import { Fragment, useMemo, useState } from "react";
+import { ChevronRight } from "lucide-react";
+import type { CLAConsumableDetail, CLAConsumableRow, CLAFightMeta, CLAPlayerResult } from "@/lib/cla-types";
+import { classColor } from "@/lib/constants";
+import { cn } from "@/lib/utils";
+import { uptimeColor } from "./CLABuffTable";
+import ScrollTable, { STICKY_COLUMN, STICKY_HEAD } from "./ScrollTable";
+import SortableTableHead, { type SortState } from "./SortableTableHead";
 
-function uptimeColor(pct: number): string {
-  if (pct >= 95) return "bg-status-good/20 text-status-good";
-  if (pct > 0) return "bg-status-warn/20 text-status-warn";
-  return "bg-status-bad/20 text-status-bad";
+const withUptime = ({ spellName, uptimePercent }: CLAConsumableDetail) =>
+  `${spellName} (${uptimePercent.toFixed(0)}%)`;
+
+/** What a raider ran on one kill: "Flask of Supreme Power (100%), no food". */
+function describeConsumables(c: CLAConsumableRow): string {
+  const elixirs = [c.battleElixir, c.guardianElixir].filter((e) => e.present).concat(c.elixirs);
+  const bottles = c.flask.present ? [c.flask] : elixirs;
+  return [
+    bottles.length > 0 ? bottles.map(withUptime).join(", ") : "no flask or elixir",
+    c.food.present ? withUptime(c.food) : "no food",
+  ].join(", ");
 }
 
-function shortFightName(name: string): string {
-  // Shorten boss names for column headers
-  return name.replace(/^(The|Lady|Lord|King|Prince|High) /, "").split(",")[0];
+/** Null when the raider took part in none of the kills. */
+function averageUptime({ fightData }: CLAPlayerResult): number | null {
+  if (fightData.length === 0) return null;
+  return fightData.reduce((sum, fd) => sum + fd.consumables.averageUptime, 0) / fightData.length;
 }
 
-interface Props {
+/** Every raider's consumables, kill by kill. */
+export default function CLABuffComparison({
+  players,
+  fights,
+}: {
   players: CLAPlayerResult[];
   fights: CLAFightMeta[];
-  /** Loads every boss kill in the report; absent when there is only one. */
-  onCheckAllKills?: () => void;
-}
-
-export default function CLABuffComparison({ players, fights, onCheckAllKills }: Props) {
-  const sortedPlayers = useMemo(() => {
-    return [...players].sort((a, b) => {
-      const roleDiff = ROLE_SORT_ORDER[a.role] - ROLE_SORT_ORDER[b.role];
-      if (roleDiff !== 0) return roleDiff;
-      return a.name.localeCompare(b.name);
-    });
-  }, [players]);
-
-  if (fights.length <= 1) {
-    return (
-      <div className="flex flex-col items-center gap-4 py-12 text-center text-muted-foreground">
-        {onCheckAllKills ? (
-          <>
-            <p>Compare consumables from boss to boss across every kill in this report.</p>
-            <Button variant="outline" size="sm" onClick={onCheckAllKills}>
-              Check all boss kills
-            </Button>
-          </>
-        ) : (
-          <p>This report has only one boss kill, so there is nothing to compare across fights.</p>
-        )}
-      </div>
-    );
-  }
+}) {
+  const [openId, setOpenId] = useState<number | null>(null);
+  // Lowest first: the raiders to talk to.
+  const [sort, setSort] = useState<SortState<"name" | "average">>({ key: "average", dir: "asc" });
+  const rows = useMemo(() => {
+    const direction = sort.dir === "asc" ? 1 : -1;
+    return players
+      .map((player) => ({ player, average: averageUptime(player) }))
+      .sort((a, b) => {
+        const byName = a.player.name.localeCompare(b.player.name);
+        if (sort.key === "name") return direction * byName;
+        // No data is neither good nor bad, so it stays at the end.
+        if (a.average === null || b.average === null) {
+          return Number(a.average === null) - Number(b.average === null) || byName;
+        }
+        return direction * (a.average - b.average) || byName;
+      });
+  }, [players, sort]);
+  const head = `${STICKY_HEAD} h-11 px-3 py-2 text-xs leading-tight font-medium text-muted-foreground`;
 
   return (
-    <div className="space-y-4 animate-fade-in">
-      <p className="text-sm text-muted-foreground">
-        Average consumable uptime per player per fight. Hover cells for details.
+    <div className="space-y-3">
+      <p className="flex flex-wrap gap-x-5 text-sm text-muted-foreground">
+        <span>Consumable uptime on each kill</span>
+        <span aria-hidden>— not in that kill</span>
       </p>
-      <div className="overflow-x-auto rounded-lg glass">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="bg-surface-2">
-              <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground sticky left-0 bg-surface-2 z-10 min-w-[140px]">
-                Player
+      <ScrollTable label="Consumable uptime on each boss kill" contained>
+        <thead>
+          <tr>
+            <SortableTableHead
+              label="Raider"
+              sortKey="name"
+              sort={sort}
+              onSort={setSort}
+              className="left-0 z-30 min-w-36"
+            />
+            {fights.map((fight) => (
+              <th key={fight.id} scope="col" className={cn(head, "min-w-20 text-right")}>
+                {fight.name}
               </th>
-              {fights.map((fight) => (
-                <th
-                  key={fight.id}
-                  className="px-2 py-2 text-center text-xs font-medium text-muted-foreground min-w-[70px]"
-                  title={fight.name}
-                >
-                  {shortFightName(fight.name)}
-                </th>
-              ))}
-              <th className="px-3 py-2 text-center text-xs font-medium text-muted-foreground min-w-[60px]">
-                Avg
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {sortedPlayers.map((player) => {
-              const playerColor = classColor(player.className);
-              // Calculate overall average across all fights
-              const overallAvg = player.fightData.length > 0
-                ? player.fightData.reduce((s, fd) => s + fd.consumables.averageUptime, 0) / player.fightData.length
-                : 0;
-
-              return (
-                <tr key={player.sourceId} className="border-t border-border/50 hover:bg-surface-3 transition-interactive">
-                  <td className="px-3 py-1.5 sticky left-0 bg-surface-0 z-10">
-                    <span className="font-medium text-sm" style={{ color: playerColor }}>
-                      {player.name}
-                    </span>
-                  </td>
+            ))}
+            <SortableTableHead
+              label="Average"
+              sortKey="average"
+              sort={sort}
+              onSort={setSort}
+              align="right"
+            />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ player, average }) => {
+            const { fightData } = player;
+            const open = openId === player.sourceId;
+            return (
+              <Fragment key={player.sourceId}>
+                <tr className="group/row hover:bg-surface-2">
+                  <th scope="row" className={`${STICKY_COLUMN} px-2 py-1 text-left font-normal`}>
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      onClick={() => setOpenId(open ? null : player.sourceId)}
+                      className="flex min-h-8 max-w-32 cursor-pointer items-center gap-1 after:absolute after:inset-0 focus-visible:-outline-offset-2 sm:max-w-56"
+                    >
+                      <ChevronRight
+                        aria-hidden
+                        className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")}
+                      />
+                      <span className="truncate font-medium" style={{ color: classColor(player.className) }}>
+                        {player.name}
+                      </span>
+                    </button>
+                  </th>
                   {fights.map((fight) => {
-                    const fd = player.fightData.find((f) => f.fightId === fight.id);
-                    if (!fd) {
-                      return (
-                        <td
-                          key={fight.id}
-                          className="px-2 py-1.5 text-center text-xs text-muted-foreground/50"
-                          title={`Not in the raid for ${fight.name}`}
-                        >
-                          —
-                        </td>
-                      );
-                    }
-                    const uptime = fd.consumables.averageUptime;
-
+                    const uptime = fightData.find((f) => f.fightId === fight.id)?.consumables.averageUptime;
                     return (
-                      <td
-                        key={fight.id}
-                        className={`px-2 py-1.5 text-center font-mono text-xs tabular-nums ${uptimeColor(uptime)}`}
-                        title={buildTooltip(fd.consumables, fight.name)}
-                      >
-                        {uptime.toFixed(0)}%
+                      <td key={fight.id} className="px-3 py-1 text-right tabular-nums">
+                        {uptime === undefined ? (
+                          <span className="text-muted-foreground">
+                            <span aria-hidden>—</span>
+                            <span className="sr-only">Not in this kill</span>
+                          </span>
+                        ) : (
+                          <span className={uptimeColor(uptime)}>{uptime.toFixed(0)}%</span>
+                        )}
                       </td>
                     );
                   })}
-                  <td className={`px-3 py-1.5 text-center font-mono text-xs tabular-nums font-semibold ${uptimeColor(overallAvg)}`}>
-                    {overallAvg.toFixed(0)}%
+                  <td className="px-3 py-1 text-right tabular-nums">
+                    {average === null ? (
+                      <span className="text-muted-foreground">No data</span>
+                    ) : (
+                      <span className={uptimeColor(average)}>{average.toFixed(0)}%</span>
+                    )}
                   </td>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                {open && (
+                  <tr>
+                    <td colSpan={fights.length + 2} className="bg-surface-0 p-0">
+                      <ul className="sticky left-0 w-[min(100%,calc(100vw-2.5rem))] space-y-1 px-4 py-3 text-sm">
+                        {fights.map((fight) => {
+                          const attended = fightData.find((f) => f.fightId === fight.id);
+                          if (!attended) return null;
+                          return (
+                            <li key={fight.id}>
+                              <span className="font-medium">{fight.name}:</span>{" "}
+                              <span className="text-muted-foreground">{describeConsumables(attended.consumables)}</span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
+        </tbody>
+      </ScrollTable>
     </div>
   );
-}
-
-function buildTooltip(consumables: CLAConsumableRow, fightName: string): string {
-  const lines = [fightName];
-  if (consumables.flask.present) {
-    lines.push(`Flask: ${consumables.flask.spellName} (${consumables.flask.uptimePercent.toFixed(0)}%)`);
-  } else if (consumables.elixirs.length > 0) {
-    for (const elixir of consumables.elixirs)
-      lines.push(`${elixir.spellName} (${elixir.uptimePercent.toFixed(0)}%)`);
-  } else if (consumables.battleElixir.present || consumables.guardianElixir.present) {
-    if (consumables.battleElixir.present)
-      lines.push(`Battle: ${consumables.battleElixir.spellName} (${consumables.battleElixir.uptimePercent.toFixed(0)}%)`);
-    if (consumables.guardianElixir.present)
-      lines.push(`Guardian: ${consumables.guardianElixir.spellName} (${consumables.guardianElixir.uptimePercent.toFixed(0)}%)`);
-  } else {
-    lines.push("No flask or elixirs");
-  }
-  if (consumables.food.present) {
-    lines.push(`Food: ${consumables.food.spellName} (${consumables.food.uptimePercent.toFixed(0)}%)`);
-  } else {
-    lines.push("No food buff");
-  }
-  return lines.join("\n");
 }

@@ -113,7 +113,7 @@ export const CLASS_BUFF_FAMILIES: ClassBuffFamily[] = [
     spellIds: new Set([1038, 25895]),
     expectedRoles: [],
     isWarningFor: ["Tank"],
-    warningReason: "Salvation on Tank reduces threat",
+    warningReason: "Lowers a tank's threat",
     versions: ["classic", "tbc"],
   },
   // ── Priest Buffs ──

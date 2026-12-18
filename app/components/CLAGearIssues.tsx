@@ -3,249 +3,164 @@
 import { useMemo, useState } from "react";
 import type { CLAPlayerResult, CLAGearIssue, GearIssueSeverity } from "@/lib/cla-types";
 import { useWowheadTooltips } from "@/lib/use-wowhead";
-import { getGameVersion, toWowheadDomain, type GameVersionId } from "@/lib/game-versions";
-import PlayerAccordionRow from "./PlayerAccordionRow";
+import { getGameVersion, type GameVersionId } from "@/lib/game-versions";
+import ItemLink, { GemLinks } from "./ItemLink";
+import PlayerAccordionRow, { AccordionList } from "./PlayerAccordionRow";
 
-function severityLabel(severity: GearIssueSeverity): string {
-  switch (severity) {
-    case "error": return "CRITICAL";
-    case "warning": return "WARNING";
-    case "info": return "NOTE";
-  }
-}
+const SEVERITIES: GearIssueSeverity[] = ["error", "warning", "info"];
+const SEVERITY: Record<GearIssueSeverity, { label: string; text: string }> = {
+  error: { label: "Critical", text: "text-status-bad" },
+  warning: { label: "Warning", text: "text-status-warn" },
+  info: { label: "Note", text: "text-muted-foreground" },
+};
 
-function severityPillClasses(severity: GearIssueSeverity): string {
-  switch (severity) {
-    case "error": return "badge-bad";
-    case "warning": return "badge-warn";
-    case "info": return "badge-info";
-  }
-}
+const bySeverity = (a: CLAGearIssue, b: CLAGearIssue) =>
+  SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity);
 
-function severityColor(severity: GearIssueSeverity): string {
-  switch (severity) {
-    case "error": return "border-status-bad/30 bg-status-bad/5";
-    case "warning": return "border-status-warn/30 bg-status-warn/5";
-    case "info": return "border-status-info/30 bg-status-info/5";
-  }
-}
-
-const SEVERITY_ORDER: Record<string, number> = { error: 0, warning: 1, info: 2 };
-
-function severityBreakdown(issues: CLAGearIssue[]) {
-  const counts = { error: 0, warning: 0, info: 0 };
-  for (const issue of issues) counts[issue.severity]++;
-  return counts;
-}
-
-function wowheadItemUrl(itemId: number, domain: string): string {
-  return `https://www.wowhead.com/${domain}/item=${itemId}`;
-}
-
-interface GearIssuesProps {
+interface Props {
   players: CLAPlayerResult[];
   gameVersion: GameVersionId;
 }
 
-export function CLAGearIssuesView({ players, gameVersion }: GearIssuesProps) {
+export function CLAGearIssuesView({ players, gameVersion }: Props) {
   const [expandedPlayer, setExpandedPlayer] = useState<number | null>(null);
   useWowheadTooltips([players, expandedPlayer]);
-  const domain = toWowheadDomain(gameVersion);
 
-  const playersWithIssues = useMemo(() => {
-    return players
-      .filter((p) => p.gearIssues.length > 0)
-      .sort((a, b) => {
-        // Sort players by worst severity first, then by issue count
-        const aWorst = Math.min(...a.gearIssues.map((i) => SEVERITY_ORDER[i.severity]));
-        const bWorst = Math.min(...b.gearIssues.map((i) => SEVERITY_ORDER[i.severity]));
-        if (aWorst !== bWorst) return aWorst - bWorst;
-        return b.gearIssues.length - a.gearIssues.length;
-      });
-  }, [players]);
+  const withIssues = useMemo(
+    () =>
+      players
+        .filter((p) => p.gearIssues.length > 0)
+        .map((p) => ({ ...p, gearIssues: [...p.gearIssues].sort(bySeverity) }))
+        // The worst issue first, then whoever has the most of them.
+        .sort((a, b) => bySeverity(a.gearIssues[0], b.gearIssues[0]) || b.gearIssues.length - a.gearIssues.length),
+    [players],
+  );
 
-  if (playersWithIssues.length === 0) {
+  if (!players.some((p) => p.gearSnapshot.some((s) => s.itemId > 0))) {
+    return <p className="text-sm text-muted-foreground">This log doesn&apos;t record anyone&apos;s gear.</p>;
+  }
+  if (withIssues.length === 0) {
     return (
-      <div className="text-center py-12 text-muted-foreground">
-        No gear issues found. Everyone&apos;s enchants{getGameVersion(gameVersion).hasGems && " and gems"} are in order.
-      </div>
+      <p className="text-sm text-muted-foreground">
+        Everyone&apos;s enchants{getGameVersion(gameVersion).hasGems && " and gems"} are in order.
+      </p>
     );
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        {playersWithIssues.length} player{playersWithIssues.length > 1 ? "s" : ""} with gear issues
+        {withIssues.length} of {players.length} raiders have something to fix.
       </p>
-      {playersWithIssues.map((player) => {
-        const counts = severityBreakdown(player.gearIssues);
-        const isExpanded = expandedPlayer === player.sourceId;
-        const sortedIssues = [...player.gearIssues].sort(
-          (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity],
-        );
-        return (
-          <PlayerAccordionRow
-            key={player.sourceId}
-            name={player.name}
-            className={player.className}
-            spec={player.spec}
-            isExpanded={isExpanded}
-            onToggle={() => setExpandedPlayer(isExpanded ? null : player.sourceId)}
-            badges={
-              <>
-                {counts.error > 0 && (
-                  <span className="text-xs font-medium px-1.5 py-0.5 rounded badge-bad">
-                    {counts.error} critical
+      <AccordionList>
+        {withIssues.map((player) => {
+          const expanded = expandedPlayer === player.sourceId;
+          return (
+            <PlayerAccordionRow
+              key={player.sourceId}
+              name={player.name}
+              className={player.className}
+              spec={player.spec}
+              isExpanded={expanded}
+              onToggle={() => setExpandedPlayer(expanded ? null : player.sourceId)}
+              summary={SEVERITIES.map((severity) => {
+                const slots = player.gearIssues.filter((i) => i.severity === severity).map((i) => i.slotName);
+                if (slots.length === 0) return null;
+                return (
+                  <span key={severity} className="block">
+                    <span className={`font-medium ${SEVERITY[severity].text}`}>{SEVERITY[severity].label}:</span>{" "}
+                    {[...new Set(slots)].join(", ")}
                   </span>
-                )}
-                {counts.warning > 0 && (
-                  <span className="text-xs font-medium px-1.5 py-0.5 rounded badge-warn">
-                    {counts.warning} warning
-                  </span>
-                )}
-                {counts.info > 0 && (
-                  <span className="text-xs font-medium px-1.5 py-0.5 rounded badge-info">
-                    {counts.info} note
-                  </span>
-                )}
-              </>
-            }
-          >
-            <div className="divide-y divide-border">
-              {sortedIssues.map((issue, i) => (
-                <div
-                  key={`${issue.slotIndex}-${issue.issueType}-${i}`}
-                  className={`px-3 py-2 flex items-start gap-3 ${severityColor(issue.severity)}`}
-                >
-                  <span className={`text-[10px] font-bold tracking-wide px-1.5 py-0.5 rounded shrink-0 mt-0.5 ${severityPillClasses(issue.severity)}`}>
-                    {severityLabel(issue.severity)}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs text-muted-foreground">
-                        {issue.slotName}
-                      </span>
+                );
+              })}
+            >
+              <ul className="divide-y divide-border text-sm">
+                {player.gearIssues.map((issue, i) => (
+                  <li key={`${issue.slotIndex}-${issue.issueType}-${i}`} className="space-y-0.5 py-2.5">
+                    <p>
+                      <span className="text-muted-foreground">{issue.slotName}</span>{" "}
                       {issue.itemId > 0 && (
-                        <a
-                          href={wowheadItemUrl(issue.itemId, domain)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-sm text-status-info hover:underline"
-                          data-wowhead={`item=${issue.itemId}&domain=${domain}`}
-                        >
-                          {issue.itemName}
-                        </a>
+                        <ItemLink
+                          id={issue.itemId}
+                          name={issue.itemName}
+                          gameVersion={gameVersion}
+                          className="font-medium"
+                        />
                       )}
-                    </div>
-                    <p className="text-sm">{issue.description}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </PlayerAccordionRow>
-        );
-      })}
+                    </p>
+                    <p>
+                      <span className={`font-medium ${SEVERITY[issue.severity].text}`}>
+                        {SEVERITY[issue.severity].label}:
+                      </span>{" "}
+                      {issue.description}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </PlayerAccordionRow>
+          );
+        })}
+      </AccordionList>
     </div>
   );
 }
 
-// ─── Gear Listing ───────────────────────────────────────────────────
-
-interface GearListingProps {
-  players: CLAPlayerResult[];
-  gameVersion: GameVersionId;
-}
-
-export function CLAGearListing({ players, gameVersion }: GearListingProps) {
+export function CLAGearListing({ players, gameVersion }: Props) {
   const [expandedPlayer, setExpandedPlayer] = useState<number | null>(null);
   useWowheadTooltips([expandedPlayer]);
-  const domain = toWowheadDomain(gameVersion);
+
+  if (players.length === 0) {
+    return <p className="text-sm text-muted-foreground">This log has no raiders on this pull.</p>;
+  }
 
   return (
-    <div className="space-y-4">
+    <AccordionList>
       {players.map((player) => {
-        const isExpanded = expandedPlayer === player.sourceId;
-        const hasGear = player.gearSnapshot.length > 0;
-        const filledSlots = player.gearSnapshot.filter((s) => s.itemId > 0).length;
-
+        const expanded = expandedPlayer === player.sourceId;
+        const items = player.gearSnapshot.filter((s) => s.itemId > 0);
         return (
           <PlayerAccordionRow
             key={player.sourceId}
             name={player.name}
             className={player.className}
             spec={player.spec}
-            isExpanded={isExpanded}
-            onToggle={() => setExpandedPlayer(isExpanded ? null : player.sourceId)}
-            badges={
-              <span className="text-xs font-medium px-1.5 py-0.5 rounded badge-info">
-                {filledSlots} items
+            isExpanded={expanded}
+            onToggle={() => setExpandedPlayer(expanded ? null : player.sourceId)}
+            summary={
+              <span className="text-muted-foreground">
+                {items.length > 0 ? `${items.length} items` : "Gear not in the log"}
               </span>
             }
           >
-            {hasGear ? (
-              <div className="divide-y divide-border/50">
-                {player.gearSnapshot.filter((s) => s.itemId > 0).map((slot) => (
-                  <div
-                    key={slot.slotIndex}
-                    className="px-3 py-1.5 flex items-center gap-3 text-sm"
-                  >
-                    <span className="text-xs text-muted-foreground w-20 shrink-0">
-                      {slot.slotName}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <a
-                        href={wowheadItemUrl(slot.itemId, domain)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-status-info hover:underline"
-                        data-wowhead={`item=${slot.itemId}&domain=${domain}`}
-                      >
-                        {slot.itemName}
-                      </a>
-                      <div className="flex gap-2 flex-wrap text-xs">
-                        {slot.itemLevel > 0 && (
-                          <span className="text-muted-foreground">
-                            ilvl {slot.itemLevel}
-                          </span>
-                        )}
-                        {slot.enchantId > 0 && (
-                          // enchantId is a SpellItemEnchantment ID, not a spell
-                          // ID — linking spell=ID lets Wowhead's renameLinks
-                          // rewrite the text to an unrelated spell. Plain text.
-                          <span className="text-status-good">
-                            {slot.enchantName || "Enchanted"}
-                          </span>
-                        )}
-                        {slot.gems.length > 0 && (
-                          <span className="text-arcane-from flex gap-1">
-                            {slot.gems.map((gem, gi) => (
-                              <a
-                                key={gi}
-                                href={wowheadItemUrl(gem.id, domain)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="hover:underline"
-                                data-wowhead={`item=${gem.id}&domain=${domain}`}
-                              >
-                                {gem.name || `Gem${slot.gems.length > 1 ? ` ${gi + 1}` : ""}`}
-                              </a>
-                            ))}
-                          </span>
-                        )}
-                      </div>
+            {items.length > 0 ? (
+              <ul className="divide-y divide-border text-sm">
+                {items.map((slot) => (
+                  <li key={slot.slotIndex} className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 py-2">
+                    <span className="text-muted-foreground">{slot.slotName}</span>
+                    <div className="min-w-0">
+                      <ItemLink
+                        id={slot.itemId}
+                        name={slot.itemName}
+                        gameVersion={gameVersion}
+                        className="font-medium"
+                      />
+                      <p className="flex flex-wrap gap-x-3 text-muted-foreground">
+                        {slot.itemLevel > 0 && <span className="tabular-nums">ilvl {slot.itemLevel}</span>}
+                        {/* An enchantment id, not a spell id: a Wowhead link
+                            would rename it after an unrelated spell. */}
+                        {slot.enchantId > 0 && <span>{slot.enchantName || "Enchanted"}</span>}
+                        <GemLinks gems={slot.gems} gameVersion={gameVersion} />
+                      </p>
                     </div>
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             ) : (
-              <div className="px-3 py-4 text-center text-muted-foreground text-sm">
-                No gear data available
-              </div>
+              <p className="py-3 text-sm text-muted-foreground">This log doesn&apos;t record what they wore.</p>
             )}
           </PlayerAccordionRow>
         );
       })}
-    </div>
+    </AccordionList>
   );
 }
-

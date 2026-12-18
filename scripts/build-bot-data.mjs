@@ -64,14 +64,61 @@ function extractMetaField(source, field) {
   return m ? m[1] : "";
 }
 
-/** The raw markup between the first `<article` and its matching `</article>`. */
-function extractArticleHtml(source) {
-  const start = source.indexOf("<article");
-  if (start < 0) return "";
-  const openEnd = source.indexOf(">", start);
-  const end = source.indexOf("</article>", openEnd);
-  if (openEnd < 0 || end < 0) return "";
-  return source.slice(openEnd + 1, end);
+/** The index just past the bracket that closes the one at `open`. */
+function endOfBalanced(source, open) {
+  const pairs = { "{": "}", "[": "]" };
+  const close = pairs[source[open]];
+  let depth = 0;
+  for (let i = open; i < source.length; i++) {
+    if (source[i] === source[open]) depth++;
+    else if (source[i] === close && --depth === 0) return i + 1;
+  }
+  throw new Error("bot-data: unbalanced brackets in a guide page");
+}
+
+const COLUMN_NAMES = { logs: "Warcraft Logs", forge: "ParseForge" };
+
+/** One list line for each object in a guide's data array: "Gems (TBC and later): No empty sockets; ...". */
+function describeRows(arrayText) {
+  const rows = [];
+  for (let i = arrayText.indexOf("{"); i >= 0; ) {
+    const end = endOfBalanced(arrayText, i);
+    const row = arrayText
+      .slice(i, end)
+      .replace(/icon:\s*"[^"]*",?/g, "")
+      .replace(
+        /(logs|forge):\s*\{[^}]*text:\s*"([^"]*)"\s*\}/g,
+        (_, column, text) => `"${COLUMN_NAMES[column]}: ${text}"`,
+      );
+    const note = row.match(/note:\s*"([^"]*)"/)?.[1];
+    const [title, ...rest] = [...row.replace(/note:\s*"[^"]*",?/, "").matchAll(/"([^"]*)"/g)].map((m) => m[1]);
+    rows.push(`<li>${title}${note ? ` (${note})` : ""}: ${rest.join("; ")}</li>`);
+    i = arrayText.indexOf("{", end);
+  }
+  return rows.join("\n");
+}
+
+/**
+ * A guide page's markup inside `<GuidePage>`, with its intro first, its section
+ * titles as headings, and every `{NAME.map(...)}` written out from the array it
+ * draws.
+ */
+function extractGuideHtml(source) {
+  const start = source.indexOf("<GuidePage");
+  const end = source.indexOf("</GuidePage>", start);
+  if (start < 0 || end < 0) return "";
+  const intro = source.slice(start).match(/intro="([^"]*)"/)?.[1] ?? "";
+  let body = source
+    .slice(source.indexOf("\n    >", start) + "\n    >".length, end)
+    .replace(/<GuideSection title="([^"]*)">/g, "<h2>$1</h2>");
+  for (let m; (m = body.match(/\{([A-Z_]+)\.map\(/)); ) {
+    const declaration = source.search(new RegExp(`const ${m[1]}\\b`));
+    const open = source.indexOf("= [", declaration) + 2;
+    if (declaration < 0 || open < 2) throw new Error(`bot-data: no array called ${m[1]}`);
+    const rows = describeRows(source.slice(open, endOfBalanced(source, open)));
+    body = body.slice(0, m.index) + rows + body.slice(endOfBalanced(body, m.index));
+  }
+  return `<p>${intro}</p>\n${body}`;
 }
 
 /**
@@ -153,7 +200,7 @@ function buildGuideArticle(dirName) {
   const source = readFileSync(pagePath, "utf8");
   const title = extractMetaField(source, "title");
   const description = extractMetaField(source, "description");
-  const content = htmlToPlainText(extractArticleHtml(source)).slice(0, HELP_SEED_MAX_CHARS);
+  const content = htmlToPlainText(extractGuideHtml(source)).slice(0, HELP_SEED_MAX_CHARS);
   if (content.length < HELP_SEED_MIN_CHARS) {
     throw new Error(
       `bot-data: guide "${dirName}" extracted only ${content.length} characters (need >= ${HELP_SEED_MIN_CHARS})`,

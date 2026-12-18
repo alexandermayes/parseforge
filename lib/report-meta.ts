@@ -3,6 +3,7 @@ import { after, connection } from "next/server";
 import { headers } from "next/headers";
 import { wclQuery, WCLError } from "@/lib/wcl-client";
 import { REPORT_META_QUERY } from "@/lib/wcl-queries";
+import { isValidReportCode } from "@/lib/api-utils";
 import { recordRecentReport } from "@/lib/kv-cache";
 import { maybeAnnounceReport } from "@/lib/discord-announce";
 import { classifyUserAgent } from "@/lib/crawler-ua";
@@ -56,6 +57,14 @@ export type ReportMetaResult =
 // fight selection (lib/discord-announce.ts pickFeaturedFight) needs it.
 
 /**
+ * Someone chose to hide the names in these, so ParseForge opens them but never
+ * lists them: not in search, the sitemap, the homepage or Discord.
+ */
+export function isAnonymousReport(code: string): boolean {
+  return code.startsWith("a:");
+}
+
+/**
  * Server-side report fetch for rendering + metadata, returning a discriminated
  * result instead of throwing so the page can choose to render, noindex, or 404.
  *
@@ -69,7 +78,7 @@ export type ReportMetaResult =
  */
 export const getReportMeta = cache(
   async (code: string): Promise<ReportMetaResult> => {
-    if (!/^[a-zA-Z0-9]{10,20}$/.test(code)) return { status: "not_found" };
+    if (!isValidReportCode(code)) return { status: "not_found" };
 
     try {
       const data = await wclQuery<{ reportData: { report: WCLReportData | null } }>(
@@ -79,7 +88,7 @@ export const getReportMeta = cache(
       const report = data.reportData.report;
       if (!report) return { status: "not_found" };
       // Record this public report so the sitemap can surface it for crawling.
-      await recordRecentReport(code, Date.now());
+      if (!isAnonymousReport(code)) await recordRecentReport(code, Date.now());
       return { status: "ok", meta: mapReportMeta(report), report };
     } catch (err) {
       if (err instanceof WCLError) {
@@ -131,6 +140,7 @@ export async function announceAnalyzeRender(
   report: WCLReportData,
 ): Promise<void> {
   await connection();
+  if (isAnonymousReport(code)) return;
 
   const requestHeaders = await headers();
   const { uaClass, bot } = classifyUserAgent(requestHeaders.get("user-agent"));

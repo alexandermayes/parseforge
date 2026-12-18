@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { classColor } from "@/lib/constants";
 import { buildLogsUrl } from "@/lib/game-versions";
+import { describePull } from "@/lib/pull-label";
 import { reportPageTitle, reportSubject } from "@/lib/report-title";
 import type { ReportMeta } from "@/lib/wcl-types";
 
@@ -9,17 +11,6 @@ function formatDuration(ms: number): string {
   const h = Math.floor(totalMin / 60);
   const m = totalMin % 60;
   return m > 0 ? `${h}h ${m}m` : `${h}h`;
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="surface-card rounded-lg px-4 py-2.5 min-w-[92px]">
-      <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
-        {label}
-      </div>
-      <div className="text-lg font-semibold text-foreground">{value}</div>
-    </div>
-  );
 }
 
 // Server-rendered summary of a public report. This is the crawlable content
@@ -33,53 +24,53 @@ export default function ReportSummary({
   meta: ReportMeta;
   reportCode: string;
 }) {
-  const bosses = meta.fights;
-  const kills = bosses.filter((f) => f.kill).length;
-  const combatMs = bosses.reduce((sum, f) => sum + (f.duration || 0), 0);
+  const pulls = meta.fights;
+  const kills = pulls.filter((f) => f.kill).length;
+  const combatMs = pulls.reduce((sum, f) => sum + (f.duration || 0), 0);
+
+  const stats = [
+    { label: pulls.length === 1 ? "Boss pull" : "Boss pulls", value: pulls.length },
+    ...(pulls.length > 0 ? [{ label: kills === 1 ? "Kill" : "Kills", value: kills }] : []),
+    ...(combatMs > 0 ? [{ label: "In combat", value: formatDuration(combatMs) }] : []),
+    { label: meta.players.length === 1 ? "Raider" : "Raiders", value: meta.players.length },
+  ];
 
   return (
-    <section
-      aria-label="Report summary"
-      className="mt-12 border-t border-white/[0.06] pt-8 space-y-6 text-sm"
-    >
+    <section aria-labelledby="summary-heading" className="mt-10 space-y-6 border-t border-border pt-8">
       <div className="space-y-2">
-        <h2 className="text-heading-sm text-foreground">
+        <h2 id="summary-heading" className="text-heading">
           {reportPageTitle(meta)}
         </h2>
-        <p className="text-muted-foreground max-w-2xl">
-          Performance analysis of{" "}
-          <span className="text-foreground">{reportSubject(meta)}</span>, logged by {meta.owner}. This report covers {bosses.length}{" "}
-          {bosses.length === 1 ? "encounter" : "encounters"}
-          {bosses.length > 0 && <> ({kills} killed)</>} and {meta.players.length}{" "}
-          {meta.players.length === 1 ? "raider" : "raiders"}. ParseForge compares
-          each player&apos;s DPS, HPS, gear, enchants, and consumable usage
-          against the top-ranked parses and generates specific improvement
-          suggestions.
+        <p className="text-muted-foreground">
+          {reportSubject(meta)}, logged by {meta.owner}
         </p>
+        <dl className="flex flex-wrap gap-x-8 gap-y-3 pt-2">
+          {stats.map(({ label, value }) => (
+            <div key={label} className="flex flex-col-reverse">
+              <dt className="text-sm text-muted-foreground">{label}</dt>
+              <dd className="text-xl font-semibold tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <Stat label="Encounters" value={String(bosses.length)} />
-        <Stat label="Kills" value={`${kills}/${bosses.length}`} />
-        <Stat label="Raiders" value={String(meta.players.length)} />
-        {combatMs > 0 && <Stat label="Combat" value={formatDuration(combatMs)} />}
-      </div>
-
-      {bosses.length > 0 && (
+      {pulls.length > 0 && (
         <div className="space-y-2">
-          <h3 className="text-heading-sm text-muted-foreground">Encounters</h3>
-          <ul className="flex flex-wrap gap-2">
-            {bosses.map((f) => (
-              <li
-                key={f.id}
-                className="surface-card rounded-lg px-3 py-1.5 text-xs"
-              >
-                <span className="text-foreground">{f.name}</span>
-                <span
-                  className={`ml-2 ${f.kill ? "text-status-good" : "text-muted-foreground"}`}
+          <h3 className="font-medium">Encounters</h3>
+          <ul className="grid gap-x-8 text-sm sm:grid-cols-2 lg:grid-cols-3">
+            {pulls.map((f) => (
+              <li key={f.id} className="border-t border-border">
+                <Link
+                  href={`/analyze/${reportCode}?fight=${f.id}&tab=raid`}
+                  prefetch={false}
+                  rel="nofollow"
+                  className="flex min-h-10 flex-wrap items-center gap-x-2 py-1.5 underline-offset-4 hover:underline"
                 >
-                  {f.kill ? "Kill" : "Wipe"}
-                </span>
+                  {f.name}
+                  <span className={f.kill ? "text-status-good" : "text-muted-foreground"}>
+                    {describePull(pulls, f)}
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>
@@ -88,10 +79,10 @@ export default function ReportSummary({
 
       {meta.players.length > 0 && (
         <div className="space-y-2">
-          <h3 className="text-heading-sm text-muted-foreground">Roster</h3>
-          <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+          <h3 className="font-medium">Roster</h3>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
             {meta.players.map((p) => (
-              <li key={p.id} style={{ color: classColor(p.type) }}>
+              <li key={p.id} className="break-all" style={{ color: classColor(p.type) }}>
                 {p.name}
               </li>
             ))}
@@ -99,13 +90,13 @@ export default function ReportSummary({
         </div>
       )}
 
-      <p className="text-xs text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         Source:{" "}
         <a
           href={buildLogsUrl(meta.gameVersion, reportCode)}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-gold-from hover:underline"
+          className="link break-all"
         >
           Warcraft Logs report {reportCode}
         </a>

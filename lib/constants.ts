@@ -260,7 +260,7 @@ export function overhealColor(pct: number): string {
 }
 
 export function activityColor(pct: number): string {
-  if (pct >= 95) return "text-status-good";
+  if (pct >= 95) return "text-foreground";
   if (pct >= 80) return "text-status-warn";
   return "text-status-bad";
 }

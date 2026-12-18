@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { wclQuery, WCLError } from "@/lib/wcl-client";
 import { REPORT_META_QUERY } from "@/lib/wcl-queries";
-import { errorResponse } from "@/lib/api-utils";
+import { errorResponse, isValidReportCode } from "@/lib/api-utils";
 import { checkCallerRateLimit } from "@/lib/rate-limit";
 import { mapReportMeta } from "@/lib/report-meta";
 import { WCLReportData } from "@/lib/wcl-types";
@@ -12,7 +12,7 @@ export async function GET(
 ) {
   const { code } = await params;
 
-  if (!code || !/^[a-zA-Z0-9]{10,20}$/.test(code)) {
+  if (!isValidReportCode(code)) {
     return NextResponse.json({ error: "Invalid report code" }, { status: 400 });
   }
 

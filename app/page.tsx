@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { LandingHero } from "./components/LandingHero";
 import FeaturedReports from "./components/FeaturedReports";
-import { SUPPORTED_GAMES_TEXT } from "@/lib/game-versions";
+import GameIcon from "./components/GameIcon";
+import HowItWorks from "./components/HowItWorks";
 import { GUIDES, guidePath } from "@/lib/guides";
 
 // ISR: regenerate hourly so the server-rendered report links below stay fresh
@@ -33,109 +34,118 @@ const jsonLd = {
   ],
 };
 
+// What a report covers. Labels only: the report explains itself.
+const CHECKS = [
+  { icon: "ability_marksmanship", label: "DPS & HPS percentile" },
+  { icon: "inv_enchant_formulasuperior_01", label: "Gear & enchants" },
+  { icon: "inv_alchemy_endlessflask_06", label: "Flasks & food" },
+  { icon: "spell_holy_wordfortitude", label: "Buff uptime" },
+  { icon: "ability_rogue_sprint", label: "Casts per minute" },
+  { icon: "inv_misc_book_11", label: "Talent builds" },
+];
+
+// WoW Forever first: it is the newest game and the one people arrive for.
+const GAMES = [
+  {
+    href: "/wow-forever",
+    title: "WoW Forever raid logs",
+    body: "Onyxia's Lair, Hyjal Summit and The Barrow Deeps, with neck enchants checked.",
+  },
+  {
+    href: "/tbc-audit",
+    title: "TBC raid audit",
+    body: "Missing enchants, gems, flasks and buffs for the whole raid at once.",
+  },
+  {
+    href: "/guides/how-to-analyze-wow-classic-logs",
+    title: "WoW Classic logs",
+    body: "Classic Era, Season of Discovery, Wrath, Cataclysm, Mists of Pandaria and Anniversary.",
+  },
+];
+
 export default function Home() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center py-16">
+    <main className="space-y-14 py-10 sm:py-16">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <LandingHero />
 
-      {/* Below-fold SEO content — visible, crawlable */}
-      <section className="w-full max-w-3xl mt-16 space-y-8 text-left border-t border-white/[0.06] pt-12">
-        <div className="space-y-3">
-          <h2 className="text-xl font-bold tracking-tight text-foreground">
-            What is ParseForge?
-          </h2>
-          <p className="text-sm text-muted-foreground leading-relaxed">
-            ParseForge analyzes your Warcraft Logs reports and compares your
-            performance against top-ranked players on every boss fight. Paste any
-            WoW Forever or WoW Classic report URL to get a full performance
-            breakdown: DPS percentile, gear audit, consumable tracking, buff
-            uptime, talent comparison, and cast efficiency.
-          </p>
-        </div>
+      <section aria-labelledby="how" className="space-y-5 border-t border-border pt-10">
+        <h2 id="how" className="text-xl font-semibold tracking-tight">
+          How it works
+        </h2>
+        <HowItWorks />
+      </section>
 
-        <div className="space-y-3">
-          <h2 className="text-lg font-semibold text-foreground">
-            How It Works
-          </h2>
-          <ol className="space-y-2 text-sm text-muted-foreground list-decimal list-inside leading-relaxed">
-            <li>Paste a Warcraft Logs report URL</li>
-            <li>Select a boss fight and your character</li>
-            <li>
-              Get a full performance breakdown with percentile rankings, gear
-              audits, and buff tracking
+      <section aria-labelledby="checks" className="space-y-5 border-t border-border pt-10">
+        <h2 id="checks" className="text-xl font-semibold tracking-tight">
+          What it checks
+        </h2>
+        <ul className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-6">
+          {CHECKS.map(({ icon, label }) => (
+            <li key={label} className="flex items-center gap-3 text-sm font-medium lg:flex-col lg:items-start">
+              <GameIcon name={icon} />
+              {label}
             </li>
-            <li>
-              Review personalized improvement suggestions ranked by impact
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="games" className="space-y-5 border-t border-border pt-10">
+        <h2 id="games" className="text-xl font-semibold tracking-tight">
+          Works with your game
+        </h2>
+        <ul className="grid gap-4 md:grid-cols-3">
+          {GAMES.map(({ href, title, body }) => (
+            <li key={href}>
+              <Link
+                href={href}
+                className="group surface-card block h-full space-y-1 p-4 transition-interactive hover:border-muted-foreground/50"
+              >
+                <h3 className="font-medium underline-offset-4 group-hover:underline">{title}</h3>
+                <p className="text-sm leading-relaxed text-muted-foreground">{body}</p>
+              </Link>
             </li>
-          </ol>
-        </div>
+          ))}
+        </ul>
+      </section>
 
-        <div className="space-y-3">
-          <h2 className="text-lg font-semibold text-foreground">
-            WoW Forever Raid Logs
-          </h2>
-          <p className="text-sm text-muted-foreground leading-relaxed">
-            Raiding Onyxia&apos;s Lair, Hyjal Summit or The Barrow Deeps? The{" "}
-            <Link href="/wow-forever" className="text-gold-from hover:underline">
-              WoW Forever log analyzer
-            </Link>{" "}
-            uses the game&apos;s own enchants, consumables and talents, down to
-            the new neck enchants.
-          </p>
-        </div>
-
-        <div className="space-y-3">
-          <h2 className="text-lg font-semibold text-foreground">
-            TBC Raid Audit
-          </h2>
-          <p className="text-sm text-muted-foreground leading-relaxed">
-            Running The Burning Crusade? The{" "}
-            <Link href="/tbc-audit" className="text-gold-from hover:underline">
-              TBC raid audit
-            </Link>{" "}
-            checks every raider for missing enchants, empty gem sockets, flasks,
-            food buffs, weapon oils, raid buffs, and unspent talent points — the
-            whole raid in one pass.
-          </p>
-        </div>
-
-        <div className="space-y-3">
-          <h2 className="text-lg font-semibold text-foreground">
-            Supported Games
-          </h2>
-          <p className="text-sm text-muted-foreground leading-relaxed">
-            {SUPPORTED_GAMES_TEXT}. ParseForge reads the game from the log, so
-            there is nothing to select.
-          </p>
-        </div>
-
+      <div className="grid gap-x-14 gap-y-12 border-t border-border pt-10 lg:grid-cols-2">
         <FeaturedReports />
 
-        <div className="space-y-3">
-          <h2 className="text-lg font-semibold text-foreground">Guides</h2>
-          <ul className="space-y-2 text-sm leading-relaxed">
+        <section className="space-y-3">
+          <h2 className="text-xl font-semibold tracking-tight">Guides</h2>
+          <ul className="divide-y divide-border border-y border-border">
             {GUIDES.map((g) => (
               <li key={g.slug}>
-                <Link
-                  href={guidePath(g)}
-                  className="text-gold-from hover:underline"
-                >
+                <Link href={guidePath(g)} className="flex min-h-12 items-center py-2 underline-offset-4 hover:underline">
                   {g.title}
                 </Link>
               </li>
             ))}
-            <li>
-              <Link href="/guides" className="text-muted-foreground hover:text-foreground">
-                All guides &rarr;
-              </Link>
-            </li>
           </ul>
-        </div>
-      </section>
+        </section>
+      </div>
+
+      {/* Not the same Discord as the footer's, which is ParseForge's own
+          server. Both are kept (05-RESEARCH.md Pitfall 1). */}
+      <p className="text-sm leading-relaxed text-muted-foreground">
+        Built by{" "}
+        <a href="https://discord.gg/bigyikes" target="_blank" rel="noopener noreferrer" className="link">
+          Big Yikes
+        </a>{" "}
+        on data from{" "}
+        <a href="https://www.warcraftlogs.com" target="_blank" rel="noopener noreferrer" className="link">
+          Warcraft Logs
+        </a>
+        . Code on{" "}
+        <a href="https://github.com/alexandermayes/parseforge" target="_blank" rel="noopener noreferrer" className="link">
+          GitHub
+        </a>
+        .
+      </p>
     </main>
   );
 }

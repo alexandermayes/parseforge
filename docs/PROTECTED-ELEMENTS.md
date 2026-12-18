@@ -22,7 +22,7 @@ Every shipped `data-protected` attribute, drawn from what plans 03-03 and 03-04 
 
 | Attribute | Owner file | Element | Why protected |
 |---|---|---|---|
-| `share-header` | `app/analyze/[reportCode]/AnalyzeClient.tsx` | Header "Share" button (report-level permalink) | The one persistent share action on every analyze page — D-13's "header Share stays as the report-level link" |
+| `share-header` | `app/analyze/[reportCode]/AnalyzeClient.tsx` | Header "Share report" button (report-level permalink) | The one persistent share action on every analyze page — D-13's "header Share stays as the report-level link" |
 | `share-player` | `app/components/ComparisonSummary.tsx` | "Share my parse" primary button on the player scorecard | The primary share CTA for SHARE-02 — must stay above the fold and must not be demoted or covered |
 | `share-discord` | `app/components/ComparisonSummary.tsx` | "Copy for Discord" secondary button on the player scorecard | The secondary share action D-11 keeps working for guilds pasting inline recap text |
 | `awards-panel` | `app/components/RaidOverview.tsx` | Raid tab awards panel (fired award rows) | The SHARE-01 awards surface — D-06's "Raid tab gets an awards panel," first interactive element under the tab header |

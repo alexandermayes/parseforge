@@ -29,14 +29,14 @@ const breadcrumbJsonLd = {
 
 export default function PrivacyPolicyPage() {
   return (
-    <main className="mx-auto max-w-3xl py-16">
+    <main className="mx-auto max-w-[36rem] py-10 sm:py-14">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
-      <article className="prose-custom space-y-8">
+      <article className="space-y-10">
         <header className="space-y-3">
-          <h1 className="text-3xl font-bold tracking-tight text-gradient-gold">
+          <h1 className="text-3xl font-semibold tracking-tight text-balance">
             Privacy Policy
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -50,14 +50,14 @@ export default function PrivacyPolicyPage() {
         </header>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Who we are</h2>
+          <h2 className="text-xl font-semibold tracking-tight">Who we are</h2>
           <p className="text-muted-foreground">
             ParseForge (parseforge.gg) is a free raid-log analyzer for WoW
             Forever and WoW Classic, operated by an individual, not a company. If you have
             questions about this policy or your data, email{" "}
             <a
               href="mailto:info@lootlistplus.com"
-              className="text-gold-from hover:underline"
+              className="link"
             >
               info@lootlistplus.com
             </a>
@@ -66,7 +66,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">What ParseForge processes</h2>
+          <h2 className="text-xl font-semibold tracking-tight">What ParseForge processes</h2>
           <p className="text-muted-foreground">
             When you paste a Warcraft Logs report URL, ParseForge fetches the
             public report data from Warcraft Logs&apos; API on your behalf and
@@ -77,7 +77,7 @@ export default function PrivacyPolicyPage() {
           </p>
           <p className="text-muted-foreground">
             If a report is public, its code is also kept in a short list
-            (internally called <code className="rounded bg-surface-2 px-1.5 py-0.5 text-sm">pf:recent_reports</code>)
+            (internally called <code className="rounded bg-surface-2 px-1.5 py-0.5 text-sm break-all">pf:recent_reports</code>)
             that we use to build our sitemap and power the &quot;recent
             reports&quot; links on the homepage. We never store private
             report data this way.
@@ -101,12 +101,12 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Analytics</h2>
+          <h2 className="text-xl font-semibold tracking-tight">Analytics</h2>
           <p className="text-muted-foreground">
             We use PostHog to understand how the site is used — it records
             pageviews and automatically captured interactions like clicks and
             form submissions. Those events are sent through our own{" "}
-            <code className="rounded bg-surface-2 px-1.5 py-0.5 text-sm">/ingest</code>{" "}
+            <code className="rounded bg-surface-2 px-1.5 py-0.5 text-sm break-all">/ingest</code>{" "}
             path rather than directly to PostHog&apos;s servers.
           </p>
           <p className="text-muted-foreground">
@@ -131,7 +131,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">
+          <h2 className="text-xl font-semibold tracking-tight">
             Advertising and your consent choices
           </h2>
           <p className="text-muted-foreground">
@@ -158,7 +158,7 @@ export default function PrivacyPolicyPage() {
               href="https://policies.google.com/technologies/ads"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-gold-from hover:underline"
+              className="link"
             >
               Google&apos;s advertising privacy page
             </a>{" "}
@@ -171,7 +171,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Third parties</h2>
+          <h2 className="text-xl font-semibold tracking-tight">Third parties</h2>
           <ul className="space-y-2 text-muted-foreground">
             <li>
               <strong className="text-foreground">Warcraft Logs (RPGLogs)</strong>{" "}
@@ -197,7 +197,7 @@ export default function PrivacyPolicyPage() {
             </li>
             <li>
               <strong className="text-foreground">Wowhead</strong> (
-              <code className="rounded bg-surface-2 px-1.5 py-0.5 text-sm">
+              <code className="rounded bg-surface-2 px-1.5 py-0.5 text-sm break-all">
                 wow.zamimg.com
               </code>
               ) — supplies item tooltips and icons; when you view a report,
@@ -208,7 +208,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Your rights</h2>
+          <h2 className="text-xl font-semibold tracking-tight">Your rights</h2>
           <p className="text-muted-foreground">
             If you&apos;re in the EEA or UK, GDPR / UK GDPR gives you the
             right to access, correct, erase, or restrict the personal data we
@@ -228,7 +228,7 @@ export default function PrivacyPolicyPage() {
             To exercise any of these rights, email{" "}
             <a
               href="mailto:info@lootlistplus.com"
-              className="text-gold-from hover:underline"
+              className="link"
             >
               info@lootlistplus.com
             </a>
@@ -237,7 +237,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Children</h2>
+          <h2 className="text-xl font-semibold tracking-tight">Children</h2>
           <p className="text-muted-foreground">
             ParseForge is not directed to children under 13, and we do not
             knowingly collect personal information from them.
@@ -245,17 +245,17 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Changes to this policy</h2>
+          <h2 className="text-xl font-semibold tracking-tight">Changes to this policy</h2>
           <p className="text-muted-foreground">
             If this policy changes, we&apos;ll post the update here with a
             new &quot;Last updated&quot; date at the top of the page.
           </p>
         </section>
 
-        <section className="space-y-3 rounded-xl border border-white/[0.06] bg-surface-1 p-5">
-          <h2 className="text-sm font-semibold">Related</h2>
+        <section className="space-y-3 border-t border-border pt-8">
+          <h2 className="text-heading">Related</h2>
           <p className="text-sm">
-            <Link href="/terms" className="text-gold-from hover:underline">
+            <Link href="/terms" className="link">
               Terms of Service
             </Link>
           </p>

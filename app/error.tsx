@@ -17,14 +17,13 @@ export default function ErrorPage({
   }, [error]);
 
   return (
-    <main className="mx-auto max-w-2xl py-20 space-y-6">
+    <main className="mx-auto max-w-2xl space-y-6 py-12 sm:py-20">
       <div className="space-y-3">
-        <h1 className="text-3xl font-bold tracking-tight text-gradient-gold">
+        <h1 className="text-3xl font-semibold tracking-tight text-balance">
           Something went wrong
         </h1>
         <p className="text-sm text-muted-foreground leading-relaxed">
-          ParseForge hit an error loading this page. Trying again usually fixes it. If it
-          doesn&apos;t, start over from the home page.
+          Trying again usually fixes it.
         </p>
       </div>
       <div className="flex gap-2">

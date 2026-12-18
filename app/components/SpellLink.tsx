@@ -39,20 +39,33 @@ export default function SpellLink({
   guid,
   gameVersion,
   className = "",
+  inList = false,
 }: {
   name: string;
   guid: number;
   gameVersion: GameVersionId;
   className?: string;
+  /**
+   * For a long list that shows its own icons: the tooltip stays, but the name
+   * isn't a link, so getting past the list by keyboard doesn't take hundreds
+   * of stops.
+   */
+  inList?: boolean;
 }) {
+  const domain = toWowheadDomain(gameVersion);
   // Wowhead tooltips require <a> with data-wowhead. renameLinks replaces
   // the <a>'s text content, but cannot touch children inside a <span>.
   return (
     <a
-      href={`#spell-${guid}`}
-      onClick={(e) => e.preventDefault()}
-      className={`no-underline ${className}`}
-      data-wowhead={`spell=${guid}&domain=${toWowheadDomain(gameVersion)}`}
+      {...(inList
+        ? { "data-wh-iconize-link": "false" }
+        : {
+            href: `https://www.wowhead.com/${domain}/spell=${guid}`,
+            target: "_blank",
+            rel: "noopener noreferrer",
+          })}
+      className={`${inList ? "" : "hover:underline"} ${className}`}
+      data-wowhead={`spell=${guid}&domain=${domain}`}
     >
       <span className="pointer-events-none">{name}</span>
     </a>

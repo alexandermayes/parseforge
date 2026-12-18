@@ -28,27 +28,25 @@ export default function RecentReports() {
   if (reports.length === 0) return null;
 
   return (
-    <div className="w-full space-y-3 text-left">
-      <h2 className="text-heading-sm text-muted-foreground">Recent Reports</h2>
-      <div className="grid gap-2">
+    <section aria-labelledby="your-reports" className="space-y-3">
+      <h2 id="your-reports" className="text-heading">
+        Your recent reports
+      </h2>
+      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {reports.map((r) => (
-          <Link
-            key={r.code}
-            href={`/analyze/${r.code}`}
-            className="surface-card rounded-lg px-4 py-3 transition-interactive hover:bg-surface-3 flex items-center justify-between gap-4"
-          >
-            <div className="min-w-0">
-              <p className="text-sm font-medium truncate">{r.title}</p>
-              <p className="text-caption text-muted-foreground truncate">
-                {r.owner} &middot; {r.zone}
-              </p>
-            </div>
-            <span className="text-caption text-muted-foreground shrink-0">
-              {relativeTime(r.viewedAt)}
-            </span>
-          </Link>
+          <li key={r.code} className="min-w-0">
+            <Link
+              href={`/analyze/${r.code}`}
+              className="surface-card block px-4 py-3 transition-interactive hover:border-muted-foreground/50"
+            >
+              <span className="block truncate font-medium">{r.title}</span>
+              <span className="block truncate text-sm text-muted-foreground">
+                {r.zone} &middot; {relativeTime(r.viewedAt)}
+              </span>
+            </Link>
+          </li>
         ))}
-      </div>
-    </div>
+      </ul>
+    </section>
   );
 }

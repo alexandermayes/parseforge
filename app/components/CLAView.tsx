@@ -1,141 +1,141 @@
 "use client";
 
+import type { ReactNode } from "react";
+import { ArrowLeft } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { CLAResult } from "@/lib/cla-types";
 import { useUrlTabState } from "@/lib/use-url-tab-state";
 import { classColor } from "@/lib/constants";
-import { formatFightTime } from "@/lib/utils";
 import CLABuffTable from "./CLABuffTable";
 import { CLAGearIssuesView, CLAGearListing } from "./CLAGearIssues";
 import CLAClassBuffs from "./CLAClassBuffs";
 import CLABuffComparison from "./CLABuffComparison";
+import Hint from "./Hint";
 
-type CLASubTab = "buffs" | "gear-issues" | "gear-listing" | "class-buffs" | "buff-comparison";
+const SECTIONS = ["buffs", "gear-issues", "gear-listing", "class-buffs", "buff-comparison"] as const;
+type Section = (typeof SECTIONS)[number];
 
-interface Props {
-  data: CLAResult;
-  selectedFightId: number | "all";
-  onCheckAllKills?: () => void;
+/** How many kills an average covers, and that it isn't all of them when it isn't. */
+function killsText(killCount: number, totalKills: number): string {
+  return killCount < totalKills ? `the first ${killCount} of ${totalKills} boss kills` : killCount === 2 ? "both boss kills" : `all ${killCount} boss kills`;
 }
 
-export function CLALoading() {
+export function CLALoading({ children }: { children: ReactNode }) {
   return (
-    <div className="space-y-3 animate-pulse">
-      <div className="h-6 w-64 bg-muted rounded" />
-      <div className="h-[400px] bg-muted/50 rounded-lg" />
+    <div className="space-y-5">
+      {children}
+      <Skeleton aria-hidden className="h-[30rem]" />
     </div>
   );
 }
 
-const CLA_SUB_TABS: readonly CLASubTab[] = [
-  "buffs",
-  "gear-issues",
-  "gear-listing",
-  "class-buffs",
-  "buff-comparison",
-];
-
-export default function CLAView({ data, selectedFightId, onCheckAllKills }: Props) {
-  // Deep-linked sub-tab (shared links land on the right CLA section).
-  const [subTab, setSubTab] = useUrlTabState("clatab", "buffs", CLA_SUB_TABS);
+export default function CLAView({
+  data,
+  fightId,
+  pullText,
+  killCount,
+  totalKills,
+  onShowAllKills,
+  onShowPull,
+}: {
+  data: CLAResult;
+  /** "all" when the numbers are averages over every kill. */
+  fightId: number | "all" | null;
+  pullText: string | null;
+  killCount: number;
+  totalKills: number;
+  onShowAllKills: () => void;
+  onShowPull: () => void;
+}) {
+  const [section, setSection] = useUrlTabState<Section>("clatab", "buffs", SECTIONS);
+  const showingKills = fightId === "all";
+  const kills = killsText(killCount, totalKills);
+  const unspent = data.players.filter((p) => p.talentIssue);
 
   return (
-    <div className="space-y-4 animate-fade-in">
-      {/* Sub-tab switcher */}
-      <div className="glass flex flex-wrap gap-1 p-1 rounded-lg w-fit">
-        {([
-          { key: "buffs" as const, label: "Buff / Consumable Tracking" },
-          { key: "gear-issues" as const, label: "Gear Issues" },
-          { key: "gear-listing" as const, label: "Gear Listing" },
-          { key: "class-buffs" as const, label: "Class Buffs" },
-          { key: "buff-comparison" as const, label: "Buff Comparison" },
-        ]).map(({ key, label }) => (
-          <button
-            key={key}
-            onClick={() => setSubTab(key)}
-            aria-pressed={subTab === key}
-            className={`relative px-3 py-1 rounded-md text-sm font-medium transition-all duration-200 ${
-              subTab === key
-                ? "bg-surface-2 text-foreground shadow-sm tab-active-gold"
-                : "text-muted-foreground hover:text-foreground hover:bg-surface-3"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="space-y-1">
+          <h2 className="text-xl font-semibold tracking-tight">Buff &amp; gear audit</h2>
+          <p className="flex items-center gap-1 text-sm text-muted-foreground">
+            {showingKills ? `Averaged over ${kills}` : pullText}
+            {showingKills && (
+              <Hint label="About these averages">Each raider counts only the kills they were in.</Hint>
+            )}
+          </p>
+        </div>
+        {showingKills && (
+          <Button variant="outline" size="sm" onClick={onShowPull} className="h-auto min-h-9 max-w-full whitespace-normal">
+            <ArrowLeft aria-hidden />
+            <span className="min-w-0 text-left">Back to {pullText ?? "the pull"}</span>
+          </Button>
+        )}
       </div>
 
-      {/* Fight info header */}
-      {selectedFightId === "all" ? (
-        <p className="text-body text-muted-foreground">
-          Averages across {data.fights.length} boss kill{data.fights.length > 1 ? "s" : ""}
-        </p>
-      ) : (
-        (() => {
-          const fight = data.fights.find((f) => f.id === selectedFightId);
-          if (!fight) return null;
-          return (
-            <p className="text-body text-muted-foreground">
-              {fight.name} &middot; {formatFightTime(fight.duration)}
-            </p>
-          );
-        })()
-      )}
+      <Tabs value={section} onValueChange={(v) => setSection(v as Section)} activationMode="manual">
+        <TabsList variant="section" aria-label="Audit sections">
+          <TabsTrigger value="buffs">Consumables</TabsTrigger>
+          <TabsTrigger value="gear-issues">Gear issues</TabsTrigger>
+          <TabsTrigger value="gear-listing">All gear</TabsTrigger>
+          <TabsTrigger value="class-buffs">Class buffs</TabsTrigger>
+          <TabsTrigger value="buff-comparison">Buff comparison</TabsTrigger>
+        </TabsList>
 
-      {/* Sub-tab content */}
-      {subTab === "buffs" && (
-        <CLABuffTable
-          players={data.players}
-          selectedFightId={selectedFightId}
-          gameVersion={data.gameVersion}
-        />
-      )}
+        {showingKills && (section === "gear-issues" || section === "gear-listing") && (
+          <p className="text-sm text-muted-foreground">
+            Gear from each raider&apos;s first kill.
+          </p>
+        )}
 
-      {subTab === "gear-issues" && (
-        <CLAGearIssuesView
-          players={data.players}
-          gameVersion={data.gameVersion}
-        />
-      )}
+        <TabsContent value="buffs">
+          <CLABuffTable players={data.players} selectedFightId={fightId ?? "all"} gameVersion={data.gameVersion} />
+        </TabsContent>
+        <TabsContent value="gear-issues">
+          <CLAGearIssuesView players={data.players} gameVersion={data.gameVersion} />
+        </TabsContent>
+        <TabsContent value="gear-listing">
+          <CLAGearListing players={data.players} gameVersion={data.gameVersion} />
+        </TabsContent>
+        <TabsContent value="class-buffs">
+          <CLAClassBuffs players={data.players} gameVersion={data.gameVersion} />
+        </TabsContent>
+        <TabsContent value="buff-comparison">
+          {showingKills ? (
+            <CLABuffComparison players={data.players} fights={data.fights} />
+          ) : (
+            <div className="surface-card max-w-2xl space-y-4 p-4 sm:p-5">
+              <div className="space-y-1">
+                <h3 className="text-heading">See who stays buffed all night</h3>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  {killCount > 1
+                    ? `Everyone's consumables across ${kills}.`
+                    : "This needs at least two boss kills, and this log has fewer."}
+                </p>
+              </div>
+              {killCount > 1 && <Button onClick={onShowAllKills}>Check {kills}</Button>}
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
 
-      {subTab === "gear-listing" && (
-        <CLAGearListing
-          players={data.players}
-          gameVersion={data.gameVersion}
-        />
-      )}
-
-      {subTab === "class-buffs" && (
-        <CLAClassBuffs
-          players={data.players}
-          gameVersion={data.gameVersion}
-        />
-      )}
-
-      {subTab === "buff-comparison" && (
-        <CLABuffComparison
-          players={data.players}
-          fights={data.fights}
-          onCheckAllKills={onCheckAllKills}
-        />
-      )}
-
-      {/* Talent warnings */}
-      {data.players.some((p) => p.talentIssue) && (
-        <div className="glass rounded-lg p-3 space-y-1">
-          <h3 className="text-xs font-medium text-status-warn">Unspent Talent Points</h3>
-          {data.players
-            .filter((p) => p.talentIssue)
-            .map((p) => (
-              <p key={p.sourceId} className="text-sm">
+      {unspent.length > 0 && (
+        <section aria-labelledby="talents-heading" className="surface-card space-y-2 p-4 sm:p-5">
+          <h3 id="talents-heading" className="text-heading">
+            Unspent talent points
+          </h3>
+          <ul className="space-y-1 text-sm">
+            {unspent.map((p) => (
+              <li key={p.sourceId}>
                 <span className="font-medium" style={{ color: classColor(p.className) }}>
                   {p.name}
-                </span>
-                <span className="text-muted-foreground ml-1">
-                  — {p.talentIssue!.expected - p.talentIssue!.actual} unspent ({p.talentIssue!.actual}/{p.talentIssue!.expected})
-                </span>
-              </p>
+                </span>{" "}
+                has {p.talentIssue!.expected - p.talentIssue!.actual} of {p.talentIssue!.expected} points unspent
+              </li>
             ))}
-        </div>
+          </ul>
+        </section>
       )}
     </div>
   );

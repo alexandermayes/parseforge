@@ -1,30 +1,25 @@
 import { useEffect } from "react";
 import useSWR from "swr";
 import type { ReportMeta } from "@/lib/wcl-types";
+import { fetchJson } from "@/lib/api-error";
 import { saveRecentReport } from "@/lib/recent-reports";
 
-const fetcher = async (url: string) => {
-  const res = await fetch(url);
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.error ?? `Request failed (${res.status})`);
-  }
-  return data;
-};
+// A failed load waits for the visitor to try again. Retrying on a timer would
+// spend more of a rate limit that has already run out.
+const OPTIONS = { shouldRetryOnError: false };
 
-export function useReportMeta(
-  reportCode: string,
-  selectedFight: number | null,
-  setSelectedFight: (id: number) => void,
-  updateUrlParam: (key: string, value: string | null) => void,
-) {
+const fetcher = <T>(url: string) => fetchJson<T>(url);
+
+/** `initial` is the report the server already loaded, so the page starts with it. */
+export function useReportMeta(reportCode: string, initial?: ReportMeta) {
   const {
     data: report,
-    error: reportError,
-    isLoading: reportLoading,
-  } = useSWR<ReportMeta>(`/api/report/${reportCode}`, fetcher);
+    error,
+    isLoading,
+    isValidating,
+    mutate,
+  } = useSWR<ReportMeta>(`/api/report/${reportCode}`, fetcher, { ...OPTIONS, fallbackData: initial });
 
-  // Save to recent reports
   useEffect(() => {
     if (report) {
       saveRecentReport({
@@ -37,25 +32,28 @@ export function useReportMeta(
     }
   }, [report, reportCode]);
 
-  // Auto-select first fight if none selected
-  useEffect(() => {
-    if (report && !selectedFight && report.fights.length > 0) {
-      const id = report.fights.find((f) => f.kill)?.id ?? report.fights[0].id;
-      setSelectedFight(id);
-      updateUrlParam("fight", String(id));
-    }
-  }, [report, selectedFight, setSelectedFight, updateUrlParam]);
-
-  return { report, reportError, reportLoading };
+  return {
+    report,
+    error: report ? undefined : (error as unknown),
+    loading: isLoading,
+    retrying: !!error && isValidating,
+    retry: () => void mutate(),
+  };
 }
 
-export function useFightPlayers(reportCode: string, selectedFight: number | null) {
-  const { data: fightPlayers } = useSWR<{
-    players: { id: number; name: string; type: string; icon: string }[];
-  }>(
-    selectedFight ? `/api/report/${reportCode}/players?fightId=${selectedFight}` : null,
-    fetcher
-  );
+export interface FightPlayer {
+  id: number;
+  name: string;
+  type: string;
+  icon: string;
+}
 
-  return { players: fightPlayers?.players };
+/** Who was in one pull. Undefined until that is known. */
+export function useFightPlayers(reportCode: string, fightId: number | null) {
+  const { data } = useSWR<{ players: FightPlayer[] }>(
+    fightId !== null ? `/api/report/${reportCode}/players?fightId=${fightId}` : null,
+    fetcher,
+    OPTIONS,
+  );
+  return data?.players;
 }

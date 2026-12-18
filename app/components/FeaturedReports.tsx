@@ -39,31 +39,20 @@ export default async function FeaturedReports() {
   if (shown.length === 0) return null;
 
   return (
-    <div className="space-y-3">
-      <h2 className="text-lg font-semibold text-foreground">
-        Recently Analyzed Reports
-      </h2>
-      <div className="grid gap-2">
+    <section className="space-y-3">
+      <h2 className="text-xl font-semibold tracking-tight">Recently analyzed reports</h2>
+      <ul className="divide-y divide-border border-y border-border">
         {shown.map(({ code, meta }) => (
-            <Link
-              key={code}
-              href={`/analyze/${code}`}
-              className="surface-card rounded-lg px-4 py-3 transition-interactive hover:bg-surface-2 flex items-center justify-between gap-4"
-            >
-              <div className="min-w-0">
-                <p className="text-sm font-medium truncate">
-                  {reportPageTitle(meta)}
-                </p>
-                <p className="text-caption text-muted-foreground truncate">
-                  {meta.zone} &middot; {meta.players.length} raiders
-                </p>
-              </div>
-              <span className="text-caption text-gold-from shrink-0">
-                View &rarr;
+          <li key={code}>
+            <Link href={`/analyze/${code}`} className="group block min-w-0 py-2.5">
+              <span className="block truncate underline-offset-4 group-hover:underline">{reportPageTitle(meta)}</span>
+              <span className="block truncate text-sm text-muted-foreground">
+                {meta.zone} &middot; {meta.players.length} raiders
               </span>
             </Link>
+          </li>
         ))}
-      </div>
-    </div>
+      </ul>
+    </section>
   );
 }

@@ -31,9 +31,9 @@ export default function Footer() {
   const pathname = usePathname();
 
   return (
-    <footer className="border-t border-border mt-8">
+    <footer className="mt-12 border-t border-border">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 space-y-2">
-        <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-4 text-xs">
+        <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-5 text-sm">
           {SITE_LINKS.map(({ href, label }) => (
             <Link
               key={href}
@@ -44,7 +44,7 @@ export default function Footer() {
             </Link>
           ))}
         </nav>
-        <div className="flex flex-wrap items-center justify-center gap-4 text-xs">
+        <div className="flex flex-wrap items-center justify-center gap-x-5 text-sm">
           {CROSS_PROMO_LINKS.map((link) => {
             const Icon = ICONS[link.destination];
             return (
@@ -60,7 +60,7 @@ export default function Footer() {
                     consent_gate_path: getConsentGatePath(),
                   })
                 }
-                className="inline-flex items-center gap-2 min-h-11 text-gold-from hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring transition-interactive"
+                className="inline-flex items-center gap-2 min-h-11 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
               >
                 <Icon className="w-4 h-4" aria-hidden />
                 {link.label}

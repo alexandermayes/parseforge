@@ -48,8 +48,8 @@ export default function ThemeToggle() {
         <Button
           variant="ghost"
           size="icon"
-          aria-label="Toggle theme"
-          className="text-muted-foreground hover:text-foreground transition-interactive"
+          aria-label="Theme"
+          className="size-11 text-muted-foreground hover:text-foreground md:size-9"
         >
           <TriggerIcon className="size-4" />
         </Button>
@@ -57,9 +57,14 @@ export default function ThemeToggle() {
       <DropdownMenuContent align="end">
         {THEME_OPTIONS.map(({ value, label, icon: Icon }) => (
           <DropdownMenuItem key={value} onSelect={() => handleSelect(value)}>
-            <Icon />
+            <Icon aria-hidden />
             {label}
-            {theme === value && <Check className="ml-auto size-4" />}
+            {theme === value && (
+              <>
+                <span className="sr-only">(selected)</span>
+                <Check aria-hidden className="ml-auto size-4" />
+              </>
+            )}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

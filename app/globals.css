@@ -23,7 +23,11 @@
   --color-chart-2: var(--chart-2);
   --color-chart-1: var(--chart-1);
   --color-ring: var(--ring);
+  /* About 75 characters a line. Tailwind's own max-w-prose, 65ch, is nearer 90
+     in Geist, whose zero is much wider than its average letter. */
+  --container-measure: 52ch;
   --color-input: var(--input);
+  --color-field: var(--field);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-accent-foreground: var(--accent-foreground);
@@ -88,41 +92,7 @@
   --color-tier-rare: var(--tier-rare);
   --color-tier-uncommon: var(--tier-uncommon);
   --color-tier-common: var(--tier-common);
-  --animate-shimmer-slide: shimmer-slide var(--speed) ease-in-out infinite alternate;
-  --animate-spin-around: spin-around calc(var(--speed) * 2) infinite linear;
-  @keyframes shimmer-slide {
-  to {
-    transform: translate(calc(100cqw - 100%), 0);
-    }
-  }
-  @keyframes spin-around {
-  0% {
-    transform: translateZ(0) rotate(0);
-    }
-  15%, 35% {
-    transform: translateZ(0) rotate(90deg);
-    }
-  65%, 85% {
-    transform: translateZ(0) rotate(270deg);
-    }
-  100% {
-    transform: translateZ(0) rotate(360deg);
-    }
-  }
-  --animate-shiny-text: shiny-text 8s infinite;
-  @keyframes shiny-text {
-  0%, 90%, 100% {
-    background-position: calc(-100% - var(--shiny-width)) 0;}
-  30%, 60% {
-    background-position: calc(100% + var(--shiny-width)) 0;}}
-  --animate-shine: shine var(--duration) infinite linear;
-  @keyframes shine {
-  0% {
-    background-position: 0% 0%;}
-  50% {
-    background-position: 100% 100%;}
-  to {
-    background-position: 0% 0%;}}}
+}
 
 :root {
   --radius: 0.625rem;
@@ -146,6 +116,8 @@
   --destructive: oklch(0.5 0.22 25);
   --border: oklch(0.2 0.02 270 / 10%);
   --input: oklch(0.2 0.02 270 / 15%);
+  /* The edge of a field: 3:1 on its surface, so it can be seen to be one. */
+  --field: oklch(0.2 0.02 270 / 50%);
   --ring: oklch(0.55 0.14 85);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
@@ -172,7 +144,7 @@
   --surface-2: oklch(0.94 0.008 270);
   --surface-3: oklch(0.89 0.01 270);
 
-  --status-good: oklch(0.52 0.15 145);
+  --status-good: oklch(0.48 0.14 145);
   --status-warn: oklch(0.5 0.13 75);
   --status-bad: oklch(0.5 0.2 25);
   --status-info: oklch(0.5 0.15 250);
@@ -196,9 +168,17 @@
   --class-default: #4A4A57;
 
   --role-tank: #1D5FBF;
-  --role-healer: #158043;
+  --role-healer: #126B38;
   --role-caster: #7A34C4;
-  --role-physical: #956700;
+  --role-physical: #7F5800;
+
+  /* Item quality, as in the game but readable on this background. */
+  --quality-poor: #6B6B6B;
+  --quality-common: #3F3F46;
+  --quality-uncommon: #17700A;
+  --quality-rare: #005BB8;
+  --quality-epic: #8427C9;
+  --quality-legendary: #A84E00;
 
   /* Performance tiers (DSGN-01) — light-mode tuning pass, same hue as .dark,
      lightness dropped until each clears WCAG AA 4.5:1 against light
@@ -218,7 +198,7 @@
 .dark {
   --background: oklch(0.13 0.015 270);
   --foreground: oklch(0.985 0 0);
-  --card: oklch(0.17 0.015 270 / 80%);
+  --card: oklch(0.17 0.015 270);
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.17 0.015 270);
   --popover-foreground: oklch(0.985 0 0);
@@ -233,6 +213,7 @@
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
+  --field: oklch(1 0 0 / 38%);
   --ring: oklch(0.82 0.16 85);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
@@ -264,20 +245,21 @@
   --status-bad: oklch(0.65 0.2 25);
   --status-info: oklch(0.7 0.15 250);
 
-  /* WoW class & role colors (D-12) — exact hex values CLASS_COLORS/
-     ROLE_COLORS ship today (lib/constants.ts), verbatim, so the dark
-     rendering stays bit-identical to pre-tokenization. The default token is
+  /* WoW class & role colors (D-12) — the hex values in CLASS_COLORS/
+     ROLE_COLORS (lib/constants.ts), except Shaman and Death Knight. The
+     game's own #0070DE and #C41E3A measure 3.7:1 and 3.0:1 on surface-2, too
+     dark to read as a name, so both are lightened. The default token is
      the white fallback components used before classColor() existed. */
   --class-warrior: #C79C6E;
   --class-paladin: #F58CBA;
   --class-hunter: #ABD473;
   --class-rogue: #FFF569;
   --class-priest: #FFFFFF;
-  --class-shaman: #0070DE;
+  --class-shaman: #2F8DF0;
   --class-mage: #69CCF0;
   --class-warlock: #9482C9;
   --class-druid: #FF7D0A;
-  --class-deathknight: #C41E3A;
+  --class-deathknight: #EA5F77;
   --class-monk: #00FF96;
   --class-default: #FFFFFF;
 
@@ -285,6 +267,13 @@
   --role-healer: #4ADE80;
   --role-caster: #C084FC;
   --role-physical: #FBBF24;
+
+  --quality-poor: #9D9D9D;
+  --quality-common: #FFFFFF;
+  --quality-uncommon: #1EFF00;
+  --quality-rare: #4A9EFF;
+  --quality-epic: #C27BFF;
+  --quality-legendary: #FF8000;
 
   /* Performance tiers (DSGN-01) — exact Tailwind 400-level shades
      GRADE_COLORS/percentileColor/percentileBg emit today (lib/constants.ts),
@@ -299,13 +288,29 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   html {
     scrollbar-gutter: stable;
+    /* Anything scrolled or focused into view stops below what is pinned to the
+       top: the site header, and the player bar on pages that have one. */
+    --header-height: 3.5rem;
+    --pinned-height: 0rem;
+    scroll-padding-top: calc(var(--header-height) + var(--pinned-height) + 1rem);
+  }
+  html:has([data-pinned]) {
+    --pinned-height: 2.75rem;
   }
   body {
     @apply bg-background text-foreground;
+  }
+  :where(a, button, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+  :where(h1, h2, h3) {
+    text-wrap: balance;
   }
 }
 
@@ -354,12 +359,32 @@
 }
 
 .text-label {
-  font-size: 0.6875rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.4;
   color: var(--muted-foreground);
 }
+
+/* Links inside text. Underlined, because colour alone doesn't mark a link. */
+.link {
+  color: var(--gold-from);
+  text-decoration: underline;
+  text-decoration-color: oklch(from var(--gold-from) l c h / 45%);
+  text-underline-offset: 0.2em;
+}
+
+.link:hover {
+  text-decoration-color: currentColor;
+}
+
+/* Wowhead's script colours item links for a black background. Same hues, from
+   our tokens, so they can be read in both themes. */
+a.q0 { color: var(--quality-poor) !important; }
+a.q1 { color: var(--quality-common) !important; }
+a.q2 { color: var(--quality-uncommon) !important; }
+a.q3 { color: var(--quality-rare) !important; }
+a.q4 { color: var(--quality-epic) !important; }
+a.q5 { color: var(--quality-legendary) !important; }
 
 /* ─── Status Badge Classes ─────────────────────────────────────────── */
 
@@ -406,11 +431,9 @@
 /* ─── Surface Card Classes ─────────────────────────────────────────── */
 
 .surface-card {
-  background: color-mix(in oklch, var(--surface-1) 70%, transparent);
-  backdrop-filter: blur(20px);
+  background: var(--surface-1);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
 }
 
 /* ─── Transition Standard ──────────────────────────────────────────── */
@@ -421,143 +444,22 @@
   transition-timing-function: var(--ease-standard);
 }
 
-/* ─── Glassmorphism ─────────────────────────────────────────────────── */
+/* ─── Scroll regions ────────────────────────────────────────────────── */
 
-.glass {
-  background: color-mix(in oklch, var(--surface-1) 60%, transparent);
-  backdrop-filter: blur(16px);
-  border: 1px solid var(--border);
-}
-
-.glass-strong {
-  background: color-mix(in oklch, var(--surface-1) 95%, transparent);
-  backdrop-filter: blur(24px);
-  border: 1px solid var(--border);
-}
-
-/* ─── Gradient Text ─────────────────────────────────────────────────── */
-
-.text-gradient-gold {
-  background: linear-gradient(135deg, var(--gold-from), var(--gold-to));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-/* ─── Gradient Backgrounds ──────────────────────────────────────────── */
-
-.bg-gradient-gold {
-  background: linear-gradient(135deg, var(--gold-from), var(--gold-to));
-}
-
-.bg-gradient-gold:hover {
-  filter: brightness(1.1);
-}
-
-/* ─── Glow Effects ──────────────────────────────────────────────────── */
-
-.glow-border-gold {
-  border-color: var(--gold-from) !important;
-  box-shadow: 0 0 0 3px oklch(from var(--gold-from) l c h / 15%), 0 0 12px oklch(from var(--gold-from) l c h / 15%);
-}
-
-/* ─── Noise Texture Overlay ─────────────────────────────────────────── */
-
-.bg-noise::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.03;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
-  background-repeat: repeat;
-  background-size: 256px 256px;
-}
-
-.bg-noise > * {
-  position: relative;
-  z-index: 1;
-}
-
-/* Local (non-fixed) equivalent of `.bg-noise::before` for an element that
-   needs the page's grain texture on its OWN opaque surface rather than
-   relying on the page-level layer showing through — e.g. AdSlot's occluding
-   cover (Phase 4, round-4 defect fix, see app/components/AdSlot.tsx). The
-   page's own `.bg-noise::before` is `position: fixed`, which only paints
-   correctly where the pixel underneath it is otherwise transparent (letting
-   it show through from below); an opaque `bg-background` div in front of it
-   necessarily occludes it, painting a flat, textureless patch that reads as
-   a faint but real rectangle against the grainy page (confirmed via
-   pixel-sampled CDP screenshots this round: control region stddev ~0.5-0.8,
-   mean ~1-3 RGB levels warmer than an un-textured flat fill; the previous
-   round's local check used a `clip`-scoped screenshot that, it turns out,
-   does not reliably capture the fixed noise layer under headless Chrome +
-   software rendering — an unclipped full-viewport capture, cropped after
-   decode, is what actually caught this). `position: absolute` here
-   (anchored to the nearest positioned ancestor — the cover div itself,
-   which already has `absolute inset-0`) is deliberate: a `position: fixed`
-   descendant nested this deep can escape an ancestor's `overflow: hidden`
-   clip in some browsers (plain `overflow: hidden` does not by itself
-   establish a containing block for fixed descendants), which would flood a
-   full-viewport noise layer through the reserved ad box — exactly the
-   regression this class exists to avoid. Same opacity (0.03) and same
-   256x256 tile as `.bg-noise::before`; `background-attachment` defaults to
-   `scroll` (ties the tile origin to this element's own box, not the
-   viewport) — an unavoidable one-tile-phase misalignment against the
-   viewport-anchored global layer is imperceptible at 3% opacity on a
-   pseudo-random turbulence pattern (verified numerically, not assumed). */
-.ad-cover-noise::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.03;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
-  background-repeat: repeat;
-  background-size: 256px 256px;
-}
-
-.navbar-fixed {
-  position: fixed !important;
-  z-index: 50 !important;
-}
-
-/* ─── Tab Active Gold ───────────────────────────────────────────────── */
-
-.tab-active-gold {
-  position: relative;
-}
-
-.tab-active-gold::after {
-  content: "";
-  position: absolute;
-  bottom: -2px;
-  left: 10%;
-  right: 10%;
-  height: 2px;
-  background: linear-gradient(90deg, var(--gold-from), var(--gold-to));
-  border-radius: 1px;
-  box-shadow: 0 0 8px var(--glow-gold);
-}
-
-/* ─── Progress Bar Gradients ────────────────────────────────────────── */
-
-.progress-gradient-gold {
-  background: linear-gradient(90deg, var(--gold-from), var(--gold-to));
-}
-
-.progress-gradient-blue {
-  background: linear-gradient(90deg, oklch(from var(--status-info) calc(l - 0.05) c h), oklch(from var(--status-info) calc(l + 0.05) c h));
+/* A table wider than its box. The shadow at an edge shows there is more that
+   way, and goes once you reach it. */
+@layer components {
+  .scroll-x {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    background:
+      linear-gradient(to left, var(--surface-1) 30%, transparent) right / 2.5rem 100% no-repeat local,
+      linear-gradient(to left, oklch(from var(--foreground) l c h / 18%), transparent) right / 0.75rem 100% no-repeat scroll,
+      var(--surface-1);
+  }
 }
 
 /* ─── Keyframes ─────────────────────────────────────────────────────── */
-
-@keyframes fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
 
 @keyframes shimmer {
   0% {
@@ -569,10 +471,6 @@
 }
 
 /* ─── Animation Classes ─────────────────────────────────────────────── */
-
-.animate-fade-in {
-  animation: fade-in 0.3s ease-out both;
-}
 
 .animate-shimmer {
   background: linear-gradient(
@@ -588,8 +486,7 @@
 /* ─── Reduced Motion ────────────────────────────────────────────────── */
 
 /* Visitors who ask their system for less motion get the finished state with no
-   movement. Animations run from JavaScript honour the same setting through
-   MotionConfig in app/components/ThemeProvider.tsx. */
+   movement. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

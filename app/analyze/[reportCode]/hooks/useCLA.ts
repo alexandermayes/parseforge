@@ -1,105 +1,59 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { ReportMeta } from "@/lib/wcl-types";
 import type { CLAResult } from "@/lib/cla-types";
+import { errorMessage, postJson } from "@/lib/api-error";
+import type { Outcome } from "@/lib/latest-request";
 import { MAX_CLA_FIGHTS } from "@/lib/constants";
 import posthog from "posthog-js";
+import { useLatestRequest } from "./useLatestRequest";
 
-type TabMode = "player" | "raid" | "cla";
-
+/**
+ * The audit, for the selected pull or for every boss kill. The two are held
+ * apart, so going from the kills back to the pull shows it at once.
+ */
 export function useCLA(
   reportCode: string,
   report: ReportMeta | undefined,
-  selectedFight: number | null,
-  activeTab: TabMode,
+  fightId: number | null,
+  enabled: boolean,
 ) {
-  const [result, setResult] = useState<CLAResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [fightSelection, setFightSelection] = useState<number | "all">("all");
+  // Remembers the pull it was chosen on, so picking another pull shows that one.
+  const [killsFrom, setKillsFrom] = useState<number | null>(null);
+  const showingKills = killsFrom !== null && killsFrom === fightId;
 
-  // "fight" checks the selected pull; "kills" checks every boss kill at once.
-  const [scope, setScope] = useState<"fight" | "kills">("fight");
+  const allKills = useMemo(() => (report?.fights ?? []).filter((f) => f.kill).map((f) => f.id), [report]);
+  const killIds = allKills.slice(0, MAX_CLA_FIGHTS);
 
-  const killIds = useMemo(
-    () => (report?.fights ?? []).filter((f) => f.kill).map((f) => f.id).slice(0, MAX_CLA_FIGHTS),
-    [report],
+  const load = (fightIds: number[]) => (signal: AbortSignal) =>
+    postJson<CLAResult>("/api/cla", { reportCode, fightIds }, signal);
+  const settled = (fightCount: number) => (outcome: Outcome<CLAResult>) => {
+    if ("data" in outcome) {
+      posthog.capture("cla_complete", { report_code: reportCode, fight_count: fightCount });
+    } else {
+      posthog.capture("cla_error", { report_code: reportCode, error: errorMessage(outcome.error) });
+    }
+  };
+
+  const pull = useLatestRequest<CLAResult>(
+    fightId !== null ? `pull:${fightId}` : null,
+    enabled && !!report && !showingKills,
+    load(fightId === null ? [] : [fightId]),
+    settled(1),
+  );
+  const kills = useLatestRequest<CLAResult>(
+    "kills",
+    enabled && showingKills && killIds.length > 1,
+    load(killIds),
+    settled(killIds.length),
   );
 
-  // Clear results when fight changes
-  useEffect(() => {
-    setResult(null);
-    setError(null);
-    setScope("fight");
-  }, [selectedFight]);
-
-  // Clear error when switching to CLA tab (allows auto-retry)
-  useEffect(() => {
-    if (activeTab === "cla" && error) {
-      setError(null);
-    }
-    // Depends only on activeTab by design — re-running when `error` changes
-    // would clear errors the moment they appear.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab]);
-
-  const run = useCallback(async () => {
-    if (!report) return;
-    setLoading(true);
-    setError(null);
-    setResult(null);
-
-    const fightIds = scope === "fight" && selectedFight ? [selectedFight] : killIds;
-
-    if (fightIds.length === 0) {
-      setError("This report has no boss kills to check.");
-      setLoading(false);
-      return;
-    }
-
-    try {
-      const res = await fetch("/api/cla", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reportCode, fightIds }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error ?? "Couldn't check this raid. Try again.");
-        posthog.capture("cla_error", { report_code: reportCode, error: data.error });
-      } else {
-        setResult(data);
-        setFightSelection(fightIds.length === 1 ? fightIds[0] : "all");
-        posthog.capture("cla_complete", { report_code: reportCode, fight_count: fightIds.length });
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't check this raid. Try again.");
-      posthog.capture("cla_error", { report_code: reportCode, error: err instanceof Error ? err.message : "unknown" });
-    } finally {
-      setLoading(false);
-    }
-  }, [reportCode, selectedFight, report, scope, killIds]);
-
-  const checkAllKills = useCallback(() => {
-    setScope("kills");
-    setResult(null);
-    setError(null);
-  }, []);
-
-  // Auto-run when CLA tab is active and report is loaded
-  const shouldAutoRun = activeTab === "cla" && !!report && !result && !loading && !error;
-  useEffect(() => {
-    if (shouldAutoRun) run();
-  }, [shouldAutoRun, run]);
-
   return {
-    result,
-    error,
-    loading,
-    fightSelection,
-    setFightSelection,
-    run,
+    ...(showingKills ? kills : pull),
+    showingKills,
+    /** How many kills the comparison covers, and how many the report has. */
     killCount: killIds.length,
-    checkAllKills,
+    totalKills: allKills.length,
+    showAllKills: () => setKillsFrom(fightId),
+    showPull: () => setKillsFrom(null),
   };
 }

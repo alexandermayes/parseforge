@@ -1,14 +1,15 @@
-import Link from "next/link";
-import { FlaskConical, ListTree, ScrollText, Sparkles } from "lucide-react";
 import {
   BreadcrumbJsonLd,
   CheckCards,
   FaqSection,
   GearCheckList,
+  RelatedLinks,
   type CheckCard,
   type FaqItem,
   type GearCheck,
 } from "@/app/components/AuditSections";
+import GearSlots from "@/app/components/GearSlots";
+import HowItWorks from "@/app/components/HowItWorks";
 import ReportUrlForm from "@/app/components/ReportUrlForm";
 import { FOREVER_RAIDS } from "@/lib/game-versions";
 import { pageMetadata } from "@/lib/page-metadata";
@@ -21,182 +22,127 @@ export const metadata = pageMetadata({
 });
 
 const GEAR_CHECKS: GearCheck[] = [
-  {
-    label: "Missing enchants",
-    severity: "CRITICAL",
-    detail:
-      "Neck, chest, cloak, wrists, gloves, legs, boots and main-hand weapon. Neck enchants are new in WoW Forever, so check yours if you are coming back from Classic.",
-  },
-  {
-    label: "Missing oil, stone or poison",
-    severity: "NOTE",
-    detail: "Raiders whose main-hand weapon had no temporary enchant on it at the pull.",
-  },
-  {
-    label: "Under-leveled items",
-    severity: "NOTE",
-    detail:
-      "Pieces well below the item level of the rest of the raider's gear, flagged as likely upgrade slots.",
-  },
+  { label: "Missing enchants", severity: "CRITICAL" },
+  { label: "Missing oil, stone or poison", severity: "NOTE", detail: "On the main hand, at the pull." },
+  { label: "Under-leveled items", severity: "NOTE", detail: "Well below the rest of that raider's gear." },
 ];
 
 const OTHER_CHECKS: CheckCard[] = [
   {
-    icon: FlaskConical,
+    icon: "inv_alchemy_endlessflask_06",
     title: "Flasks & elixirs",
-    body: "WoW Forever has no battle and guardian split, so every elixir a raider ran is listed, and either a flask or an elixir counts as covered.",
+    body: "Either one counts. There's no battle and guardian split here.",
   },
   {
-    icon: ScrollText,
+    icon: "inv_misc_food_64",
     title: "Food & scrolls",
-    body: "Food buffs and stat scrolls, checked pull by pull, so a raider who ate before the first boss and never again is visible.",
+    body: "Checked on every pull, so you can see who ate once and never again.",
   },
   {
-    icon: Sparkles,
+    icon: "ability_warrior_battleshout",
     title: "Raid buffs",
-    body: "Battle Shout is checked on every pull for the raiders it helps. Long buffs like Fortitude are often left out of WoW Forever logs, so those read “Not recorded” instead of being blamed on anyone.",
+    body: "Battle Shout on every pull. Buffs the log leaves out say “Not recorded”.",
   },
   {
-    icon: ListTree,
+    icon: "inv_misc_book_11",
     title: "Talents",
-    body: "Your build next to the closest top-ranked build for your spec, talent by talent, plus a warning for raiders who pulled with points unspent.",
+    body: "Your build next to a top player's, and anyone with points unspent.",
   },
 ];
 
 const FAQ: FaqItem[] = [
   {
     q: "Does ParseForge work with WoW Forever logs?",
-    a: "Yes. Paste any public or unlisted report from forever.warcraftlogs.com. ParseForge reads the game from the log itself, so there is nothing to select, and it uses WoW Forever's own enchants, consumables and talents for every check.",
+    a: "Yes. Paste any public or unlisted report from forever.warcraftlogs.com. ParseForge reads the game from the log and checks it against WoW Forever's own enchants, consumables and talents.",
   },
   {
     q: "Which WoW Forever raids are supported?",
-    a: "Onyxia's Lair, Hyjal Summit and The Barrow Deeps, with every boss in each. Reports that mix several raids work too.",
+    a: "Onyxia's Lair, Hyjal Summit and The Barrow Deeps, every boss. A report with several raids in it works too.",
   },
   {
     q: "Can I use it for WoW Forever dungeons?",
-    a: "Yes, dungeon bosses show gear, consumables, deaths and activity like any other fight. Warcraft Logs only ranks raid bosses, so dungeon fights have no percentile and no top players to compare with.",
+    a: "Yes. You get gear, consumables, deaths and activity. Warcraft Logs only ranks raid bosses, so dungeon fights have no percentile and no top players to compare with.",
   },
   {
     q: "Why does a raid buff say \"Not recorded\"?",
-    a: "WoW Forever logs usually leave out long buffs that were cast before the pull, such as Power Word: Fortitude or Arcane Intellect. ParseForge cannot tell whether the raider had the buff, so it says so instead of calling it missing.",
+    a: "WoW Forever logs usually leave out long buffs cast before the pull, such as Power Word: Fortitude or Arcane Intellect. ParseForge can't tell whether the raider had it, so it doesn't call it missing.",
   },
   {
     q: "Why does my parse say \"Not ranked\"?",
-    a: "Warcraft Logs has no percentile for that fight. Wipes are never ranked, and a fresh kill can take a little while to appear. Everything else in the report still works.",
+    a: "Warcraft Logs has no percentile for that fight. It never ranks wipes, and a fresh kill can take a little while to show up.",
   },
   {
     q: "Is it free?",
-    a: "Yes. ParseForge is free, there is no account to create, and there is nothing to install in-game.",
+    a: "Yes, and you don't need an account or an addon.",
   },
 ];
 
 export default function WowForeverPage() {
   return (
-    <main className="mx-auto max-w-3xl py-16 space-y-14">
+    <main className="mx-auto max-w-3xl space-y-14 py-10 sm:py-14">
       <BreadcrumbJsonLd name="WoW Forever" path="/wow-forever" />
 
       <header className="space-y-5">
-        <h1 className="text-3xl font-bold tracking-tight text-gradient-gold">
+        <h1 className="text-3xl font-semibold tracking-tight text-balance">
           WoW Forever Log Analyzer
         </h1>
-        <p className="text-muted-foreground leading-relaxed">
-          Paste a WoW Forever report from Warcraft Logs. See how you compare with
-          the top-ranked players of your spec, and what your raid forgot: enchants,
-          flasks, food, weapon buffs and talent points. Free, no account, no addon.
+        <p className="max-w-measure text-lg leading-relaxed text-muted-foreground">
+          Paste a WoW Forever log. See how you compare with the top players of your spec, and what your raid forgot.
         </p>
-        <ReportUrlForm gameVersion="forever" />
+        <ReportUrlForm />
       </header>
 
       <section className="space-y-5">
-        <h2 className="text-xl font-bold tracking-tight text-foreground">
-          Raids and bosses
-        </h2>
-        <div className="space-y-3">
-          {FOREVER_RAIDS.map((raid) => (
-            <div
-              key={raid.name}
-              className="rounded-xl border border-white/[0.06] bg-surface-1 p-5 space-y-2"
-            >
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="font-semibold text-foreground">{raid.name}</h3>
-                <span className="text-caption text-muted-foreground">
-                  {raid.size} players &middot; {raid.bosses.length}{" "}
-                  {raid.bosses.length === 1 ? "boss" : "bosses"}
-                </span>
-              </div>
-              <p className="text-sm text-muted-foreground leading-relaxed">
-                {raid.bosses.map((boss) => boss.name).join(" · ")}
-              </p>
-            </div>
-          ))}
+        <h2 className="text-xl font-semibold tracking-tight">How it works</h2>
+        <HowItWorks />
+      </section>
+
+      <section className="space-y-5">
+        <div className="space-y-1">
+          <h2 className="text-xl font-semibold tracking-tight">Gear checks</h2>
+          <p className="text-muted-foreground">What each raider wore on the pull, straight from the combat log.</p>
+        </div>
+        <div className="grid items-start gap-6 sm:grid-cols-2">
+          <GearSlots gameVersion="forever" newSlots={[1]} />
+          <GearCheckList checks={GEAR_CHECKS} />
         </div>
       </section>
 
       <section className="space-y-5">
-        <h2 className="text-xl font-bold tracking-tight text-foreground">Gear checks</h2>
-        <p className="text-sm text-muted-foreground leading-relaxed">
-          Gear is read from the combat log, so it is what each raider had on during
-          the pull, not what they were wearing when they logged out. WoW Forever has
-          no gem sockets, so ParseForge never asks for any.
-        </p>
-        <GearCheckList checks={GEAR_CHECKS} />
-      </section>
-
-      <section className="space-y-5">
-        <h2 className="text-xl font-bold tracking-tight text-foreground">
+        <h2 className="text-xl font-semibold tracking-tight">
           Consumables, buffs & talents
         </h2>
         <CheckCards cards={OTHER_CHECKS} />
       </section>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-bold tracking-tight text-foreground">
-          How to analyze a WoW Forever raid
+      <section className="space-y-5">
+        <h2 className="text-xl font-semibold tracking-tight">
+          Raids and bosses
         </h2>
-        <ol className="space-y-2 text-sm text-muted-foreground list-decimal list-inside leading-relaxed">
-          <li>Upload your raid night to Warcraft Logs as usual.</li>
-          <li>Paste the report URL into the box above and pick a boss.</li>
-          <li>
-            Open <strong className="text-foreground">Raid Overview</strong> for the
-            whole raid at once, or{" "}
-            <strong className="text-foreground">Buff &amp; Gear Audit</strong> for
-            everything that was missing.
-          </li>
-          <li>
-            Pick a character to compare their damage or healing, gear, talents and
-            buffs with the top players of their spec.
-          </li>
-        </ol>
+        <ul className="divide-y divide-border border-y border-border">
+          {FOREVER_RAIDS.map((raid) => (
+            <li key={raid.name} className="grid gap-x-6 gap-y-1 py-3 sm:grid-cols-[12rem_minmax(0,1fr)]">
+              <div>
+                <h3 className="font-medium">{raid.name}</h3>
+                <span className="text-sm text-muted-foreground">{raid.size} players</span>
+              </div>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                {raid.bosses.map((boss) => boss.name).join(" · ")}
+              </p>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <FaqSection items={FAQ} />
 
-      <section className="space-y-3 border-t border-white/[0.06] pt-10">
-        <h2 className="text-lg font-semibold text-foreground">Related</h2>
-        <ul className="space-y-2 text-sm leading-relaxed">
-          <li>
-            <Link
-              href="/guides/raid-preparation-checklist"
-              className="text-gold-from hover:underline"
-            >
-              Raid Preparation Checklist
-            </Link>
-          </li>
-          <li>
-            <Link
-              href="/guides/how-to-analyze-wow-classic-logs"
-              className="text-gold-from hover:underline"
-            >
-              How to Analyze Your Logs
-            </Link>
-          </li>
-          <li>
-            <Link href="/tbc-audit" className="text-gold-from hover:underline">
-              TBC Raid Audit
-            </Link>
-          </li>
-        </ul>
-      </section>
+      <RelatedLinks
+        links={[
+          { href: "/guides/raid-preparation-checklist", label: "Raid preparation checklist" },
+          { href: "/guides/how-to-analyze-wow-classic-logs", label: "How to analyze your logs" },
+          { href: "/tbc-audit", label: "TBC raid audit" },
+        ]}
+      />
     </main>
   );
 }

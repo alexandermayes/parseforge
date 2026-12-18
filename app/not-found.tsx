@@ -10,14 +10,13 @@ export const metadata: Metadata = {
 
 export default function NotFound() {
   return (
-    <main className="mx-auto max-w-2xl py-20 space-y-8">
+    <main className="mx-auto max-w-2xl space-y-8 py-12 sm:py-20">
       <div className="space-y-3">
-        <h1 className="text-3xl font-bold tracking-tight text-gradient-gold">Page not found</h1>
+        <h1 className="text-3xl font-semibold tracking-tight text-balance">Page not found</h1>
         <p className="text-sm text-muted-foreground leading-relaxed">
-          This page doesn&apos;t exist or has moved. If you came to analyze a raid, paste your log
-          below, or go to{" "}
-          <Link href="/" className="text-gold-from hover:underline">
-            the home page
+          Paste a log to analyze it, or{" "}
+          <Link href="/" className="link">
+            go home
           </Link>
           .
         </p>

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { CalendarCheck, Eye, Gauge, ListChecks, Shield } from "lucide-react";
+import GuidePage, { GuideSection } from "@/app/components/GuidePage";
 import { pageMetadata } from "@/lib/page-metadata";
 
 export const metadata = pageMetadata({
@@ -8,184 +10,56 @@ export const metadata = pageMetadata({
   path: "/guides/wow-classic-loot-council-tools",
 });
 
-const breadcrumbJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  itemListElement: [
-    {
-      "@type": "ListItem",
-      position: 1,
-      name: "Home",
-      item: "https://parseforge.gg",
-    },
-    {
-      "@type": "ListItem",
-      position: 2,
-      name: "Guides",
-      item: "https://parseforge.gg/guides",
-    },
-    {
-      "@type": "ListItem",
-      position: 3,
-      name: "Best Loot Council Tools for WoW Classic",
-      item: "https://parseforge.gg/guides/wow-classic-loot-council-tools",
-    },
-  ],
-};
+const FEATURES = [
+  { icon: ListChecks, title: "Loot lists", body: "Raiders send in wishlists before the raid." },
+  { icon: CalendarCheck, title: "Attendance", body: "Who shows up, ideally pulled from Warcraft Logs." },
+  { icon: Shield, title: "Gear checks", body: "Who needs the upgrade, and who wants a sidegrade." },
+  { icon: Eye, title: "A public history", body: "The whole raid can see who got what." },
+  { icon: Gauge, title: "Performance", body: "What people do with the gear they already have." },
+];
 
 export default function LootCouncilToolsGuide() {
   return (
-    <main className="mx-auto max-w-3xl py-16">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
-      />
-      <article className="prose-custom space-y-8">
-        <header className="space-y-3">
-          <Link
-            href="/guides"
-            className="text-sm text-muted-foreground hover:text-gold-from"
-          >
-            &larr; All Guides
-          </Link>
-          <h1 className="text-3xl font-bold tracking-tight text-gradient-gold">
-            Best Loot Council Tools for WoW Classic
-          </h1>
-          <p className="text-muted-foreground text-lg">
-            Running loot council without good tooling leads to drama. Here&apos;s
-            how to pick the right tools and combine them with log analysis for
-            fairer, faster loot decisions.
-          </p>
-        </header>
+    <GuidePage
+      slug="wow-classic-loot-council-tools"
+      intro="Loot council without records leads to drama. Here's what to look for in a tool, and what your logs can add."
+      related={["how-to-analyze-wow-classic-logs", "raid-preparation-checklist"]}
+    >
+      <GuideSection title="What to look for in a loot tool">
+        <ul className="divide-y divide-border border-y border-border">
+          {FEATURES.map(({ icon: Icon, title, body }) => (
+            <li key={title} className="flex gap-3 py-3">
+              <Icon aria-hidden className="mt-1 size-4 shrink-0" />
+              <p>
+                <span className="font-medium text-foreground">{title}</span>
+                <span className="block text-sm">{body}</span>
+              </p>
+            </li>
+          ))}
+        </ul>
+      </GuideSection>
 
-        <section className="space-y-4">
-          <h2 className="text-xl font-semibold">
-            Why Loot Council Needs Data
-          </h2>
-          <p className="text-muted-foreground leading-relaxed">
-            Loot council works best when decisions are backed by evidence, not
-            gut feeling. Tools that track attendance, performance trends, and
-            gear gaps give your council objective criteria to point to — which
-            reduces the &quot;why did they get loot over me?&quot; conversations
-            that kill guilds.
-          </p>
-        </section>
+      <GuideSection title="What your logs can tell the council">
+        <p>
+          Run the raid log through ParseForge before you meet. The{" "}
+          <Link href="/guides/how-to-analyze-wow-classic-logs" className="link">
+            gear audit
+          </Link>{" "}
+          shows who has gaps to fill.
+        </p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>A high percentile in worse gear makes someone a good pick for an upgrade.</li>
+          <li>Missing enchants or consumables suggest new gear won&apos;t be used to the full.</li>
+          <li>Buff uptime and activity fill in what attendance alone misses.</li>
+        </ul>
+      </GuideSection>
 
-        <section className="space-y-4">
-          <h2 className="text-xl font-semibold">
-            What to Look For in a Loot Tool
-          </h2>
-          <ul className="space-y-2 text-muted-foreground leading-relaxed list-disc list-inside">
-            <li>
-              <strong className="text-foreground">Loot list management</strong>{" "}
-              — players submit their wishlists before raid so the council can
-              plan ahead
-            </li>
-            <li>
-              <strong className="text-foreground">Attendance tracking</strong>{" "}
-              — automated logging of who shows up, ideally pulled from Warcraft
-              Logs
-            </li>
-            <li>
-              <strong className="text-foreground">Gear audit integration</strong>{" "}
-              — see who actually needs an upgrade vs. who&apos;s fishing for
-              minor sidegrades
-            </li>
-            <li>
-              <strong className="text-foreground">Transparency</strong> — a
-              master sheet or history view so the whole raid can see loot
-              distribution over time
-            </li>
-            <li>
-              <strong className="text-foreground">Performance context</strong>{" "}
-              — log-based analysis showing who&apos;s putting in the work with
-              their current gear
-            </li>
-          </ul>
-        </section>
-
-        <section className="space-y-4">
-          <h2 className="text-xl font-semibold">
-            Using Log Analysis for Loot Decisions
-          </h2>
-          <p className="text-muted-foreground leading-relaxed">
-            This is where{" "}
-            <Link href="/" className="text-gold-from hover:underline">
-              ParseForge
-            </Link>{" "}
-            fits in. Before your council meets, run the raid log through
-            ParseForge to see:
-          </p>
-          <ul className="space-y-2 text-muted-foreground leading-relaxed list-disc list-inside">
-            <li>
-              Which players have gear gaps flagged by the{" "}
-              <Link
-                href="/guides/how-to-analyze-wow-classic-logs"
-                className="text-gold-from hover:underline"
-              >
-                gear audit
-              </Link>
-            </li>
-            <li>
-              Who&apos;s consistently performing well relative to their gear
-              (high percentile with worse items = high-value loot target)
-            </li>
-            <li>
-              Who&apos;s missing enchants or consumables — a sign they may not
-              get the most out of new gear
-            </li>
-            <li>
-              Buff uptime and activity percentages to complement attendance data
-            </li>
-          </ul>
-        </section>
-
-        <section className="space-y-4">
-          <h2 className="text-xl font-semibold">
-            The Bottom Line
-          </h2>
-          <p className="text-muted-foreground leading-relaxed">
-            The best loot council setup combines a loot tracking tool for
-            wishlists and distribution history with a log analyzer like
-            ParseForge for performance context. Objective data makes loot
-            decisions defensible — and keeps your raiders happy.
-          </p>
-        </section>
-
-        <section className="space-y-3 rounded-xl border border-white/[0.06] bg-surface-1 p-5">
-          <h2 className="text-sm font-semibold">Related Guides</h2>
-          <ul className="space-y-1.5 text-sm">
-            <li>
-              <Link
-                href="/guides/how-to-analyze-wow-classic-logs"
-                className="text-gold-from hover:underline"
-              >
-                How to Analyze WoW Forever &amp; Classic Logs
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/guides/raid-preparation-checklist"
-                className="text-gold-from hover:underline"
-              >
-                WoW Forever &amp; Classic Raid Preparation Checklist
-              </Link>
-            </li>
-          </ul>
-        </section>
-
-        <footer className="flex items-center justify-between border-t border-white/[0.06] pt-6">
-          <Link
-            href="/guides"
-            className="text-sm text-muted-foreground hover:text-gold-from"
-          >
-            &larr; All Guides
-          </Link>
-          <Link href="/" className="text-sm text-gold-from hover:underline">
-            Try ParseForge &rarr;
-          </Link>
-        </footer>
-      </article>
-    </main>
+      <GuideSection title="Why it helps to have numbers">
+        <p>
+          When someone asks &quot;why did they get loot over me?&quot;, you can point to attendance, performance and gear
+          gaps. That conversation goes a lot better than &quot;we just felt like it&quot;.
+        </p>
+      </GuideSection>
+    </GuidePage>
   );
 }

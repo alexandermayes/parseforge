@@ -29,14 +29,14 @@ const breadcrumbJsonLd = {
 
 export default function TermsOfServicePage() {
   return (
-    <main className="mx-auto max-w-3xl py-16">
+    <main className="mx-auto max-w-[36rem] py-10 sm:py-14">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
-      <article className="prose-custom space-y-8">
+      <article className="space-y-10">
         <header className="space-y-3">
-          <h1 className="text-3xl font-bold tracking-tight text-gradient-gold">
+          <h1 className="text-3xl font-semibold tracking-tight text-balance">
             Terms of Service
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -49,7 +49,7 @@ export default function TermsOfServicePage() {
         </header>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">The service</h2>
+          <h2 className="text-xl font-semibold tracking-tight">The service</h2>
           <p className="text-muted-foreground">
             ParseForge is a free tool, operated by an individual, provided
             &quot;as is&quot; with no service-level commitment. It may
@@ -58,7 +58,7 @@ export default function TermsOfServicePage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">
+          <h2 className="text-xl font-semibold tracking-tight">
             Not affiliated with Blizzard or Warcraft Logs
           </h2>
           <p className="text-muted-foreground">
@@ -70,7 +70,7 @@ export default function TermsOfServicePage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Analysis is informational</h2>
+          <h2 className="text-xl font-semibold tracking-tight">Analysis is informational</h2>
           <p className="text-muted-foreground">
             The DPS/HPS comparisons, gear and consumable audits, and
             improvement suggestions ParseForge produces are informational
@@ -81,7 +81,7 @@ export default function TermsOfServicePage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Acceptable use</h2>
+          <h2 className="text-xl font-semibold tracking-tight">Acceptable use</h2>
           <p className="text-muted-foreground">
             Don&apos;t scrape the site, run automated bulk queries against
             it, try to circumvent rate limits, or otherwise use it in a way
@@ -92,7 +92,7 @@ export default function TermsOfServicePage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Limitation of liability</h2>
+          <h2 className="text-xl font-semibold tracking-tight">Limitation of liability</h2>
           <p className="text-muted-foreground">
             To the maximum extent permitted by law, the operator is not
             liable for any damages arising out of your use of ParseForge.
@@ -100,7 +100,7 @@ export default function TermsOfServicePage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Governing law</h2>
+          <h2 className="text-xl font-semibold tracking-tight">Governing law</h2>
           <p className="text-muted-foreground">
             These terms are governed by the laws of the State of California,
             USA.
@@ -108,7 +108,7 @@ export default function TermsOfServicePage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Changes to these terms</h2>
+          <h2 className="text-xl font-semibold tracking-tight">Changes to these terms</h2>
           <p className="text-muted-foreground">
             If these terms change, we&apos;ll post the update here with a new
             &quot;Last updated&quot; date at the top of the page.
@@ -116,12 +116,12 @@ export default function TermsOfServicePage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Contact</h2>
+          <h2 className="text-xl font-semibold tracking-tight">Contact</h2>
           <p className="text-muted-foreground">
             Questions about these terms? Email{" "}
             <a
               href="mailto:info@lootlistplus.com"
-              className="text-gold-from hover:underline"
+              className="link"
             >
               info@lootlistplus.com
             </a>
@@ -129,10 +129,10 @@ export default function TermsOfServicePage() {
           </p>
         </section>
 
-        <section className="space-y-3 rounded-xl border border-white/[0.06] bg-surface-1 p-5">
-          <h2 className="text-sm font-semibold">Related</h2>
+        <section className="space-y-3 border-t border-border pt-8">
+          <h2 className="text-heading">Related</h2>
           <p className="text-sm">
-            <Link href="/privacy" className="text-gold-from hover:underline">
+            <Link href="/privacy" className="link">
               Privacy Policy
             </Link>
           </p>

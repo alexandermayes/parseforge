@@ -178,6 +178,21 @@ describe("wclQuery", () => {
     });
   });
 
+  it("Test 7b: Warcraft Logs' own archive error throws kind archived, not private, though it says \"access\"", async () => {
+    const { wclQuery } = await import("./wcl-client");
+    const mockFetch = fetch as unknown as ReturnType<typeof vi.fn>;
+    const archived =
+      "This report has been archived. Subscribing users can access the report content via the /user API endpoint.";
+    mockFetch
+      .mockResolvedValueOnce(tokenResponse())
+      .mockResolvedValueOnce(graphqlErrors([archived, archived]));
+
+    await expect(wclQuery("query Test7b { archived }")).rejects.toMatchObject({
+      kind: "archived",
+      status: 410,
+    });
+  });
+
   it("Test 8: a GraphQL error with unrecognised text throws kind upstream", async () => {
     const { wclQuery } = await import("./wcl-client");
     const mockFetch = fetch as unknown as ReturnType<typeof vi.fn>;
