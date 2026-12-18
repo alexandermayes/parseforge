@@ -52,7 +52,8 @@ function PickFigure() {
         {RAIDERS.map(({ name, dps }) => (
           <span
             key={name}
-            className={`flex justify-between rounded-sm px-2.5 py-0.5 tabular-nums ${name === "Hunter" ? "bg-surface-3" : ""}`}
+            // Outlined, not filled: on a grey fill some light-theme class colours drop below 4.5:1.
+            className={`flex justify-between rounded-sm px-2.5 py-0.5 tabular-nums ${name === "Hunter" ? "ring-1 ring-field ring-inset" : ""}`}
           >
             <span className="font-medium" style={{ color: classColor(name) }}>
               {name}
