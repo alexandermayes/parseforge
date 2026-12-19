@@ -33,6 +33,7 @@ changes their order or severity. The rest of the suggestions and all the evidenc
 | Which slots need an enchant | `GearSlots` | Drawn from the game's own slot list, so it can't go stale. |
 | A guide | `GuidePage`, `GuideSection`, `GuideFigures` | The Discord bot's help text is read from these files: run `node scripts/build-bot-data.mjs` after an edit. |
 | A pull in words | `describePull` | Boss, pull number, kill or wipe with its percentage, and length. |
+| A way to tell us something | `DiscordCta` with a `placement` | One invite, from `lib/cross-promo.ts`. Every click is a `cross_promo_click` that says where it was. |
 
 Report state in the URL goes through `useReportUrl`: one call changes every related parameter together.
 Requests go through `useLatestRequest`, which drops an answer to a question nobody is asking any more.

@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useRef, useState } from "react";
-import { Menu } from "lucide-react";
+import { Menu, MessageCircle } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import DiscordCta, { DiscordLink } from "./DiscordCta";
 import HowItWorksDialog from "./HowItWorksDialog";
 import ThemeToggle from "./ThemeToggle";
 
@@ -72,6 +73,7 @@ export default function Navbar() {
             >
               How it works
             </button>
+            <DiscordCta placement="nav" className={cn(ITEM, "gap-1.5 text-muted-foreground")} />
           </div>
 
           <ThemeToggle />
@@ -101,6 +103,12 @@ export default function Navbar() {
               <DropdownMenuSeparator />
               <DropdownMenuItem className="min-h-11" onSelect={() => setHowItWorksOpen(true)}>
                 How it works
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild className="min-h-11">
+                <DiscordLink placement="nav">
+                  <MessageCircle aria-hidden />
+                  Discord
+                </DiscordLink>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
