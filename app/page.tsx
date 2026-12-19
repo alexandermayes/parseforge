@@ -129,11 +129,9 @@ export default function Home() {
         </section>
       </div>
 
-      {/* Not the same Discord as the footer's, which is ParseForge's own
-          server. Both are kept (05-RESEARCH.md Pitfall 1). */}
       <p className="text-sm leading-relaxed text-muted-foreground">
         Built by{" "}
-        <a href="https://discord.gg/bigyikes" target="_blank" rel="noopener noreferrer" className="link">
+        <a href="https://yikesgaming.com" target="_blank" rel="noopener noreferrer" className="link">
           Big Yikes
         </a>{" "}
         on data from{" "}
