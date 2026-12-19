@@ -182,6 +182,17 @@ describe("AD_SLOTS", () => {
       expect(spec.collapsible).toBe(slotId.endsWith("-end"));
     }
   });
+
+  // Closing a box moves everything under it. `analyze-mid` sits after the
+  // report's tab body with only the guide links below; `tbc-audit-mid` has a
+  // whole section below it, so it must keep its box. Adding a slot here means
+  // checking what sits under it first.
+  it("only analyze-mid closes its box on an unfilled answer", () => {
+    const closing = Object.entries(AD_SLOTS)
+      .filter(([, spec]) => spec.collapseUnfilled)
+      .map(([slotId]) => slotId);
+    expect(closing).toEqual(["analyze-mid"]);
+  });
 });
 
 describe("adsConfigured", () => {

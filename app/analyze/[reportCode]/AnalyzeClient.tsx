@@ -104,6 +104,14 @@ export default function AnalyzeClient({
   const cla = useCLA(reportCode, report, fightId, tab === "cla");
   const active = tab === "raid" ? raid : tab === "cla" ? cla : source === null ? raid : player;
 
+  // The ad under the tab body waits for the first answer on any tab, then
+  // stays for the rest of the visit. Before that the tab body can be one line
+  // tall, which would put the ad box straight under the pickers, and the
+  // answer would then shove it down the page. It never goes back to false:
+  // taking the box out again would ask for a new ad each time a pull loads.
+  const [answered, setAnswered] = useState(false);
+  if (!answered && active.data) setAnswered(true);
+
   // Kept here so the roster stays sorted the same way from pull to pull.
   const [rosterSort, setRosterSort] = useState(DEFAULT_ROSTER_SORT);
 
@@ -388,10 +396,6 @@ export default function AnalyzeClient({
             </p>
           )}
 
-          {/* One reserved ad box for all three tabs. It shows as soon as the
-              page does, so it never pushes the tab body down later (D-02, D-06). */}
-          {report && <AdSlot id="analyze-mid" />}
-
           {/* Always there, because a live region added along with its text often
               isn't read out. */}
           <p role="status" className="sr-only">
@@ -493,6 +497,13 @@ export default function AnalyzeClient({
               />
             )}
           </TabsContent>
+
+          {/* One ad box for all three tabs, after the tab body: nothing sits
+              between the pickers and the answer, and when the box closes only
+              the guide links below it move. It can't go right under each tab's
+              first block without being mounted again, and asking for another
+              ad, on every tab, pull and raider change. */}
+          {answered && <AdSlot id="analyze-mid" />}
         </Tabs>
       )}
 

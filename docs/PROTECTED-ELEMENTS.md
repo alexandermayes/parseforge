@@ -39,7 +39,7 @@ that *mounts* the slot with this id — for `tbc-audit-end` that's the page, not
 |---|---|---|---|---|
 | `tbc-audit-end` | `app/tbc-audit/page.tsx` | Last child of `<main>`, after the final `<section>` | 300×250 | 336×280 |
 | `tbc-audit-mid` | `app/tbc-audit/page.tsx` | Between the "Gear checks" section and the "Consumable, buff & talent checks" section | 300×250 | 728×90 |
-| `analyze-mid` | `app/analyze/[reportCode]/AnalyzeClient.tsx` | Below the report header/tab bar/selectors block, above the tab-content blocks — one mount serves all three tabs | 300×250 | 728×90 |
+| `analyze-mid` | `app/analyze/[reportCode]/AnalyzeClient.tsx` | Last child of the report's tab block, after the tab-content blocks and above the guide-links block — one mount serves all three tabs; mounted once a tab has shown its first result; closes its box on an unfilled answer | 300×250 | 728×90 |
 | `analyze-end` | `app/analyze/[reportCode]/AnalyzeClient.tsx` | Last child of `<main>`, after the guide-links block | 300×250 | 336×280 |
 
 1. A slot may only appear in the owner file its row names above — `checkAdSlotOwner` fails if that
@@ -50,13 +50,24 @@ that *mounts* the slot with this id — for `tbc-audit-end` that's the page, not
    the proximity half mechanically with a 15-line scan across every file under `app/`, including
    the owner file itself — a file may legitimately own both a `data-protected` element and a slot
    mount, as `analyze-mid`/`analyze-end` and `share-header` do in `AnalyzeClient.tsx`, provided
-   they are far enough apart. Concretely, `analyze-mid` sits *below* the header Share control and
-   *above* the Raid tab's awards panel and the Player tab's scorecard — a future reader can check
-   that a redesign hasn't moved it by confirming that ordering still holds. The table/share-adjacency
-   half is a human review rule recorded here, not something the script can see structurally.
+   they are far enough apart. Concretely, `analyze-mid` sits *below* every tab's content — the Raid
+   tab's awards panel, the Player tab's scorecard and the audit tables all come before it, and
+   nothing but the tab bar and the pull/raider selectors sits between the report header and a tab's
+   content — a future reader can check that a redesign hasn't moved it by confirming that ordering
+   still holds. The table/share-adjacency half is a human review rule recorded here, not something
+   the script can see structurally.
 3. A slot's reserved box dimensions in this table are the same numbers `lib/ads.ts`'s `AD_SLOTS`
    declares for that slot id. `checkAdSlotDeclared` treats a disagreement as a gate failure, not a
    documentation nit.
+4. A slot's box is reserved from mount until AdSense answers, so a filled ad moves nothing. Only a
+   slot whose `AD_SLOTS` entry sets `collapseUnfilled` closes its box when AdSense answers
+   `data-ad-status="unfilled"` — today `analyze-mid` alone. Closing a box moves everything below it
+   up, so the flag is only for a slot with no protected element and no content a reader is in the
+   middle of beneath it: under `analyze-mid` there is the guide-links block and `analyze-end`,
+   nothing else. `analyze-mid` is not placed directly under each tab's first block because the three
+   tabs' content lives in three separate components — one mount cannot sit inside all of them, and a
+   mount per tab would be torn down and request a new ad on every tab, pull and raider change. This
+   is a human review rule, like the second half of rule 2.
 
 ## Route and URL contracts
 

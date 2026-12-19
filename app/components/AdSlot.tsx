@@ -45,6 +45,11 @@ type SlotStatus = "reserved" | "collapsed" | "admitted" | "loaded";
  * requested when `adsConfigured(id)` is also true (the slot's own unit is
  * wired). An unwired slot therefore reserves its exact box and never
  * requests an ad.
+ *
+ * The box stays reserved from mount until AdSense answers, so a filled ad
+ * never moves anything. A slot marked `collapseUnfilled` in `AD_SLOTS` then
+ * closes its box on an "unfilled" answer instead of leaving an empty gap;
+ * every other slot keeps its box either way.
  */
 export default function AdSlot({ id, className }: { id: AdSlotId; className?: string }) {
   const pathname = usePathname();
@@ -62,6 +67,12 @@ export default function AdSlot({ id, className }: { id: AdSlotId; className?: st
   // MutationObserver below) — an "unfilled" status, or the observe ceiling
   // passing with no resolution at all, both leave it covered.
   const [filled, setFilled] = useState(false);
+  // AdSense answered "unfilled" and this slot is allowed to close its box
+  // (`collapseUnfilled`). Only ever set from that answer, never from a
+  // timeout or a guess: a box that closes while an ad is still on its way
+  // would have the ad land in nothing. Not a `SlotStatus`, because the push
+  // effect below is keyed on that and must not run again.
+  const [closed, setClosed] = useState(false);
   const insRef = useRef<HTMLModElement>(null);
 
   const boxReserved = adsEnabled();
@@ -206,6 +217,7 @@ export default function AdSlot({ id, className }: { id: AdSlotId; className?: st
           renderedIframe.offsetWidth > 0 &&
           renderedIframe.offsetHeight > 0;
         setFilled(hasRenderedFrame);
+        if (adStatus === "unfilled" && spec.collapseUnfilled) setClosed(true);
         posthog.capture(adStatus === "filled" ? "ad_slot_filled" : "ad_slot_empty", eventProps);
         observer.disconnect();
       }
@@ -217,7 +229,8 @@ export default function AdSlot({ id, className }: { id: AdSlotId; className?: st
       observer.disconnect();
       clearTimeout(ceiling);
     };
-    // `pathname`/`spec.route` are intentionally excluded. This component
+    // `pathname`/`spec.route` are intentionally excluded (`spec` itself is
+    // fixed per `id`, which is listed). This component
     // instance is not remounted on client-side report-to-report navigation
     // (no `key` change upstream — see AnalyzeClient's own guard), so
     // `pathname` changing on navigation would otherwise re-run this effect
@@ -235,13 +248,18 @@ export default function AdSlot({ id, className }: { id: AdSlotId; className?: st
   return (
     <div
       data-ad-slot={id}
-      className={cn("relative mx-auto overflow-hidden", spec.boxClass, className)}
+      // Closed, not unmounted: the pushed <ins> stays in the document, hidden
+      // the way AdSense's own "hide unfilled ad units" guidance does it
+      // (`display: none` on an <ins> whose `data-ad-status` is "unfilled"),
+      // and `display: none` on the box takes it out of a flex parent's gap
+      // too, which a zero height would not.
+      className={cn("relative mx-auto overflow-hidden", spec.boxClass, closed && "hidden", className)}
     >
       {status === "loaded" && (
         <ins
           ref={insRef}
           className="adsbygoogle"
-          style={{ display: "block", width: "100%", height: "100%" }}
+          style={{ display: closed ? "none" : "block", width: "100%", height: "100%" }}
           data-ad-client={`ca-pub-${PUB_ID}`}
           data-ad-slot={spec.unit}
         />
