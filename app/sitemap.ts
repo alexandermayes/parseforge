@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { getRecentReports } from "@/lib/kv-cache";
 import { DEMO_REPORT } from "@/lib/demo-report";
 import { GUIDES, guidePath } from "@/lib/guides";
+import { hourly } from "@/lib/hourly";
 
 const BASE = "https://parseforge.gg";
 
@@ -28,15 +29,20 @@ const STATIC_ROUTES: MetadataRoute.Sitemap = [
   { url: `${BASE}/analyze/${DEMO_REPORT.code}`, changeFrequency: "weekly", priority: 0.6 },
 ];
 
+// Cap well under the 50k-URL sitemap limit; these are the freshest public
+// reports we've server-rendered.
+const loadReports = hourly("sitemap-reports", async () => {
+  const recent = await getRecentReports(10_000);
+  return { value: recent ?? [], complete: recent !== null };
+});
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
   const staticRoutes = STATIC_ROUTES.map((r) => ({ ...r, lastModified: now }));
 
-  // Cap well under the 50k-URL sitemap limit; these are the freshest public
-  // reports we've server-rendered. Skip the demo report — it's already a static
-  // route above, so this avoids emitting it twice.
-  const recent = await getRecentReports(10_000);
-  const reportRoutes: MetadataRoute.Sitemap = recent
+  // Skip the demo report — it's already a static route above, so this avoids
+  // emitting it twice.
+  const reportRoutes: MetadataRoute.Sitemap = (await loadReports())
     .filter((r) => r.code !== DEMO_REPORT.code)
     .map((r) => ({
       url: `${BASE}/analyze/${r.code}`,
