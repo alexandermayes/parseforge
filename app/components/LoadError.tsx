@@ -4,6 +4,7 @@ import type { MouseEvent, ReactNode } from "react";
 import { CircleAlert, ExternalLink, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { describeReportError } from "@/lib/api-error";
+import DiscordCta from "./DiscordCta";
 
 /**
  * What went wrong and the one thing to do about it. `children` is for what
@@ -61,6 +62,7 @@ export default function LoadError({
         </div>
       )}
       {children}
+      <DiscordCta placement="error" />
     </div>
   );
 }

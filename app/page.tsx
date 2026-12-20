@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LandingHero } from "./components/LandingHero";
+import DiscordCta from "./components/DiscordCta";
 import FeaturedReports from "./components/FeaturedReports";
 import GameIcon from "./components/GameIcon";
 import HowItWorks from "./components/HowItWorks";
@@ -128,6 +129,8 @@ export default function Home() {
           </ul>
         </section>
       </div>
+
+      <DiscordCta placement="home" className="border-t border-border pt-10" />
 
       <p className="text-sm leading-relaxed text-muted-foreground">
         Built by{" "}

@@ -49,6 +49,7 @@ changes their order or severity. The rest of the suggestions and all the evidenc
 | A guide | `GuidePage`, `GuideSection`, `GuideFigures` | Its sections become its action bar. The Discord bot's help text is read from these files: run `node scripts/build-bot-data.mjs` after an edit. |
 | Privacy, terms | `LegalPage`, `LegalSection` | Plain reading, with the section names down the side. Change `updated` when the meaning changes, not when the look does. |
 | A pull in words | `describePull` | Boss, pull number, kill or wipe with its percentage, and length. |
+| A way to tell us something | `DiscordCta` with a `placement` | One invite, from `lib/cross-promo.ts`. Every click is a `cross_promo_click` that says where it was. |
 
 Report state in the URL goes through `useReportUrl`: one call changes every related parameter together.
 Requests go through `useLatestRequest`, which drops an answer to a question nobody is asking any more.
