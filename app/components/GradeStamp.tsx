@@ -32,11 +32,14 @@ const SIDE = { cx: 63, cy: 65 };
 export default function GradeStamp({
   grade,
   size = "sm",
+  decorative = false,
   className,
 }: {
   grade: PerformanceGrade;
   /** `lg` is for the stage: one, beside the hero number. */
   size?: "sm" | "lg";
+  /** A picture of a grade that nobody got. Kept from a screen reader. */
+  decorative?: boolean;
   className?: string;
 }) {
   const faceId = useId();
@@ -45,8 +48,7 @@ export default function GradeStamp({
 
   return (
     <svg
-      role="img"
-      aria-label={`Grade ${grade}`}
+      {...(decorative ? { "aria-hidden": true } : { role: "img", "aria-label": `Grade ${grade}` })}
       viewBox="0 0 120 122"
       data-size={size}
       className={cn(displayFont.variable, METAL[grade], "grade-stamp", size === "lg" && "animate-stamp", className)}

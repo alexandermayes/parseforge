@@ -180,6 +180,9 @@ export const ROLE_COLORS_HEX: Record<RaidRole, string> = {
   Physical: "#FBBF24", // amber-400
 };
 
+/** The logo's gold, light to dark, for the share images. */
+export const LOGO_GOLD_HEX = ["#D4A843", "#F59E0B"] as const;
+
 /**
  * Resolve a raid role to its themed CSS custom-property reference. Mirrors
  * `classColor()` — components read the role's solid color through this

@@ -132,8 +132,7 @@ Built in step 2. `docs/UI-RULES.md` and `/styleguide` now hold the rules; where 
 - **Hero number and stamp** are sized to the stage, not the window, so they stay side by side from 320px up.
 - **Four metals:** gold for S and A, silver B, bronze C, iron D. Only the S has a milled edge.
 - **Font cost:** one Archivo file, 16 KB, loaded only on pages that use a display component.
-- **Not built yet:** `ProofCapsule` and `FooterWordmark` come with home (step 5), where they are first used. The tick,
-  switch, wait and example motions come with the screens that need them.
+- **Not built yet:** the tick, switch and wait motions come with the screens that need them.
 
 ### The game layer
 
@@ -143,6 +142,7 @@ Added in step 3, on request: the structure stays, and the site looks more like i
 - **Landing pages (step 4):** the checks as slots, and the enchant picture on real gear. Built. Each page opens on a
   finding from real logs: the example raid for TBC, the launch-week sample in `lib/game-versions.ts` for WoW Forever.
 - **Home (step 5):** the supported games and the three panels carry slots. The live example shows the raider's class icon.
+  Built. The raid panel is the pull's own awards, and the audit panel is the raid frames with a count on each.
 - **Report (step 6):** gear rows become slots framed in the item's quality, with Wowhead's tooltip on hover as today. Casts
   and buffs show their icons. The boss's icon sits beside the pull.
 
@@ -158,7 +158,8 @@ Icons load from Wowhead's server, as they already did. None of Blizzard's art is
 
 - The game pages stay real `<a>` links in the DOM inside the Games menu, and stay in the footer,
   so they remain site-wide crawlable links (SEO-05).
-- "How it works" leaves the nav. It lives on home and behind a `?` on the paste field.
+- "How it works" leaves the nav. It is a button beside the paste field on home.
+- Built with **New report** in place of Analyze, off home only, as today. A report page has no paste field in the header.
 
 ### Home: six sections become four
 
@@ -337,7 +338,7 @@ content starts at opacity 0, and nothing waits for a scroll.
 | `BentoPanel` | Fill-separated panel holding one live fragment |
 | `ProofCapsule` | Small line above a poster heading |
 | `DiscordCta` | One component, all six placements, instrumented |
-| `FooterWordmark` | The closing poster |
+| `.wordmark` | The closing poster: the name across the foot of every page |
 
 | Changed | Change |
 | --- | --- |
@@ -384,15 +385,15 @@ the order of steps 3 to 6.
 
 | Step | Scope | Depends on |
 | --- | --- | --- |
-| 0a | Discord entry points (section 5). Fits Phase 5. Built on `claude/eloquent-mayer-d22abf`, not merged. | Nothing |
+| 0a | Discord entry points (section 5). Fits Phase 5. Built, and merged into `feat/forge-home`. | Nothing |
 | 0b | Move and collapse `analyze-mid`. Built on `claude/charming-gagarin-7254ca`, not merged. | Nothing |
 | 1 | Three comps of home and the player stage, one per direction; choose one. Done: Forge poster. | This spec |
 | 2 | Foundations: fonts, tokens, `Stage`, `StatHero`, `GradeStamp`, `BentoPanel`, `/styleguide`, UI-RULES rewrite, the skill. Built on `feat/forge-foundations`, not merged. | Step 1 |
 | 3 | Lowest-traffic routes: privacy, terms, guides chrome. Also the game layer and the writing rules, with a copy pass over the whole site. Built on `feat/forge-guides-legal`. | Step 2 |
 | 4 | Landing pages: WoW Forever, TBC audit. Built on `feat/forge-guides-legal`. | Step 3 |
-| 5 | Home, nav, footer | Step 3 |
+| 5 | Home, nav, footer. The name in the new face in the header and the footer. Built on `feat/forge-home`. | Step 3 |
 | 6 | Report: player stage, then raid, then audit | Step 5 |
-| 7 | Logo rollout, OG cards, Discord art | Step 1 for the choice, step 5 to ship |
+| 7 | The logo's hammer, share images, Discord art | Step 1 for the choice, step 5 to ship |
 
 The roadmap lists Phase 7 as depending on Phases 1, 4 and 6. Steps 0a and 0b do not touch the
 redesign and can ship now. Steps 1 and 2 change no public route.

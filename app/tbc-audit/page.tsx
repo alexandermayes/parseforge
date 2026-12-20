@@ -51,7 +51,7 @@ const GEAR_CHECKS: GearCheck[] = [
     icon: "inv_jewelcrafting_livingruby_03",
     label: "Wrong gem type",
     severity: "WARNING",
-    detail: "Spell power on a warrior, say.",
+    detail: "Spell power on a Warrior, say.",
   },
   {
     icon: "inv_stone_sharpeningstone_07",

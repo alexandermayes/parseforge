@@ -9,6 +9,7 @@ import { invalidLinkReason, parseWCLUrl } from "@/lib/url-parser";
 import { DEMO_REPORT } from "@/lib/demo-report";
 import { buildLogsUrl } from "@/lib/game-versions";
 import { withParams } from "@/lib/report-url";
+import { cn } from "@/lib/utils";
 import posthog from "posthog-js";
 import DemoReportLink from "./DemoReportLink";
 
@@ -19,6 +20,7 @@ export default function ReportUrlForm({
   destination = "report",
   initialUrl = "",
   compact = false,
+  poster = false,
   failed,
 }: {
   /** Where the link opens: the raid or raider it names, or straight on the audit. */
@@ -26,6 +28,8 @@ export default function ReportUrlForm({
   initialUrl?: string;
   /** Only the field, without the example report. */
   compact?: boolean;
+  /** Under a poster line, where pasting a link is the only thing to do. */
+  poster?: boolean;
   /** The report on screen that didn't load. Sending the same link again retries it. */
   failed?: { code: string; retry: () => void };
 }) {
@@ -100,9 +104,15 @@ export default function ReportUrlForm({
               setError("");
             }}
             readOnly={opening}
-            className="h-12 text-base sm:flex-1"
+            className={cn("h-12 text-base sm:flex-1", poster && "h-14 px-4 text-lg sm:h-16 md:text-lg")}
           />
-          <Button type="submit" size="lg" variant={failed ? "outline" : "default"} aria-disabled={opening} className="sm:w-40">
+          <Button
+            type="submit"
+            size="lg"
+            variant={failed ? "outline" : "default"}
+            aria-disabled={opening}
+            className={cn("press sm:w-40", poster && "h-14 text-lg font-semibold sm:h-16 sm:w-48")}
+          >
             {opening ? "Opening…" : "Analyze report"}
           </Button>
         </div>

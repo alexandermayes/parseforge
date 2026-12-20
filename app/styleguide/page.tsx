@@ -5,20 +5,25 @@ import BentoPanel from "@/app/components/BentoPanel";
 import { BuffsFigure, PullsFigure, TalentsFigure, WaysFigure } from "@/app/components/CheckFigures";
 import ComparisonBar from "@/app/components/ComparisonBar";
 import DemoReportLink from "@/app/components/DemoReportLink";
+import ExampleStage from "@/app/components/ExampleStage";
 import FindingStage, { RaidFrames } from "@/app/components/FindingStage";
 import GameSlot from "@/app/components/GameSlot";
 import GearSlots from "@/app/components/GearSlots";
+import ForgeHammer from "@/app/components/ForgeHammer";
 import GradeStamp from "@/app/components/GradeStamp";
 import { TooltipFigure, UptimeFigure } from "@/app/components/GuideFigures";
+import HomePanels from "@/app/components/HomePanels";
 import PosterHeading from "@/app/components/PosterHeading";
+import ProofCapsule from "@/app/components/ProofCapsule";
 import Stage from "@/app/components/Stage";
 import StatHero from "@/app/components/StatHero";
+import { displayFont } from "@/app/fonts";
 import { Button } from "@/components/ui/button";
 import { CLASS_COLORS, classColor, type PerformanceGrade } from "@/lib/constants";
 import { DEMO_AUDIT } from "@/lib/demo-audit";
-import { demoReportPath } from "@/lib/demo-report";
+import { GAME_PAGES } from "@/lib/games";
 import { LOG_GUIDE_ICONS } from "@/lib/guides";
-import { spacedName } from "@/lib/utils";
+import { cn, spacedName } from "@/lib/utils";
 import { ControlSpecimens, MotionSpecimens } from "./Specimens";
 
 // A working page for whoever builds the next screen, not one for search: no
@@ -72,13 +77,6 @@ const PLAIN_TYPE = [
   { name: "text-heading-sm", sample: "Top 100 median" },
   { name: "text-body", sample: "45.9 casts a minute. Top players average 106.9." },
   { name: "text-caption", sample: "Percentiles come from Warcraft Logs." },
-];
-
-// From the example report, which never changes.
-const PREP = [
-  { done: false, text: "Flask or both elixirs" },
-  { done: false, text: "Weapon buff" },
-  { done: true, text: "Food buff" },
 ];
 
 // Lines the site really had, and what they say now.
@@ -217,6 +215,23 @@ export default function StyleguidePage() {
       </Section>
 
       <Section
+        id="opening"
+        title="How home opens"
+        rule="A capsule over the poster line, the forged marks beside it, and a live result that changes by itself."
+      >
+        <div className="flex flex-wrap items-center gap-x-10 gap-y-8">
+          <ProofCapsule
+            label="A proof capsule"
+            items={GAME_PAGES.map(({ href, icon, label }) => ({ href, icon, text: label }))}
+          />
+          <GradeStamp grade="S" decorative className="w-24 -rotate-14" />
+          <ForgeHammer className="w-24 rotate-18" />
+          <span className={cn(displayFont.variable, "type-logo text-gold-from")}>ParseForge</span>
+        </div>
+        <ExampleStage />
+      </Section>
+
+      <Section
         id="grades"
         title="Grades are struck"
         rule="A letter in metal is ParseForge's own grade. A percentile keeps the game's item colors."
@@ -242,38 +257,10 @@ export default function StyleguidePage() {
         title="Panels hold one thing"
         rule="A fill sets a panel apart, and inside it there is one real piece of the product. Nothing filled goes inside."
       >
-        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          <BentoPanel
-            as="h3"
-            title="Whose pull was it?"
-            action={{ href: demoReportPath(), label: "Open the player view" }}
-          >
-            <Versus />
-          </BentoPanel>
-          <BentoPanel
-            as="h3"
-            title="Who was missing what?"
-            action={{ href: demoReportPath("cla"), label: "Open the audit" }}
-          >
-            <ul className="divide-y divide-border">
-              {PREP.map(({ done, text }) => {
-                const Icon = done ? Check : X;
-                return (
-                  <li key={text} className="flex items-center justify-between gap-3 py-2.5">
-                    {text}
-                    <Icon
-                      aria-label={done ? "Used" : "Missing"}
-                      className={`size-4 shrink-0 ${done ? "text-status-good" : "text-status-bad"}`}
-                    />
-                  </li>
-                );
-              })}
-            </ul>
-          </BentoPanel>
-          <BentoPanel as="h3" title="Which class is it?">
-            <ClassNames />
-          </BentoPanel>
-        </div>
+        <HomePanels as="h3" />
+        <BentoPanel as="h3" title="Which class is it?">
+          <ClassNames />
+        </BentoPanel>
       </Section>
 
       <Section
@@ -296,7 +283,8 @@ export default function StyleguidePage() {
               <GameSlot icon="inv_scroll_07" size="lg" />
               <GameSlot icon="inv_scroll_07" />
               <GameSlot icon="inv_scroll_07" size="sm" />
-              For a title, a section and a line of text.
+              <GameSlot icon="classicon_druid" count={2} />
+              For a title, a section and a line of text, and a count in the corner.
             </p>
           </div>
           <div className="space-y-5">

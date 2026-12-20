@@ -79,11 +79,11 @@ describe("display type", () => {
 });
 
 describe("BentoPanel", () => {
-  it("is named by its title and links with a real anchor", () => {
+  it("is named by its title and keeps its link", () => {
     const html = renderToStaticMarkup(
       createElement(
         BentoPanel,
-        { title: "Whose pull was it?", action: { href: "/guides", label: "Open" } } as PanelProps,
+        { title: "Who was missing what?", action: createElement("a", { href: "/guides" }, "Open") } as PanelProps,
         "x",
       ),
     );

@@ -1,9 +1,18 @@
 import Link from "next/link";
-import { LandingHero } from "./components/LandingHero";
+import BentoPanel from "./components/BentoPanel";
 import DiscordCta from "./components/DiscordCta";
+import ExampleStage from "./components/ExampleStage";
 import FeaturedReports from "./components/FeaturedReports";
-import GameIcon from "./components/GameIcon";
-import HowItWorks from "./components/HowItWorks";
+import ForgeHammer from "./components/ForgeHammer";
+import GameSlot from "./components/GameSlot";
+import GradeStamp from "./components/GradeStamp";
+import HomePanels from "./components/HomePanels";
+import HowItWorksDialog from "./components/HowItWorksDialog";
+import PosterHeading from "./components/PosterHeading";
+import ProofCapsule from "./components/ProofCapsule";
+import RecentReports from "./components/RecentReports";
+import ReportUrlForm from "./components/ReportUrlForm";
+import { GAME_PAGES } from "@/lib/games";
 import { GUIDES, guidePath } from "@/lib/guides";
 
 // ISR: regenerate hourly so the server-rendered report links below stay fresh
@@ -35,114 +44,94 @@ const jsonLd = {
   ],
 };
 
-// What a report covers. Labels only: the report explains itself.
-const CHECKS = [
-  { icon: "ability_marksmanship", label: "DPS & HPS percentile" },
-  { icon: "inv_enchant_formulasuperior_01", label: "Gear & enchants" },
-  { icon: "inv_alchemy_endlessflask_06", label: "Flasks & food" },
-  { icon: "spell_holy_wordfortitude", label: "Buff uptime" },
-  { icon: "ability_rogue_sprint", label: "Casts per minute" },
-  { icon: "inv_misc_book_11", label: "Talent builds" },
+// WoW Forever first: it is the newest game and the one people arrive for.
+const [FOREVER, TBC] = GAME_PAGES;
+const GAMES = [
+  { ...FOREVER, text: "WoW Forever" },
+  { ...TBC, text: "TBC" },
+  { href: "/guides/how-to-analyze-wow-classic-logs", icon: "inv_hammer_unique_sulfuras", text: "Classic" },
 ];
 
-// WoW Forever first: it is the newest game and the one people arrive for.
-const GAMES = [
-  {
-    href: "/wow-forever",
-    title: "WoW Forever raid logs",
-    body: "Onyxia's Lair, Hyjal Summit and The Barrow Deeps, with neck enchants checked.",
-  },
-  {
-    href: "/tbc-audit",
-    title: "TBC raid audit",
-    body: "Missing enchants, gems, flasks and buffs for the whole raid at once.",
-  },
-  {
-    href: "/guides/how-to-analyze-wow-classic-logs",
-    title: "WoW Classic logs",
-    body: "Classic Era, Season of Discovery, Wrath, Cataclysm, Mists of Pandaria and Anniversary.",
-  },
-];
+const EXTERNAL = { target: "_blank", rel: "noopener noreferrer", className: "link" };
 
 export default function Home() {
   return (
-    <main className="space-y-14 py-10 sm:py-16">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
-      <LandingHero />
+    <main className="space-y-24 pt-8 pb-8 sm:pt-12 lg:space-y-32 lg:pt-16">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
-      <section aria-labelledby="how" className="space-y-5 border-t border-border pt-10">
-        <h2 id="how" className="text-xl font-semibold tracking-tight">
-          How it works
-        </h2>
-        <HowItWorks />
-      </section>
+      <div className="space-y-16 lg:space-y-20">
+        <header className="flex flex-col items-center gap-7 sm:gap-9 lg:gap-11">
+          <ProofCapsule label="Supported games" items={GAMES} />
 
-      <section aria-labelledby="checks" className="space-y-5 border-t border-border pt-10">
-        <h2 id="checks" className="text-xl font-semibold tracking-tight">
-          What it checks
-        </h2>
-        <ul className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-6">
-          {CHECKS.map(({ icon, label }) => (
-            <li key={label} className="flex items-center gap-3 text-sm font-medium lg:flex-col lg:items-start">
-              <GameIcon name={icon} />
-              {label}
-            </li>
-          ))}
-        </ul>
-      </section>
+          {/* The coin and the hammer hang off the corners of the line. On a phone there is no
+              room beside it, so they sit above and below and never cover a letter. */}
+          <div className="relative w-full max-w-[75rem] max-sm:pt-13 max-sm:pb-15">
+            <GradeStamp
+              grade="S"
+              decorative
+              className="absolute top-0 left-0 w-[clamp(3.25rem,10vw,8.5rem)] -rotate-14 sm:-top-[14%]"
+            />
+            <PosterHeading as="h1" size="poster" className="relative text-center">
+              <span className="block">Paste a log.</span>
+              <span className="block">Fix the pull.</span>
+            </PosterHeading>
+            <ForgeHammer className="absolute right-0 bottom-0 w-[clamp(3.5rem,10vw,9rem)] rotate-18 sm:-bottom-[16%]" />
+          </div>
 
-      <section aria-labelledby="games" className="space-y-5 border-t border-border pt-10">
-        <h2 id="games" className="text-xl font-semibold tracking-tight">
-          Works with your game
-        </h2>
-        <ul className="grid gap-4 md:grid-cols-3">
-          {GAMES.map(({ href, title, body }) => (
-            <li key={href}>
-              <Link
-                href={href}
-                className="group surface-card block h-full space-y-1 p-4 transition-interactive hover:border-muted-foreground/50"
-              >
-                <h3 className="font-medium underline-offset-4 group-hover:underline">{title}</h3>
-                <p className="text-sm leading-relaxed text-muted-foreground">{body}</p>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+          <div className="w-full max-w-3xl space-y-4">
+            <ReportUrlForm compact poster />
+            <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2">
+              <p className="text-lg text-balance text-muted-foreground">
+                See your raid next to the top players, and what to change.
+              </p>
+              <HowItWorksDialog className="max-sm:-ml-4" />
+            </div>
+          </div>
+        </header>
 
-      <div className="grid gap-x-14 gap-y-12 border-t border-border pt-10 lg:grid-cols-2">
-        <FeaturedReports />
+        <RecentReports />
+        <ExampleStage />
+      </div>
 
-        <section className="space-y-3">
-          <h2 className="text-xl font-semibold tracking-tight">Guides</h2>
-          <ul className="divide-y divide-border border-y border-border">
-            {GUIDES.map((g) => (
-              <li key={g.slug}>
-                <Link href={guidePath(g)} className="flex min-h-12 items-center py-2 underline-offset-4 hover:underline">
-                  {g.title}
-                </Link>
-              </li>
-            ))}
-          </ul>
+      <HomePanels />
+
+      <div className="space-y-5">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:[&>:only-child]:col-span-2">
+          <BentoPanel title="Guides">
+            <ul className="divide-y divide-border">
+              {GUIDES.map((guide) => (
+                <li key={guide.slug}>
+                  <Link href={guidePath(guide)} className="group flex min-h-16 items-center gap-4 py-2.5 font-medium">
+                    <GameSlot icon={guide.icon} />
+                    <span className="underline-offset-4 group-hover:underline">{guide.title}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </BentoPanel>
+          <FeaturedReports />
+        </div>
+
+        <section aria-labelledby="discord" className="panel flex flex-wrap items-center gap-x-6 gap-y-5">
+          <GameSlot icon="ability_warrior_battleshout" size="lg" />
+          <PosterHeading id="discord" className="mr-auto">
+            Bug? Idea? Tell us.
+          </PosterHeading>
+          <DiscordCta placement="home" />
         </section>
       </div>
 
-      <DiscordCta placement="home" className="border-t border-border pt-10" />
-
-      <p className="text-sm leading-relaxed text-muted-foreground">
+      <p className="text-sm leading-relaxed text-muted-foreground -mt-12 lg:-mt-16">
         Built by{" "}
-        <a href="https://yikesgaming.com" target="_blank" rel="noopener noreferrer" className="link">
+        <a href="https://yikesgaming.com" {...EXTERNAL}>
           Big Yikes
         </a>{" "}
         on data from{" "}
-        <a href="https://www.warcraftlogs.com" target="_blank" rel="noopener noreferrer" className="link">
+        <a href="https://www.warcraftlogs.com" {...EXTERNAL}>
           Warcraft Logs
         </a>
         . Code on{" "}
-        <a href="https://github.com/alexandermayes/parseforge" target="_blank" rel="noopener noreferrer" className="link">
+        <a href="https://github.com/alexandermayes/parseforge" {...EXTERNAL}>
           GitHub
         </a>
         .

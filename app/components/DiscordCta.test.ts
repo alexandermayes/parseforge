@@ -38,7 +38,10 @@ describe("DiscordCta", () => {
 
   it.each(CROSS_PROMO_PLACEMENTS)("%s names Discord in the link itself", (placement) => {
     const html = renderToStaticMarkup(createElement(DiscordCta, { placement }));
-    const linkText = html.replace(/^[\s\S]*<a\b[^>]*>/, "").replace(/<\/a>[\s\S]*$/, "").replace(/<[^>]+>/g, "");
+    const linkText = html
+      .replace(/^[\s\S]*<a\b[^>]*>/, "")
+      .replace(/<\/a>[\s\S]*$/, "")
+      .replace(/<[^>]+>/g, "");
     expect(linkText).toContain("Discord");
   });
 
@@ -49,7 +52,10 @@ describe("DiscordCta", () => {
 
   it.each(["home", "report", "error"] as const)("%s says one short sentence", (placement) => {
     const html = renderToStaticMarkup(createElement(DiscordCta, { placement }));
-    const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    const text = html
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
     expect(text.length).toBeLessThanOrEqual(50);
   });
 });

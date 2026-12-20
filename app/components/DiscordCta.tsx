@@ -18,10 +18,7 @@ import { cn } from "@/lib/utils";
  * One event for every link that leaves for the Discord or LootList+. `route`
  * goes through `normalizeRoute`, so a report code never reaches PostHog.
  */
-export function captureCrossPromoClick(
-  destination: CrossPromoDestination,
-  placement: CrossPromoPlacement,
-) {
+export function captureCrossPromoClick(destination: CrossPromoDestination, placement: CrossPromoPlacement) {
   posthog.capture("cross_promo_click", {
     destination,
     placement,
@@ -63,21 +60,16 @@ const LINE = "text-sm text-muted-foreground";
  * the same invite and the same `cross_promo_click` event; only `placement`
  * differs.
  */
-export default function DiscordCta({
-  placement,
-  className,
-}: {
-  placement: CrossPromoPlacement;
-  className?: string;
-}) {
+export default function DiscordCta({ placement, className }: { placement: CrossPromoPlacement; className?: string }) {
   switch (placement) {
     case "nav":
       return (
-        // The word would wrap the other links at tablet widths, so it waits for room.
-        <DiscordLink placement={placement} title="Discord" className={className}>
-          <MessageCircle aria-hidden className="size-4" />
-          <span className="sr-only lg:not-sr-only">Discord</span>
-        </DiscordLink>
+        <Button asChild variant="outline" className={cn("press", className)}>
+          <DiscordLink placement={placement}>
+            <MessageCircle aria-hidden />
+            Discord
+          </DiscordLink>
+        </Button>
       );
     case "footer":
       return (
@@ -88,15 +80,12 @@ export default function DiscordCta({
       );
     case "home":
       return (
-        <div className={cn("flex flex-wrap items-center gap-x-4 gap-y-3", className)}>
-          <p className="text-muted-foreground">Found a bug or have an idea?</p>
-          <Button asChild variant="outline" className="h-11 sm:h-10">
-            <DiscordLink placement={placement}>
-              <MessageCircle aria-hidden />
-              Tell us in Discord
-            </DiscordLink>
-          </Button>
-        </div>
+        <Button asChild variant="outline" size="lg" className={cn("press", className)}>
+          <DiscordLink placement={placement}>
+            <MessageCircle aria-hidden />
+            Join the Discord
+          </DiscordLink>
+        </Button>
       );
     case "report":
       return (

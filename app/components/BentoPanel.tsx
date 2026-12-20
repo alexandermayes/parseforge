@@ -1,5 +1,4 @@
 import { useId, type ReactNode } from "react";
-import Link from "next/link";
 import { displayFont } from "@/app/fonts";
 import { cn } from "@/lib/utils";
 
@@ -17,7 +16,8 @@ export default function BentoPanel({
 }: {
   title: string;
   as?: "h2" | "h3";
-  action?: { href: string; label: string };
+  /** The way to the whole thing: one link or button, at the foot. */
+  action?: ReactNode;
   className?: string;
   children: ReactNode;
 }) {
@@ -27,15 +27,8 @@ export default function BentoPanel({
       <Heading id={titleId} className="type-panel">
         {title}
       </Heading>
-      <div>{children}</div>
-      {action && (
-        <Link
-          href={action.href}
-          className="mt-auto w-fit font-medium underline decoration-foreground/40 underline-offset-4 hover:decoration-current"
-        >
-          {action.label}
-        </Link>
-      )}
+      <div className="flex-1">{children}</div>
+      {action && <div>{action}</div>}
     </section>
   );
 }

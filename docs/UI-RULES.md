@@ -39,11 +39,16 @@ changes their order or severity. The rest of the suggestions and all the evidenc
 | You against top players | `ComparisonBar`, `ComparisonLegend` | You are blue, they are grey, everywhere. |
 | A report link field | `ReportUrlForm` | The label stays, the text survives an error, and the example is one the parser accepts. |
 | An explanation that helps but isn't needed | `Hint` | Hover, focus or tap. Never hides a problem, a fix or an error. |
-| A game icon | `GameSlot` | An action button or a bag slot, gold when pointed at, done or picked out. Decoration: the words next to it carry the meaning. Screens not yet moved use `GameIcon`. |
+| A game icon | `GameSlot` | An action button or a bag slot, gold when pointed at, done or picked out. `hotkey` numbers a step, `count` a stack. Decoration: the words next to it carry the meaning. Screens not yet moved use `GameIcon`. |
 | An item as the game shows it | `.game-tooltip`, as in `TooltipFigure` | Dark in both themes. A real item with its real stats. |
 | A game's landing page | `LandingPage`, `LandingSection`, `FaqSection`, `RelatedLinks` | Same order and spacing on each, and tighter around an ad. The questions stay in the HTML when closed. |
 | What a check looks for | `CheckFigures` | Drawn with the icons a raider knows, with a sentence at most. The marks say whether it counts. |
-| How ParseForge works | `HowItWorks` | Three pictures, the same on home and in the dialog. |
+| How ParseForge works | `HowItWorksDialog` | A button beside the report link field on home. Three steps as an action bar, then what is in a report. |
+| The line above a poster heading | `ProofCapsule` | What it works with, each a link. Three items at most. |
+| A live result on home | `ExampleStage` | Three raiders from one real pull, from `lib/demo-pull.ts`. Pauses when pointed at or tabbed into, and stops once someone picks. |
+| What a report answers | `HomePanels` | The player, the raid and the audit, with the example pull's own grades, awards and missing enchants. |
+| A link into the example report | `DemoReportLink` | Not prefetched, and every click says where it was. |
+| The game pages in the nav | `GamesMenu`, from `lib/games.ts` | The links are in the HTML of every page, open or not. |
 | Steps on a landing page | `ActionSteps` | An action bar with what to do beside each button. |
 | Which slots need an enchant | `GearSlots` | The character pane in real gear. The gold slots come from the audit's own list, so it can't go stale. |
 | A guide | `GuidePage`, `GuideSection`, `GuideFigures` | Its sections become its action bar. The Discord bot's help text is read from these files: run `node scripts/build-bot-data.mjs` after an edit. |
@@ -59,7 +64,8 @@ Requests go through `useLatestRequest`, which drops an answer to a question nobo
 **Type**
 
 - Archivo italic is for poster lines, section openers, panel titles, hero numbers and grade letters. Never for nav,
-  labels, buttons, table headers or running text. Everything else is Geist, upright.
+  labels, buttons, table headers or running text. The one exception is the ParseForge name in the header. Everything
+  else is Geist, upright.
 - One poster line opens a page and one may close it. A section opener is a chapter, one size down.
 - Use the display components, not the font by name: the face loads only on a page that draws with it.
 - Numbers use `tabular-nums` and are right-aligned in tables. Monospace is for codes and times.
@@ -71,7 +77,9 @@ Requests go through `useLatestRequest`, which drops an answer to a question nobo
 - Gold is the main action, what is active, and forged metal. Never body text, never a page background. One filled
   gold button per box at most.
 - `--forge-*`, `--silver-*`, `--bronze-*` and `--iron-*` are metals. They go on a forged mark as a gradient, never on
-  text and never as a flat fill. The forged marks are the grade stamp and the frame of a game slot.
+  text and never as a flat fill. The forged marks are the grade stamp, the frame of a game slot, and `ForgeHammer`.
+- The name is always set in the display face: live text in the header, and the outline in `lib/wordmark.ts` at the foot
+  of the page and on share images.
 - A class colour names a raider, and lights the stage for them. It means nothing else.
 - Status colours are verdicts. The item-quality colours are for a Warcraft Logs percentile.
 - You are blue and they are grey, in every comparison.
@@ -115,7 +123,9 @@ what just arrived; it never holds it back, starts it hidden, or waits for a scro
 | Stamp | A hero number and its grade settle from slightly large, once per result | `.animate-stamp`, built into `StatHero` and the large `GradeStamp`. Change the `key` with the result. |
 | Strike | Bars grow to their value, six at most. The figures beside them stay put. | `strike` on `ComparisonBar` |
 | Press | Colour on hover, a little give when pressed | `.press` |
+| Example | Home's stage moves to the next raider every five seconds, and the number lands again | `ExampleStage` |
 
+- Anything that changes by itself needs a button to stop it, and stays still for someone who asks for less motion.
 - CSS only, 400ms at most, and only scale, colour and opacity. The end of an animation is the element at rest, so
   turning motion off loses nothing.
 - `--ease-out-expo` is for something arriving, `--ease-standard` for a change of state, `--ease-spring` for small
@@ -135,6 +145,7 @@ what just arrived; it never holds it back, starts it hidden, or waits for a scro
 - Say what to do: "Use a flask or elixir before the pull", not "Consumables suboptimal".
 - A number always comes with its unit and what it is compared with.
 - Fixed words: pull, raider, parse, grade, audit, fix. Don't rotate synonyms.
+- Class and spec names take capitals, one or many: a Beast Mastery Hunter, two Priests.
 - Never: unlock, seamless, powerful, next-level, supercharge, or a sentence that would fit any other site unchanged.
 - A raider who wasn't there, a value the log doesn't have, and a real zero are three different things. Say which.
 - Don't name a cause the log can't show, or promise a gain.
@@ -183,8 +194,8 @@ Words on show when a redesigned screen opens, outside data tables:
 | TBC audit, WoW Forever, above the questions | 180 |
 | Guides | No limit |
 
-`app/components/landing.test.ts` counts the landing pages. Over the limit, move text, don't delete it: into a guide, a `Hint`, or a closed block that stays in the HTML. Text that
-ranks in search is never removed.
+`app/components/landing.test.ts` counts home and the landing pages. Over the limit, move text, don't delete it: into a
+guide, a `Hint`, or a closed block that stays in the HTML. Text that ranks in search is never removed.
 
 ## Before changing a screen
 
