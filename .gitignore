@@ -34,8 +34,11 @@ yarn-error.log*
 .env*
 !.env.example
 
-# claude code
-.claude/
+# claude code (everything but this project's own design skill)
+.claude/*
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/parseforge-design/
 CLAUDE.md
 
 # bot

@@ -1,7 +1,12 @@
 # UI rules
 
 How the interface is put together, so the next change looks and behaves like the rest. Tokens live in
-`app/globals.css`; what may not move is in `PROTECTED-ELEMENTS.md`.
+`app/globals.css`; what may not move is in `PROTECTED-ELEMENTS.md`. `/styleguide` draws every token and
+component with real content. It is the first thing to look at, and the first thing to add to.
+
+The look is called Forge poster: a dark stage, one enormous italic line, and gold treated as metal. Why it looks
+the way it does, and the order the screens move to it, is in `REDESIGN-SPEC.md`. Screens not yet moved still use
+`.surface-card` and the old grade colours. Move a screen whole, never half.
 
 ## What each screen is for
 
@@ -25,6 +30,11 @@ changes their order or severity. The rest of the suggestions and all the evidenc
 | Something is loading | `LoadingStatus` | Names what is loading, and says so if it is slow. |
 | A wide table | `ScrollTable`, `STICKY_HEAD`, `STICKY_COLUMN` | Scrolls inside itself, with its headers and first column in view. The page never scrolls sideways. |
 | A sortable column | `SortableTableHead` | Every sortable header shows it can sort, and `aria-sort` says which way. |
+| The result a screen is about | `Stage` | One per screen. Dark in both themes, lit by the raider's class, and nothing readable depends on the light. |
+| The number of that result | `StatHero` | Full scale, never without its unit. A long number shrinks to fit. |
+| A letter grade | `GradeStamp` | Says the grade aloud. Metal means ParseForge's grade and nothing else. |
+| A poster line or a section opener | `PosterHeading` | Two to seven words, breaking into balanced lines. Brings its own font. |
+| A piece of the product beside others | `BentoPanel` | One live fragment, set apart by its fill, with one link at most. |
 | You against top players | `ComparisonBar`, `ComparisonLegend` | You are blue, they are grey, everywhere. |
 | A report link field | `ReportUrlForm` | The label stays, the text survives an error, and the example is one the parser accepts. |
 | An explanation that helps but isn't needed | `Hint` | Hover, focus or tap. Never hides a problem, a fix or an error. |
@@ -39,37 +49,100 @@ Requests go through `useLatestRequest`, which drops an answer to a question nobo
 
 ## Look
 
-- Gold is for the main action and for what is active. One filled gold button per box at most.
-- Class, role, grade and status colours mean only that, and never carry the meaning alone.
-- A surface (`.surface-card`) holds things that belong together. No surface inside another; use a hairline.
-- Links in text use `.link`. Colour alone doesn't mark a link.
+**Type**
+
+- Archivo italic is for poster lines, section openers, panel titles, hero numbers and grade letters. Never for nav,
+  labels, buttons, table headers or running text. Everything else is Geist, upright.
+- One poster line opens a page and one may close it. A section opener is a chapter, one size down.
+- Use the display components, not the font by name: the face loads only on a page that draws with it.
 - Numbers use `tabular-nums` and are right-aligned in tables. Monospace is for codes and times.
 - Running text stops at about 75 characters a line: `max-w-measure`, not `max-w-prose`, which is too wide in Geist.
 - Text is at least 12px, and at least 4.5:1 on its background in both themes.
+
+**Colour**
+
+- Gold is the main action, what is active, and forged metal. Never body text, never a page background. One filled
+  gold button per box at most.
+- `--forge-*`, `--silver-*`, `--bronze-*` and `--iron-*` are metals. They go on a forged mark as a gradient, never on
+  text and never as a flat fill.
+- A class colour names a raider, and lights the stage for them. It means nothing else.
+- Status colours are verdicts. The item-quality colours are for a Warcraft Logs percentile.
+- You are blue and they are grey, in every comparison.
+- No colour carries a meaning alone: there is always a word, a letter or an icon.
+- A token with one value for both themes is listed in `THEME_CONSTANT` in `scripts/theme-parity.mjs`. A colour that
+  text sits on or in gets a value per theme.
+
+**Shape and space**
+
+- Controls have a 10px radius, panels and the stage 24px. Pills are for badges only.
+- A panel is set apart by its fill, with no shadow. It is white with a hairline in the light theme, because the class
+  and gold text colours drop under 4.5:1 on any grey. Shadows are for menus and dialogs.
+- No surface inside another; use a hairline.
+- Open between sections, 96 to 128px on a wide screen. Close together inside a panel.
 - The edge of a field is `border-field`, 3:1 on its surface. Other hairlines are `border-border` or `border-input`.
+- Links in text use `.link`. Colour alone doesn't mark a link.
 - Focus rings come from the base styles. Don't add `outline-none`: in Tailwind 4 it also cancels
   `focus-visible:outline-*` on the same element.
 
 ## Motion
 
-- Numbers, results and headings are right on the first paint. Nothing counts up, fades in or waits for a scroll.
-- Only colour changes on hover, menus opening, and a spinner or a placeholder's shimmer while something loads.
-  CSS, under 200ms except while loading.
+The answer is never late. Every number, grade and heading is in the HTML and readable on the first paint. Motion marks
+what just arrived; it never holds it back, starts it hidden, or waits for a scroll.
+
+| Moment | What moves | How |
+|---|---|---|
+| Stamp | A hero number and its grade settle from slightly large, once per result | `.animate-stamp`, built into `StatHero` and the large `GradeStamp`. Change the `key` with the result. |
+| Strike | Bars grow to their value, six at most. The figures beside them stay put. | `strike` on `ComparisonBar` |
+| Press | Colour on hover, a little give when pressed | `.press` |
+
+- CSS only, 400ms at most, and only scale, colour and opacity. The end of an animation is the element at rest, so
+  turning motion off loses nothing.
+- `--ease-out-expo` is for something arriving, `--ease-standard` for a change of state, `--ease-spring` for small
+  pills.
+- Still allowed as before: menus opening, and a spinner or a shimmer while something loads.
 - Moving to a raider and back jumps; it doesn't scroll smoothly. Scroll to something that isn't sticky: a pinned
   bar is always "in view", so the browser stays where it is.
+- Number ticks, tab crossfades and the forge loader are planned in `REDESIGN-SPEC.md` section 8. Each arrives with the
+  first screen that needs it, and gets a row here then.
 
 ## Words
 
 - Show it before you write it. If a bar, an icon or a checkmark says it, the sentence goes.
 - One short sentence is the limit for an intro. If it needs more, the rest goes in a `Hint`.
 - Don't repeat a title in the line below it.
-- Write like a raid leader: pull, wipe, kill, uptime, DPS, HPS.
+- Write like a raid leader: say what happened, say what to change, move on.
 - Say what to do: "Use a flask or elixir before the pull", not "Consumables suboptimal".
+- A number always comes with its unit and what it is compared with.
+- Fixed words: pull, raider, parse, grade, audit, fix. Don't rotate synonyms.
+- Never: unlock, seamless, powerful, next-level, supercharge, or a sentence that would fit any other site unchanged.
 - A raider who wasn't there, a value the log doesn't have, and a real zero are three different things. Say which.
 - Don't name a cause the log can't show, or promise a gain.
 - The percentile is Warcraft Logs' ranking. The letter grades are ParseForge's own score. Don't mix them.
 
+| Text | Pattern | Length |
+|---|---|---|
+| Poster line | A payoff or an order | 2 to 7 words |
+| Support | What it does, in everyday words | One sentence |
+| Verdict | What happened. What to change. | Two short sentences |
+| Button | Verb first, says what happens next | 1 to 3 words |
+| Error | What went wrong, what to do, where to ask | Two sentences and a link |
+
+Words on show when a redesigned screen opens, outside data tables:
+
+| Screen | At most |
+|---|---|
+| Home | 120 |
+| Player | 150 |
+| Raid | 350 |
+| TBC audit, WoW Forever, above the questions | 180 |
+| Guides | No limit |
+
+Over the limit, move text, don't delete it: into a guide, a `Hint`, or a closed block that stays in the HTML. Text that
+ranks in search is never removed.
+
 ## Before changing a screen
+
+Look at `/styleguide` first. A new component or token goes on that page in the same change.
 
 Check it at 320, 390, 768 and 1366 wide, in both themes, with only the keyboard, and with a long name, an empty
 roster, a wipe and a failed request. Then run the gates in `OPS-01-SHIP-GATE.md`.

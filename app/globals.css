@@ -9,6 +9,7 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-archivo);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -49,6 +50,8 @@
   --radius-2xl: calc(var(--radius) + 8px);
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
+  /* Panels and the stage. Controls keep --radius. */
+  --radius-panel: 1.5rem;
 
   /* Spacing (DSGN-01) — declared explicitly so the audit points at a real
      token rather than Tailwind v4's implicit default base unit. */
@@ -59,6 +62,9 @@
   --duration-base: 200ms;
   --duration-slow: 350ms;
   --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Overshoots. Small pills only. */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 
   /* Elevation (DSGN-01) — migrates .surface-card/.surface-card-elevated's
      previously hand-written shadow values into a single source of truth. */
@@ -76,6 +82,10 @@
   --color-surface-1: var(--surface-1);
   --color-surface-2: var(--surface-2);
   --color-surface-3: var(--surface-3);
+  --color-panel: var(--panel);
+  --color-stage: var(--stage);
+  --color-stage-foreground: var(--stage-foreground);
+  --color-stage-muted: var(--stage-muted);
 
   /* Semantic status colors */
   --color-status-good: var(--status-good);
@@ -143,6 +153,36 @@
   --surface-1: oklch(1 0 0);
   --surface-2: oklch(0.94 0.008 270);
   --surface-3: oklch(0.89 0.01 270);
+
+  /* Panel fill. White here, not a grey step: class, tier and gold text only just
+     clears 4.5:1 on the page, and drops under it on anything darker. White on
+     near-white needs an edge to be seen, so light has one and dark doesn't. */
+  --panel: oklch(1 0 0);
+  --panel-edge: oklch(0.2 0.02 270 / 10%);
+
+  /* The stage is dark in both themes, so these are declared once, here, and never
+     in .dark. theme-parity.mjs checks that. */
+  --stage: oklch(0.155 0.008 270);
+  --stage-foreground: oklch(0.967 0.005 95);
+  --stage-muted: oklch(0.857 0.01 286);
+  /* Set by <Stage> from the picked raider's class colour. */
+  --stage-glow: transparent;
+  --grain-opacity: 0.06;
+
+  /* Metals for forged marks: lit edge, face, shaded edge. Never text, never a
+     flat fill. Same in both themes. */
+  --forge-hi: oklch(0.97 0.051 96);
+  --forge-mid: oklch(0.804 0.156 83);
+  --forge-lo: oklch(0.461 0.095 69);
+  --silver-hi: oklch(1 0 0);
+  --silver-mid: oklch(0.797 0.017 275);
+  --silver-lo: oklch(0.463 0.023 276);
+  --bronze-hi: oklch(0.929 0.051 68);
+  --bronze-mid: oklch(0.65 0.132 59);
+  --bronze-lo: oklch(0.355 0.078 55);
+  --iron-hi: oklch(0.773 0.013 286);
+  --iron-mid: oklch(0.528 0.017 286);
+  --iron-lo: oklch(0.296 0.013 286);
 
   --status-good: oklch(0.48 0.14 145);
   --status-warn: oklch(0.5 0.13 75);
@@ -240,6 +280,9 @@
   --surface-2: oklch(0.21 0.015 270);
   --surface-3: oklch(0.25 0.015 270);
 
+  --panel: oklch(0.2 0.012 270);
+  --panel-edge: transparent;
+
   --status-good: oklch(0.72 0.19 145);
   --status-warn: oklch(0.75 0.18 75);
   --status-bad: oklch(0.65 0.2 25);
@@ -316,11 +359,38 @@
 
 /* ─── Typography Scale ─────────────────────────────────────────────── */
 
-.text-display {
-  font-size: 2.25rem;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.1;
+/* In the components layer, like the panel and the stage, so a utility on the same
+   element wins. */
+@layer components {
+  /* Display type, in Archivo italic. Not named text-*: tailwind-merge takes an
+     unknown text-* for a colour and drops one of the two. */
+  .type-poster,
+  .type-chapter,
+  .type-panel {
+    font-family: var(--font-archivo), var(--font-geist-sans);
+    font-style: italic;
+    font-weight: 800;
+    text-wrap: balance;
+  }
+
+  .type-poster {
+    font-size: clamp(3.25rem, 12.2vw, 11rem);
+    /* Tighter and a g touches the l under it. */
+    line-height: 0.93;
+    letter-spacing: -0.045em;
+  }
+
+  .type-chapter {
+    font-size: clamp(2.25rem, 5.5vw, 5rem);
+    line-height: 0.95;
+    letter-spacing: -0.04em;
+  }
+
+  .type-panel {
+    font-size: clamp(1.75rem, 3vw, 2.5rem);
+    line-height: 0.95;
+    letter-spacing: -0.035em;
+  }
 }
 
 .text-heading-lg {
@@ -436,12 +506,144 @@ a.q5 { color: var(--quality-legendary) !important; }
   border-radius: var(--radius-lg);
 }
 
+@layer components {
+  /* ─── Panel and stage ──────────────────────────────────────────────── */
+
+  .panel {
+    background: var(--panel);
+    box-shadow: inset 0 0 0 1px var(--panel-edge);
+    border-radius: var(--radius-panel);
+    padding: clamp(1.5rem, 3vw, 2.25rem);
+  }
+
+  /* Carries the .dark class as well, so everything inside reads the dark tokens
+     whatever the page is set to. A size container, so the hero number is sized to
+     the stage and not to the window. */
+  .stage {
+    position: relative;
+    isolation: isolate;
+    container-type: inline-size;
+    color-scheme: dark;
+    background: var(--stage);
+    color: var(--stage-foreground);
+    box-shadow: inset 0 0 0 1px oklch(from var(--stage-foreground) l c h / 8%);
+    border-radius: var(--radius-panel);
+    padding: clamp(1.5rem, 4vw, 3.5rem);
+  }
+
+  .stage::before,
+  .stage::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  .stage::before {
+    /* Held down so that every text colour still clears 4.5:1 at its brightest
+       point, for the palest class as well. */
+    background: radial-gradient(60% 90% at 88% 0%, oklch(from var(--stage-glow) min(l, 0.62) c h), transparent 75%);
+    opacity: 0.16;
+  }
+
+  /* A small tile repeated, so the noise is drawn once however big the stage is. */
+  .stage::after {
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+    opacity: var(--grain-opacity);
+  }
+
+  /* ─── Hero number ──────────────────────────────────────────────────── */
+
+  .stat-hero {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  /* --stat-scale shrinks long numbers; see lib/stat-scale.ts. */
+  .stat-hero-value {
+    font-family: var(--font-archivo), var(--font-geist-sans);
+    font-style: italic;
+    font-weight: 800;
+    /* A bigger share of a narrow stage, and still room for the stamp beside it. */
+    font-size: calc(min(max(19.5cqi, min(30cqi, 7rem)), 13rem) * var(--stat-scale, 1));
+    line-height: 0.82;
+    /* The slant leans past the end of the box. */
+    padding-right: 0.06em;
+  }
+
+  .stat-hero-unit {
+    margin-top: 0.4em;
+    font-size: clamp(1.25rem, 3.2cqi, 2rem);
+    font-weight: 500;
+    line-height: 1;
+  }
+
+  /* ─── Forged marks ─────────────────────────────────────────────────── */
+
+  .metal-gold {
+    --metal-hi: var(--forge-hi);
+    --metal-mid: var(--forge-mid);
+    --metal-lo: var(--forge-lo);
+  }
+
+  .metal-silver {
+    --metal-hi: var(--silver-hi);
+    --metal-mid: var(--silver-mid);
+    --metal-lo: var(--silver-lo);
+  }
+
+  .metal-bronze {
+    --metal-hi: var(--bronze-hi);
+    --metal-mid: var(--bronze-mid);
+    --metal-lo: var(--bronze-lo);
+  }
+
+  .metal-iron {
+    --metal-hi: var(--iron-hi);
+    --metal-mid: var(--iron-mid);
+    --metal-lo: var(--iron-lo);
+  }
+
+  .metal-gold,
+  .metal-silver,
+  .metal-bronze,
+  .metal-iron {
+    --metal-side: color-mix(in oklch, var(--metal-lo) 75%, black);
+    --metal-ink: color-mix(in oklch, var(--metal-lo) 50%, black);
+  }
+
+  .grade-stamp {
+    display: block;
+    flex: none;
+    width: 2.75rem;
+  }
+
+  .grade-stamp[data-size="lg"] {
+    width: min(max(12.7cqi, min(24cqi, 6rem)), 8.5rem);
+    rotate: 8deg;
+  }
+}
+
 /* ─── Transition Standard ──────────────────────────────────────────── */
 
 .transition-interactive {
   transition-property: background-color, color, border-color, box-shadow, opacity;
   transition-duration: var(--duration-base);
   transition-timing-function: var(--ease-standard);
+}
+
+/* Gives a little under the finger. */
+.press {
+  transition-property: background-color, color, border-color, scale;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease-standard);
+}
+
+.press:active {
+  scale: 0.98;
 }
 
 /* ─── Scroll regions ────────────────────────────────────────────────── */
@@ -470,7 +672,33 @@ a.q5 { color: var(--quality-legendary) !important; }
   }
 }
 
+/* Both end at the element's own resting state, so turning motion off loses
+   nothing, and neither hides what it moves: a number is readable throughout. */
+@keyframes stamp {
+  from {
+    scale: 1.06;
+  }
+}
+
+@keyframes strike {
+  from {
+    scale: 0 1;
+  }
+}
+
 /* ─── Animation Classes ─────────────────────────────────────────────── */
+
+/* A grade or a hero number landing, once per result. */
+.animate-stamp {
+  animation: stamp var(--duration-slow) var(--ease-out-expo);
+}
+
+/* A bar growing to its value. Its figure sits outside it and doesn't move. Set
+   --strike-index to stagger a set, six at most. */
+.animate-strike {
+  transform-origin: left;
+  animation: strike 400ms var(--ease-out-expo) calc(var(--strike-index, 0) * 40ms) backwards;
+}
 
 .animate-shimmer {
   background: linear-gradient(
@@ -488,6 +716,12 @@ a.q5 { color: var(--quality-legendary) !important; }
 /* Visitors who ask their system for less motion get the finished state with no
    movement. */
 @media (prefers-reduced-motion: reduce) {
+  /* The reset below shortens an animation but keeps its delay, and a bar waiting
+     its turn is an empty one. */
+  .animate-strike {
+    animation: none;
+  }
+
   *,
   *::before,
   *::after {
