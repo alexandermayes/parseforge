@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -119,5 +120,13 @@ describe("a guide's action bar", () => {
 
   it("shows a different icon for each guide in the list", () => {
     expect(new Set(GUIDES.map((g) => g.icon)).size).toBe(GUIDES.length);
+  });
+});
+
+describe("reduced motion", () => {
+  it("turns transitions off, since a near-zero one shows two results mixed while they swap", () => {
+    const rule = readFileSync("app/globals.css", "utf8").split("@media (prefers-reduced-motion: reduce)")[1];
+    expect(rule).toContain("transition-property: none !important");
+    expect(rule).not.toContain("transition-duration");
   });
 });

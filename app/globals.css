@@ -851,7 +851,9 @@ a.q5 {
    movement. */
 @media (prefers-reduced-motion: reduce) {
   /* The reset below shortens an animation but keeps its delay, and a bar waiting
-     its turn is an empty one. */
+     its turn is an empty one. Transitions are off, not short: a short one on every
+     element hands an inherited change down one level a frame, so swapping two
+     results shows a mix of both on the way. */
   .animate-strike {
     animation: none;
   }
@@ -861,7 +863,7 @@ a.q5 {
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-property: none !important;
     scroll-behavior: auto !important;
   }
 }
