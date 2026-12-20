@@ -39,12 +39,15 @@ export default function SpellLink({
   guid,
   gameVersion,
   className = "",
+  icon = true,
   inList = false,
 }: {
   name: string;
   guid: number;
   gameVersion: GameVersionId;
   className?: string;
+  /** Off where the row draws its own, larger icon. */
+  icon?: boolean;
   /**
    * For a long list that shows its own icons: the tooltip stays, but the name
    * isn't a link, so getting past the list by keyboard doesn't take hundreds
@@ -57,8 +60,9 @@ export default function SpellLink({
   // the <a>'s text content, but cannot touch children inside a <span>.
   return (
     <a
+      {...(icon && !inList ? {} : { "data-wh-iconize-link": "false" })}
       {...(inList
-        ? { "data-wh-iconize-link": "false" }
+        ? {}
         : {
             href: `https://www.wowhead.com/${domain}/spell=${guid}`,
             target: "_blank",

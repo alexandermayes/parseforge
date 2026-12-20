@@ -4,13 +4,14 @@ import { Fragment, useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import type { CLAConsumableDetail, CLAConsumableRow, CLAFightMeta, CLAPlayerResult } from "@/lib/cla-types";
 import { classColor } from "@/lib/constants";
+import { classIcon } from "@/lib/game-art";
 import { cn } from "@/lib/utils";
 import { uptimeColor } from "./CLABuffTable";
+import GameSlot from "./GameSlot";
 import ScrollTable, { STICKY_COLUMN, STICKY_HEAD } from "./ScrollTable";
 import SortableTableHead, { type SortState } from "./SortableTableHead";
 
-const withUptime = ({ spellName, uptimePercent }: CLAConsumableDetail) =>
-  `${spellName} (${uptimePercent.toFixed(0)}%)`;
+const withUptime = ({ spellName, uptimePercent }: CLAConsumableDetail) => `${spellName} (${uptimePercent.toFixed(0)}%)`;
 
 /** What a raider ran on one kill: "Flask of Supreme Power (100%), no food". */
 function describeConsumables(c: CLAConsumableRow): string {
@@ -29,13 +30,7 @@ function averageUptime({ fightData }: CLAPlayerResult): number | null {
 }
 
 /** Every raider's consumables, kill by kill. */
-export default function CLABuffComparison({
-  players,
-  fights,
-}: {
-  players: CLAPlayerResult[];
-  fights: CLAFightMeta[];
-}) {
+export default function CLABuffComparison({ players, fights }: { players: CLAPlayerResult[]; fights: CLAFightMeta[] }) {
   const [openId, setOpenId] = useState<number | null>(null);
   // Lowest first: the raiders to talk to.
   const [sort, setSort] = useState<SortState<"name" | "average">>({ key: "average", dir: "asc" });
@@ -76,13 +71,7 @@ export default function CLABuffComparison({
                 {fight.name}
               </th>
             ))}
-            <SortableTableHead
-              label="Average"
-              sortKey="average"
-              sort={sort}
-              onSort={setSort}
-              align="right"
-            />
+            <SortableTableHead label="Average" sortKey="average" sort={sort} onSort={setSort} align="right" />
           </tr>
         </thead>
         <tbody>
@@ -97,12 +86,16 @@ export default function CLABuffComparison({
                       type="button"
                       aria-expanded={open}
                       onClick={() => setOpenId(open ? null : player.sourceId)}
-                      className="flex min-h-8 max-w-32 cursor-pointer items-center gap-1 after:absolute after:inset-0 focus-visible:-outline-offset-2 sm:max-w-56"
+                      className="flex min-h-10 max-w-40 cursor-pointer items-center gap-2 after:absolute after:inset-0 focus-visible:-outline-offset-2 sm:max-w-56"
                     >
                       <ChevronRight
                         aria-hidden
-                        className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")}
+                        className={cn(
+                          "size-4 shrink-0 text-muted-foreground transition-transform",
+                          open && "rotate-90",
+                        )}
                       />
+                      <GameSlot size="sm" icon={classIcon(player.className)} />
                       <span className="truncate font-medium" style={{ color: classColor(player.className) }}>
                         {player.name}
                       </span>

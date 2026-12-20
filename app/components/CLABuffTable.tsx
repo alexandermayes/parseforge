@@ -3,9 +3,12 @@
 import { useMemo, useState, type ReactNode } from "react";
 import type { CLAPlayerResult, CLAConsumableRow, CLAConsumableDetail } from "@/lib/cla-types";
 import { classColor, ROLE_SORT_ORDER } from "@/lib/constants";
+import { classIcon } from "@/lib/game-art";
 import { getGameVersion, type GameVersionId } from "@/lib/game-versions";
 import { spacedName } from "@/lib/utils";
 import { TriangleAlert } from "lucide-react";
+import BentoPanel from "./BentoPanel";
+import GameSlot from "./GameSlot";
 import RoleBadge from "./RoleBadge";
 import ScrollTable, { STICKY_COLUMN } from "./ScrollTable";
 import SortableTableHead, { type SortState } from "./SortableTableHead";
@@ -95,16 +98,12 @@ function weakerChoices(c: CLAConsumableRow): CLAConsumableDetail[] {
 }
 
 /** Average a CLAConsumableRow field across multiple fights */
-function averageConsumables(
-  player: CLAPlayerResult,
-): CLAConsumableRow {
+function averageConsumables(player: CLAPlayerResult): CLAConsumableRow {
   const fightData = player.fightData;
   if (fightData.length === 1) return fightData[0].consumables;
 
   const n = fightData.length;
-  const avgDetail = (
-    getter: (c: CLAConsumableRow) => CLAConsumableDetail,
-  ): CLAConsumableDetail => {
+  const avgDetail = (getter: (c: CLAConsumableRow) => CLAConsumableDetail): CLAConsumableDetail => {
     const details = fightData.map((fd) => getter(fd.consumables));
     const avgUptime = details.reduce((s, d) => s + d.uptimePercent, 0) / n;
     const sample = details.find((d) => d.present) ?? details[0];
@@ -118,9 +117,7 @@ function averageConsumables(
     };
   };
 
-  const avgList = (
-    getter: (c: CLAConsumableRow) => CLAConsumableDetail[],
-  ): CLAConsumableDetail[] => {
+  const avgList = (getter: (c: CLAConsumableRow) => CLAConsumableDetail[]): CLAConsumableDetail[] => {
     const byId = new Map<number, { total: number; detail: CLAConsumableDetail }>();
     for (const detail of fightData.flatMap((fd) => getter(fd.consumables))) {
       const existing = byId.get(detail.spellId);
@@ -133,8 +130,7 @@ function averageConsumables(
     }));
   };
 
-  const avgUptime =
-    fightData.reduce((s, fd) => s + fd.consumables.averageUptime, 0) / n;
+  const avgUptime = fightData.reduce((s, fd) => s + fd.consumables.averageUptime, 0) / n;
 
   return {
     flask: avgDetail((c) => c.flask),
@@ -149,10 +145,7 @@ function averageConsumables(
 }
 
 /** Null when the raider took no part in the selected pull, or in any of the kills. */
-function getPlayerConsumables(
-  player: CLAPlayerResult,
-  selectedFightId: number | "all",
-): CLAConsumableRow | null {
+function getPlayerConsumables(player: CLAPlayerResult, selectedFightId: number | "all"): CLAConsumableRow | null {
   if (selectedFightId === "all") return player.fightData.length > 0 ? averageConsumables(player) : null;
   return player.fightData.find((f) => f.fightId === selectedFightId)?.consumables ?? null;
 }
@@ -179,9 +172,7 @@ export default function CLABuffTable({
       const consumables = getPlayerConsumables(player, selectedFightId);
       return consumables ? [{ player, consumables }] : [];
     });
-    return present.sort((a, b) =>
-      sort.dir === "asc" ? compareRows(a, b, sort.key) : compareRows(b, a, sort.key),
-    );
+    return present.sort((a, b) => (sort.dir === "asc" ? compareRows(a, b, sort.key) : compareRows(b, a, sort.key)));
   }, [players, selectedFightId, sort]);
 
   const absent = players.filter((p) => !getPlayerConsumables(p, selectedFightId));
@@ -210,7 +201,13 @@ export default function CLABuffTable({
         <ScrollTable label="Consumable uptime">
           <thead>
             <tr>
-              <SortableTableHead {...head} align="left" label="Raider" sortKey="name" className="left-0 z-30 min-w-36" />
+              <SortableTableHead
+                {...head}
+                align="left"
+                label="Raider"
+                sortKey="name"
+                className="left-0 z-30 min-w-40"
+              />
               <SortableTableHead {...head} align="left" label="Role" sortKey="role" className="max-sm:hidden" />
               <SortableTableHead {...head} label="Flask" sortKey="flask" />
               {splitsElixirs ? (
@@ -222,9 +219,7 @@ export default function CLABuffTable({
                 <SortableTableHead {...head} label="Elixirs" sortKey="elixirs" />
               )}
               <SortableTableHead {...head} label="Food" sortKey="food" />
-              {hasWeaponEnhancements && (
-                <SortableTableHead {...head} label="Weapon buff" sortKey="weaponEnhancement" />
-              )}
+              {hasWeaponEnhancements && <SortableTableHead {...head} label="Weapon buff" sortKey="weaponEnhancement" />}
               <SortableTableHead {...head} label="Scrolls" sortKey="scrolls" firstDir="desc" />
               <SortableTableHead {...head} label="Average" sortKey="averageUptime" />
             </tr>
@@ -235,15 +230,21 @@ export default function CLABuffTable({
               return (
                 <tr key={player.sourceId} className="group/row hover:bg-surface-2">
                   <th scope="row" className={`${STICKY_COLUMN} px-3 py-2 text-left font-normal`}>
-                    <span
-                      className="block max-w-32 truncate font-medium sm:max-w-56"
-                      style={{ color: classColor(player.className) }}
-                    >
-                      {player.name}
-                    </span>
-                    <span className="block text-xs text-muted-foreground">
-                      {spacedName(player.spec)}
-                      {averaged && ` · ${player.fightData.length} ${player.fightData.length === 1 ? "kill" : "kills"}`}
+                    <span className="flex items-center gap-2.5">
+                      <GameSlot size="sm" icon={classIcon(player.className)} />
+                      <span className="min-w-0">
+                        <span
+                          className="block max-w-28 truncate font-medium sm:max-w-56"
+                          style={{ color: classColor(player.className) }}
+                        >
+                          {player.name}
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          {spacedName(player.spec)}
+                          {averaged &&
+                            ` · ${player.fightData.length} ${player.fightData.length === 1 ? "kill" : "kills"}`}
+                        </span>
+                      </span>
                     </span>
                   </th>
                   <td className="px-3 py-2 max-sm:hidden">
@@ -253,7 +254,11 @@ export default function CLABuffTable({
                   {splitsElixirs ? (
                     <>
                       <Cell>
-                        {!c.battleElixir.present && c.flask.present ? COVERED : <ConsumableCell detail={c.battleElixir} />}
+                        {!c.battleElixir.present && c.flask.present ? (
+                          COVERED
+                        ) : (
+                          <ConsumableCell detail={c.battleElixir} />
+                        )}
                       </Cell>
                       <Cell>
                         {!c.guardianElixir.present && c.flask.present ? (
@@ -299,22 +304,24 @@ export default function CLABuffTable({
       </div>
 
       {weaker.length > 0 && (
-        <section aria-labelledby="weaker-heading" className="surface-card space-y-2 p-4 sm:p-5">
-          <h3 id="weaker-heading" className="flex items-center gap-2 text-heading">
-            <TriangleAlert aria-hidden className="size-4 text-status-warn" />
-            Weaker choices
-          </h3>
-          <ul className="divide-y divide-border text-sm">
+        <BentoPanel as="h3" title="Weaker choices">
+          <ul className="divide-y divide-border">
             {weaker.map(({ player, detail }, i) => (
-              <li key={i} className="py-2">
-                <span className="font-medium" style={{ color: classColor(player.className) }}>
-                  {player.name}
-                </span>
-                : {detail.spellName}. <span className="text-muted-foreground">{detail.suboptimalReason}</span>
+              <li key={i} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                <GameSlot icon={classIcon(player.className)} />
+                <div className="min-w-0">
+                  <p className="break-words">
+                    <span className="font-medium" style={{ color: classColor(player.className) }}>
+                      {player.name}
+                    </span>
+                    : {detail.spellName}
+                  </p>
+                  <p className="text-sm text-muted-foreground">{detail.suboptimalReason}</p>
+                </div>
               </li>
             ))}
           </ul>
-        </section>
+        </BentoPanel>
       )}
     </div>
   );

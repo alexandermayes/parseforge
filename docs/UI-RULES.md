@@ -4,22 +4,24 @@ How the interface is put together, so the next change looks and behaves like the
 `app/globals.css`; what may not move is in `PROTECTED-ELEMENTS.md`. `/styleguide` draws every token and
 component with real content. It is the first thing to look at, and the first thing to add to.
 
-The look is called Forge poster: a dark stage, one enormous italic line, and gold treated as metal. Why it looks
-the way it does, and the order the screens move to it, is in `REDESIGN-SPEC.md`. Screens not yet moved still use
-`.surface-card` and the old grade colours. Move a screen whole, never half.
+The look is called Forge poster: a dark stage, one enormous italic line, and gold treated as metal. Every screen has
+it. Why it looks the way it does is in `REDESIGN-SPEC.md`.
 
 ## What each screen is for
 
 | Screen | The question it answers first |
 |---|---|
 | Player | Whose pull is this, how did it go, and what is the one thing to change? |
-| Raid | Who do I need to talk to? Awards, then the roster, then deaths, healers and buffs. |
-| Buff & gear audit | Who was missing what, on this pull or across the boss kills? |
+| Raid | Who do I need to talk to? Awards, then the least prepared, the roster, deaths, healers and buffs. |
+| Buff & gear audit | How many raiders have something to fix, and who, on this pull or across the boss kills? |
 | Home, TBC audit, WoW Forever | Where do I paste my link? |
 
 The player result puts the number, the comparison and "Fix this first" in one box: side by side from `lg`,
 stacked below it. The fix comes from `lib/next-action.ts`, which picks from the engine's suggestions and never
 changes their order or severity. The rest of the suggestions and all the evidence stay below.
+
+On a report, the bar under the header holds the tabs and the pickers and stays in view. Each tab opens on its stage.
+The name of the raider, the boss or the audit is there before the result is, and only what is under it changes.
 
 ## Components to reuse
 
@@ -27,19 +29,27 @@ changes their order or severity. The rest of the suggestions and all the evidenc
 |---|---|---|
 | Copy or share anything | `CopyButton` | Says "Copied" only once the clipboard accepted it. If it refuses, shows the text selected. |
 | Something didn't load | `LoadError` with `lib/api-error.ts` | One cause, one next step. Only a private log mentions visibility. A wait is shown only if the server sent one. |
-| Something is loading | `LoadingStatus` | Names what is loading, and says so if it is slow. |
+| Something is loading | `LoadingStatus` | A button on cooldown. Names what is loading, and says so if it is slow. |
 | A wide table | `ScrollTable`, `STICKY_HEAD`, `STICKY_COLUMN` | Scrolls inside itself, with its headers and first column in view. The page never scrolls sideways. |
 | A sortable column | `SortableTableHead` | Every sortable header shows it can sort, and `aria-sort` says which way. |
 | The result a screen is about | `Stage` | One per screen. Dark in both themes, lit by the raider's class, and nothing readable depends on the light. |
 | A landing page's opening result | `FindingStage` with `RaidFrames` or `OneInFour` | The count, what it counts, and which logs it came from. The numbers are real: `lib/demo-audit.ts` for the example raid. |
-| The number of that result | `StatHero` | Full scale, never without its unit. A long number shrinks to fit. |
+| A raider's result | `PlayerStage`, then `PlayerPanels` | Their name, class and boss from the first paint. The panels hold the fixes that didn't fit. |
+| A pull's result | `RaidStage`, then the panels in `RaidPanels.tsx` | Lit in gold on a kill, unlit on a wipe. `TalkToThese` goes by prep only, which a raider can change. |
+| The audit's result | `AuditStage` with `AuditFinding` | The count, and the raid as frames. A frame with something to fix is a button to it. |
+| Which pull a stage is about | `StagePull`, `BossPortrait` | The boss's portrait from the dungeon journal, beside its name. A boss without one leaves no gap. |
+| The number of that result | `StatHero`, or `RollingStat` where it can change | Full scale, never without its unit. A long number shrinks to fit. |
 | A letter grade | `GradeStamp` | Says the grade aloud. A letter in metal is ParseForge's grade and nothing else. |
 | A poster line or a section opener | `PosterHeading` | Two to seven words, breaking into balanced lines. Brings its own font. |
 | A piece of the product beside others | `BentoPanel` | One live fragment, set apart by its fill, with one link at most. |
 | You against top players | `ComparisonBar`, `ComparisonLegend` | You are blue, they are grey, everywhere. |
+| A list of abilities, buffs or talents against top players | `ComparisonRow` in a `COMPARISON_LIST` | Icon, name, both figures, both bars. Greyed out when the raider doesn't have it. |
+| Change since the last report | `Delta` | Green for better and red for worse, always with its sign. |
+| The sections inside a tab | `TabsList` with `variant="bar"` | An action bar with a word under every slot. They all fit on a phone. |
 | A report link field | `ReportUrlForm` | The label stays, the text survives an error, and the example is one the parser accepts. |
 | An explanation that helps but isn't needed | `Hint` | Hover, focus or tap. Never hides a problem, a fix or an error. |
-| A game icon | `GameSlot` | An action button or a bag slot, gold when pointed at, done or picked out. `hotkey` numbers a step, `count` a stack. Decoration: the words next to it carry the meaning. Screens not yet moved use `GameIcon`. |
+| A game icon | `GameSlot` | An action button or a bag slot, gold when pointed at, done or picked out. `hotkey` numbers a step, `count` a stack, `quality` frames an item, `dim` is for what isn't there, `cooldown` for what is loading. Decoration: the words next to it carry the meaning. |
+| Which icon stands for what | `lib/game-art.ts` | One picture for each thing a report talks about, the same on every tab. |
 | An item as the game shows it | `.game-tooltip`, as in `TooltipFigure` | Dark in both themes. A real item with its real stats. |
 | A game's landing page | `LandingPage`, `LandingSection`, `FaqSection`, `RelatedLinks` | Same order and spacing on each, and tighter around an ad. The questions stay in the HTML when closed. |
 | What a check looks for | `CheckFigures` | Drawn with the icons a raider knows, with a sentence at most. The marks say whether it counts. |
@@ -81,7 +91,8 @@ Requests go through `useLatestRequest`, which drops an answer to a question nobo
 - The name is always set in the display face: live text in the header, and the outline in `lib/wordmark.ts` at the foot
   of the page and on share images.
 - A class colour names a raider, and lights the stage for them. It means nothing else.
-- Status colours are verdicts. The item-quality colours are for a Warcraft Logs percentile.
+- Status colours are verdicts. The `--tier-*` colours are for a Warcraft Logs percentile, and the `--quality-*` ones frame
+  an item in a `GameSlot`. Neither goes on anything else.
 - You are blue and they are grey, in every comparison.
 - No colour carries a meaning alone: there is always a word, a letter or an icon.
 - A token with one value for both themes is listed in `THEME_CONSTANT` in `scripts/theme-parity.mjs`. A colour that
@@ -91,7 +102,7 @@ Requests go through `useLatestRequest`, which drops an answer to a question nobo
 
 - Our readers know this interface by heart, so borrow it: the action bar, the bag slot, the item tooltip, the class
   colours, the slot layout of the character pane. Leave out parchment, carved borders and fantasy lettering.
-- Every game icon on a moved screen sits in a `GameSlot`. Iron at rest, gold when its link is pointed at, its list is
+- Every game icon sits in a `GameSlot`. Iron at rest, gold when its link is pointed at, its list is
   done, or it is what the picture points out. A slot that only fills in the picture is grey and dimmed.
 - Pick an icon for what it does in the game: a letter for sending a log, the anvil for ParseForge, Stealth for privacy.
   One icon, one meaning on a page.
@@ -135,19 +146,20 @@ what just arrived; it never holds it back, starts it hidden, or waits for a scro
 |---|---|---|
 | Stamp | A hero number and its grade settle from slightly large, once per result | `.animate-stamp`, built into `StatHero` and the large `GradeStamp`. Change the `key` with the result. |
 | Strike | Bars grow to their value, six at most. The figures beside them stay put. | `strike` on `ComparisonBar` |
+| Tick | The hero number rolls from the old one to the new when the raider or the pull changes. Never on the first. | `RollingStat` |
+| Switch | The section somebody opens settles into place, readable throughout | `.animate-switch` |
+| Wait | A button comes off cooldown, over and over | `LoadingStatus` |
 | Press | Colour on hover, a little give when pressed | `.press` |
 | Example | Home's stage moves to the next raider every five seconds, and the number lands again | `ExampleStage` |
 
 - Anything that changes by itself needs a button to stop it, and stays still for someone who asks for less motion.
-- CSS only, 400ms at most, and only scale, colour and opacity. The end of an animation is the element at rest, so
-  turning motion off loses nothing.
+- 400ms at most, and only scale, colour, opacity and a few pixels of travel. The end of an animation is the element at
+  rest, so turning motion off loses nothing. CSS only, except the tick, which checks for reduced motion itself.
 - `--ease-out-expo` is for something arriving, `--ease-standard` for a change of state, `--ease-spring` for small
   pills.
 - Still allowed as before: menus opening, and a spinner or a shimmer while something loads.
 - Moving to a raider and back jumps; it doesn't scroll smoothly. Scroll to something that isn't sticky: a pinned
   bar is always "in view", so the browser stays where it is.
-- Number ticks, tab crossfades and the forge loader are planned in `REDESIGN-SPEC.md` section 8. Each arrives with the
-  first screen that needs it, and gets a row here then.
 
 ## Words
 
