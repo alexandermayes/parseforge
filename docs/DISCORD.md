@@ -255,9 +255,11 @@ The bot never reads or writes `pf:recent_reports` or any key the sitemap pipelin
 
 ### Limits (D-16)
 
-Every command and surface below fails closed on a Redis error — a metered action never runs
-unmetered, it's refused with a plain-language message instead. Daily caps reset at 00:00 UTC
-(`utcDayKey`, `bot/src/util/limits.ts`).
+A metered action never runs unmetered. When Redis is missing or errors, the slash-command
+cooldown and daily caps are counted in the bot's own memory instead, and each fall back logs
+`limit_store_fallback`. The bot runs as one process, so memory meters it as well as Redis does,
+except that a restart forgets the counts. Daily caps reset at 00:00 UTC (`utcDayKey`,
+`bot/src/util/limits.ts`).
 
 - **Every slash command:** a cooldown of 10 seconds per member, checked before any daily cap so
   a spam burst never spends it (`COMMAND_COOLDOWN_MS`).
@@ -283,7 +285,7 @@ per event on Railway's own log stream, filtered by `"metric":` (the same convent
 `feedback_skipped`, `feedback_error`, `feedback_relabeled`, `closure_announced`,
 `closure_reopened`, `closure_sweep_error`, `thread_rename_failed`, `fix_nudge_sent`, `digest_run`,
 `backfill_run`, `config_missing`, `bot_ready`, `commands_registered`, `command_run`, `limit_hit`,
-`link_reply`, `role_toggle`, `claude_call`, `help_answered`, `help_deferred`,
+`limit_store_fallback`, `link_reply`, `role_toggle`, `claude_call`, `help_answered`, `help_deferred`,
 `help_draft_queued`, `help_review`, `help_seeded`. `help_answered` carries
 `via=rule|model` on a redirect (`rule` means the gameplay-advice filter answered without calling
 Claude), and `help_deferred` gives a `reason`: `no_claude`, `no_answer`, `unknown_coverage` or
