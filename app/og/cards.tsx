@@ -438,7 +438,7 @@ export function ReportCard({ meta, icons }: { meta: ReportMeta; icons: Icons }) 
               ))}
             </div>
             <div style={{ display: "flex", fontSize: 26, lineHeight: 1, color: INK["stage-muted"] }}>
-              {`${raid.length} ${raid.length === 1 ? "raider" : "raiders"}`}
+              {`${meta.players.length} ${meta.players.length === 1 ? "raider" : "raiders"}`}
             </div>
           </div>
         )}

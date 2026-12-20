@@ -18,25 +18,26 @@ import type { WCLReportData, ReportMeta } from "@/lib/wcl-types";
  */
 export function mapReportMeta(report: WCLReportData): ReportMeta {
   const gameVersion = reportGameVersion(report);
+  const bossFights = report.fights.filter((f) => f.encounterID > 0);
+  // A log names everyone it saw, and a walk through a city adds hundreds.
+  const fought = new Set((bossFights.length > 0 ? bossFights : report.fights).flatMap((f) => f.friendlyPlayers ?? []));
   return {
     title: report.title,
     owner: report.owner?.name ?? "Unknown",
     // Dungeon-only logs have no zone; name the game rather than say "Unknown".
     zone: report.zone?.name ?? getGameVersion(gameVersion).label,
     gameVersion,
-    fights: report.fights
-      .filter((f) => f.encounterID > 0)
-      .map((f) => ({
-        id: f.id,
-        name: f.name,
-        encounterID: f.encounterID,
-        kill: f.kill,
-        difficulty: f.difficulty,
-        bossPercentage: f.bossPercentage,
-        duration: f.endTime - f.startTime,
-      })),
+    fights: bossFights.map((f) => ({
+      id: f.id,
+      name: f.name,
+      encounterID: f.encounterID,
+      kill: f.kill,
+      difficulty: f.difficulty,
+      bossPercentage: f.bossPercentage,
+      duration: f.endTime - f.startTime,
+    })),
     players: report.masterData.actors
-      .filter((a) => a.type === "Player")
+      .filter((a) => a.type === "Player" && (fought.size === 0 || fought.has(a.id)))
       .map((a) => ({
         id: a.id,
         name: a.name,

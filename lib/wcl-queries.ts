@@ -17,6 +17,7 @@ export const REPORT_META_QUERY = `
           difficulty
           bossPercentage
           fightPercentage
+          friendlyPlayers
         }
         masterData {
           gameVersion

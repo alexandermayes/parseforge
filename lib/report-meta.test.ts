@@ -119,6 +119,32 @@ beforeEach(() => {
   headersMock.headers.mockResolvedValue(makeHeaders(CHROME_DESKTOP_UA));
 });
 
+describe("mapReportMeta players", () => {
+  const actor = (id: number, type = "Player") => ({ id, name: `Actor ${id}`, type, subType: "Warrior" });
+  const boss = (id: number, friendlyPlayers?: WCLFight["friendlyPlayers"]) =>
+    makeFight({ id, encounterID: 100, friendlyPlayers });
+  const trash = (id: number, friendlyPlayers?: WCLFight["friendlyPlayers"]) =>
+    makeFight({ id, encounterID: 0, friendlyPlayers });
+  const playerIds = (fights: WCLFight[], actors = [1, 2, 3, 4].map((id) => actor(id))) =>
+    mapReportMeta(makeReport({ fights, masterData: { actors } })).players.map((p) => p.id);
+
+  it("keeps whoever was in any boss pull, and leaves out people the log only walked past", () => {
+    expect(playerIds([boss(1, [1, 2]), boss(2, [2, 3]), trash(3, [4])])).toEqual([1, 2, 3]);
+  });
+
+  it("goes by every pull when the log has no boss in it", () => {
+    expect(playerIds([trash(1, [1]), trash(2, [2, null])])).toEqual([1, 2]);
+  });
+
+  it("lists everyone when Warcraft Logs doesn't say who took part", () => {
+    expect(playerIds([boss(1), boss(2, null)])).toEqual([1, 2, 3, 4]);
+  });
+
+  it("lists only players", () => {
+    expect(playerIds([boss(1, [1, 2])], [actor(1), actor(2, "Pet")])).toEqual([1]);
+  });
+});
+
 describe("getReportMeta", () => {
   it("returns ok with meta equal to mapReportMeta(report), the same raw report reference, records the recent report once, and never schedules an announce (the homepage/ISR path)", async () => {
     const report = makeReport();

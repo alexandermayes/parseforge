@@ -97,11 +97,9 @@ export async function POST(request: NextRequest) {
       duration: f.endTime - f.startTime,
     }));
 
-    // Get all player actors
-    const playerActors = report.masterData.actors.filter(
-      (a) => a.type === "Player"
-    );
-    const sourceIds = playerActors.map((a) => a.id);
+    const playerIds = report.masterData.actors
+      .filter((a) => a.type === "Player")
+      .map((a) => a.id);
 
     // Step 2: Per fight — fetch buff uptime (batched) + CombatantInfo in parallel
     const buffData: Record<number, Record<number, WCLBuffEntry[]>> = {};
@@ -137,16 +135,18 @@ export async function POST(request: NextRequest) {
       { code: reportCode, fightIDs: uniqueFightIds }
     );
 
-    // Batch source IDs into groups of BATCH_SIZE (same for every fight)
-    const batches: number[][] = [];
-    for (let i = 0; i < sourceIds.length; i += BATCH_SIZE) {
-      batches.push(sourceIds.slice(i, i + BATCH_SIZE));
-    }
-
     // Per-fight: buff queries (batched) + combatant info. Capped at
     // FIGHT_CONCURRENCY fights in flight so a multi-boss audit doesn't fire
     // fights × (batches + 1) WCL queries simultaneously (~30+ for a full clear).
     const processFight = async (fight: WCLFight) => {
+      // Only who was in this pull: a log can name hundreds it just walked past.
+      const inPull = new Set(fight.friendlyPlayers ?? []);
+      const sourceIds = inPull.size > 0 ? playerIds.filter((id) => inPull.has(id)) : playerIds;
+      const batches: number[][] = [];
+      for (let i = 0; i < sourceIds.length; i += BATCH_SIZE) {
+        batches.push(sourceIds.slice(i, i + BATCH_SIZE));
+      }
+
       const buffPromises = batches.map((batch) =>
         wclQuery<BuffBatchResponse>(buildCLABuffUptimeQuery(batch), {
           code: reportCode,
