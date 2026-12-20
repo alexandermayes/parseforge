@@ -190,10 +190,14 @@ export async function recordRecentReport(code: string, ts: number): Promise<void
   }
 }
 
-/** Most-recently-rendered public report codes, newest first. */
+/**
+ * Most-recently-rendered public report codes, newest first. Null when Redis
+ * could not answer, which is not the same as having no reports. Static pages
+ * must call this through `hourly` (lib/hourly.ts).
+ */
 export async function getRecentReports(
   limit: number,
-): Promise<{ code: string; ts: number }[]> {
+): Promise<{ code: string; ts: number }[] | null> {
   if (!usingSharedCache) return [];
   try {
     const { result } = await redisCmd([
@@ -203,7 +207,7 @@ export async function getRecentReports(
       limit - 1,
       "WITHSCORES",
     ]);
-    if (!Array.isArray(result)) return [];
+    if (!Array.isArray(result)) throw new Error("Redis did not return a list");
     const out: { code: string; ts: number }[] = [];
     for (let i = 0; i < result.length; i += 2) {
       out.push({ code: String(result[i]), ts: Number(result[i + 1]) });
@@ -211,6 +215,6 @@ export async function getRecentReports(
     return out;
   } catch (err) {
     console.error(`[kv-cache] getRecentReports failed: ${(err as Error).message}`);
-    return [];
+    return null;
   }
 }

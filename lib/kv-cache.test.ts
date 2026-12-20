@@ -62,6 +62,41 @@ describe("cacheLock", () => {
   });
 });
 
+describe("getRecentReports", () => {
+  it("tells no reports apart from a Redis that cannot answer", async () => {
+    const { getRecentReports } = await load({ redis: true });
+
+    fetchMock.mockResolvedValueOnce(Response.json({ result: ["abc", "200", "def", "100"] }));
+    expect(await getRecentReports(5)).toEqual([
+      { code: "abc", ts: 200 },
+      { code: "def", ts: 100 },
+    ]);
+
+    fetchMock.mockResolvedValueOnce(Response.json({ result: [] }));
+    expect(await getRecentReports(5)).toEqual([]);
+
+    fetchMock.mockResolvedValueOnce(new Response(QUOTA_ERROR, { status: 400 }));
+    expect(await getRecentReports(5)).toBeNull();
+
+    fetchMock.mockRejectedValueOnce(new Error("network down"));
+    expect(await getRecentReports(5)).toBeNull();
+  });
+
+  it("has no reports to offer without Redis, which is not a failure", async () => {
+    const { getRecentReports } = await load({ redis: false });
+    expect(await getRecentReports(5)).toEqual([]);
+  });
+});
+
+describe("Redis commands", () => {
+  it("are never cached, since locks and the Discord marker need the live answer", async () => {
+    const { cacheGet, cacheLock, markAnnouncedOnce } = await load({ redis: true });
+    fetchMock.mockImplementation(async () => Response.json({ result: null }));
+    await Promise.all([cacheGet("k"), cacheLock("k"), markAnnouncedOnce("abc")]);
+    expect(fetchMock.mock.calls.map(([, init]) => init?.cache)).toEqual(["no-store", "no-store", "no-store"]);
+  });
+});
+
 describe("cachedApiHandler", () => {
   it("answers at once when Redis is over its quota, instead of waiting for a cache that cannot fill", async () => {
     const { cachedApiHandler } = await load({ redis: true });

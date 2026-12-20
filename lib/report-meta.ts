@@ -97,6 +97,7 @@ export const getReportMeta = cache(
       }
       // Transient (rate limit / timeout / upstream) — don't 404 or index, let
       // the client retry.
+      console.error(`[report-meta] ${code} lookup failed: ${(err as Error).message}`);
       return { status: "error" };
     }
   },
