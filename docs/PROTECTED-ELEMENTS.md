@@ -63,9 +63,10 @@ that *mounts* the slot with this id — for `tbc-audit-end` that's the page, not
 - The `/og` route (`app/og/route.tsx`) accepts four query params — `report`, `fight`, `source`,
   `view` — and produces three card branches from them: the awards card (`view=awards` with a
   valid `fight`), the player scorecard (`fight` and `source` both valid non-negative integers),
-  and the report-level card (every other case, including an invalid or missing `report`). `/og`
-  never returns a non-image response — an invalid code, a failed upstream fetch, or a thin award
-  set all fall back to the branded `ReportCard`, never an error page or an empty body.
+  and the report-level card (every other case). `/og`
+  never returns a non-image response. A thin award set or a failed analysis falls back to the
+  report card, and an invalid code or a report that can't be read falls back to the site's own
+  card, never an error page or an empty body.
 - `lib/share-links.ts` emits exactly three permalink shapes, all param-free of `tab`: the
   report-level link `/analyze/{code}?fight={id}&ref=share` (`buildReportShareUrl`), the
   player-level link `/analyze/{code}?fight={id}&source={id}&ref=parse` (`buildPlayerShareUrl`),

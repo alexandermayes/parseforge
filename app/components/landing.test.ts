@@ -5,15 +5,22 @@ import { describe, expect, it, vi } from "vitest";
 // next/font only exists once Next's compiler has rewritten it.
 vi.mock("@/app/fonts", () => ({ displayFont: { variable: "font-var" } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({}), usePathname: () => "/" }));
+// Asks Warcraft Logs for other people's reports.
+vi.mock("./FeaturedReports", () => ({ default: () => null }));
 
+import Home from "@/app/page";
 import TbcAuditPage from "@/app/tbc-audit/page";
 import WowForeverPage from "@/app/wow-forever/page";
+import { CLASS_COLORS } from "@/lib/constants";
 import { FOREVER_RAIDS } from "@/lib/game-versions";
+import { spacedName } from "@/lib/utils";
 
 const pages = {
   "/tbc-audit": renderToStaticMarkup(createElement(TbcAuditPage)),
   "/wow-forever": renderToStaticMarkup(createElement(WowForeverPage)),
 };
+
+const home = renderToStaticMarkup(createElement(Home));
 
 const text = (html: string) =>
   html
@@ -81,5 +88,46 @@ describe("landing pages", () => {
 
   it("has an icon for every raid", () => {
     expect(pages["/wow-forever"]).not.toContain("large/undefined.jpg");
+  });
+});
+
+describe("home", () => {
+  it("stays within its 120 words, outside its lists and the two raiders waiting their turn", () => {
+    const visible = home
+      .replace(/<script[\s\S]*?<\/script>/g, " ")
+      .replace(/<(\w+)[^>]*class="sr-only[^>]*>[\s\S]*?<\/\1>/g, " ")
+      .replace(/<ul\b[\s\S]*?<\/ul>/g, " ");
+    const [shown] = visible.split(/<div class="[^"]*\binvisible\b/);
+    const afterStage = visible.slice(visible.indexOf("How did I do?"));
+    const words = (html: string) => (text(html).match(/\S*[A-Za-z]\S*/g) ?? []).length;
+    expect(words(shown)).toBeGreaterThan(40);
+    expect(words(shown) + words(afterStage)).toBeLessThanOrEqual(120);
+  });
+
+  it("keeps its headings", () => {
+    expect(headings(home).filter((h) => !h.startsWith("h3"))).toEqual([
+      "h1 Paste a log. Fix the pull.",
+      "h2 A real pull on The Lurker Below",
+      "h2 How did I do?",
+      "h2 Who do I talk to?",
+      "h2 Who was missing what?",
+      "h2 Guides",
+      "h2 Bug? Idea? Tell us.",
+    ]);
+  });
+
+  it("links to every game's page without JavaScript", () => {
+    for (const path of ["/wow-forever", "/tbc-audit", "/guides/how-to-analyze-wow-classic-logs"]) {
+      expect(home).toContain(`href="${path}"`);
+    }
+  });
+});
+
+describe("class names", () => {
+  const classes = Object.keys(CLASS_COLORS).map((name) => spacedName(name).toLowerCase());
+  const lowercase = new RegExp(`\\b(${classes.join("|")})s?\\b`);
+
+  it.each(Object.entries({ "/": home, ...pages }))("%s writes them with a capital, as the game does", (_, html) => {
+    expect(text(html.replace(/<script[\s\S]*?<\/script>/g, " "))).not.toMatch(lowercase);
   });
 });

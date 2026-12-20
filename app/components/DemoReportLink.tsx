@@ -5,24 +5,27 @@ import posthog from "posthog-js";
 import { Button } from "@/components/ui/button";
 import { DEMO_REPORT, demoReportPath } from "@/lib/demo-report";
 
-/** Opens the example report, on the raider or on the audit. */
+/** Opens the example report: on one of its raiders, on the raid or on the audit. */
 export default function DemoReportLink({
   tab,
+  source,
   placement,
   children,
 }: {
-  tab: "player" | "cla";
+  tab: "player" | "raid" | "cla";
+  /** Another raider than the featured one, by their number in the log. */
+  source?: number;
   /** Where on the page it was clicked. */
-  placement: "form" | "stage";
+  placement: "form" | "stage" | "panel";
   children: string;
 }) {
   return (
-    <Button asChild variant="outline">
+    <Button asChild variant="outline" className="press h-11 sm:h-10">
       {/* Not prefetched: opening a report asks Warcraft Logs for it. */}
       <Link
-        href={demoReportPath(tab)}
+        href={demoReportPath(tab, source)}
         prefetch={false}
-        onClick={() => posthog.capture("demo_report_clicked", { report_code: DEMO_REPORT.code, placement })}
+        onClick={() => posthog.capture("demo_report_clicked", { report_code: DEMO_REPORT.code, placement, tab })}
       >
         {children}
       </Link>

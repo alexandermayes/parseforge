@@ -12,6 +12,7 @@
  * awards, so the card is referenced, never rebuilt (see lib/awards-engine.ts).
  */
 
+import { LOGO_GOLD_HEX } from "@/lib/constants";
 import { getGameVersion, reportGameVersion } from "@/lib/game-versions";
 import { usingSharedCache, markAnnouncedOnce } from "@/lib/kv-cache";
 import { logEvent } from "@/lib/observability";
@@ -23,12 +24,8 @@ import type { WCLFight, WCLReportData } from "@/lib/wcl-types";
 // `/og` only renders reliably where the WCL credentials and Redis live.
 const PROD_ORIGIN = "https://parseforge.gg";
 
-/**
- * Decimal equivalent of the brand gold that app/og/route.tsx's GOLD constant
- * already uses. Keep these two paired — if the brand hex ever changes, update
- * both.
- */
-export const ANNOUNCE_EMBED_COLOR = 0xd4a843;
+/** The logo's gold, as the number Discord wants, to match the card in the embed. */
+export const ANNOUNCE_EMBED_COLOR = Number.parseInt(LOGO_GOLD_HEX[0].slice(1), 16);
 
 export interface DiscordEmbed {
   title: string;

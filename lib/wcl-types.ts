@@ -537,6 +537,8 @@ export interface AwardRow {
   id: string;
   title: string;
   icon: string;
+  /** The game icon that stands for it, by its name on Wowhead. */
+  gameIcon: string;
   priority: number;
   tone: AwardTone;
   winners: AwardWinner[];

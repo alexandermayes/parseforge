@@ -1,128 +1,14 @@
-import { ImageResponse } from "next/og";
+import { SITE_ICONS, SiteCard } from "./og/cards";
+import { loadIcons, OG_SIZE, renderCard } from "./og/kit";
 
-export const runtime = "edge";
 export const alt = "ParseForge, the WoW Forever and Classic log analyzer";
-export const size = { width: 1200, height: 630 };
+export const size = OG_SIZE;
 export const contentType = "image/png";
 
-export default function OGImage() {
-  return new ImageResponse(
-    (
-      <div
-        style={{
-          width: "100%",
-          height: "100%",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          background: "#0c0c0f",
-          fontFamily: "system-ui, sans-serif",
-        }}
-      >
-        {/* Subtle gradient accent */}
-        <div
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            right: 0,
-            height: "4px",
-            background: "linear-gradient(90deg, #D4A843, #F59E0B, #D4A843)",
-          }}
-        />
+// Drawn at build time, with icons from Wowhead. Once a day it's drawn again, so a build
+// that couldn't reach them doesn't leave its slots empty until the next one.
+export const revalidate = 86400;
 
-        {/* Main content */}
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            gap: "24px",
-          }}
-        >
-          {/* Logo + Title */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "20px",
-            }}
-          >
-            <img
-              src="https://parseforge.gg/logo.png"
-              width={64}
-              height={64}
-              alt=""
-            />
-            <span
-              style={{
-                fontSize: "64px",
-                fontWeight: 800,
-                background: "linear-gradient(135deg, #D4A843, #F59E0B)",
-                backgroundClip: "text",
-                color: "transparent",
-              }}
-            >
-              ParseForge
-            </span>
-          </div>
-
-          {/* Tagline */}
-          <p
-            style={{
-              fontSize: "28px",
-              color: "#a1a1aa",
-              margin: 0,
-              textAlign: "center",
-              maxWidth: "700px",
-            }}
-          >
-            Compare your WoW Forever and Classic raid logs with top-ranked players
-          </p>
-
-          {/* Feature pills */}
-          <div
-            style={{
-              display: "flex",
-              gap: "12px",
-              marginTop: "16px",
-            }}
-          >
-            {["DPS Analysis", "Gear Audit", "Raid Overview", "Buff Tracking"].map(
-              (label) => (
-                <div
-                  key={label}
-                  style={{
-                    padding: "8px 20px",
-                    borderRadius: "9999px",
-                    border: "1px solid rgba(212, 168, 67, 0.3)",
-                    color: "#D4A843",
-                    fontSize: "16px",
-                    fontWeight: 600,
-                  }}
-                >
-                  {label}
-                </div>
-              )
-            )}
-          </div>
-        </div>
-
-        {/* URL */}
-        <p
-          style={{
-            position: "absolute",
-            bottom: "32px",
-            fontSize: "18px",
-            color: "#52525b",
-            fontWeight: 500,
-          }}
-        >
-          parseforge.gg
-        </p>
-      </div>
-    ),
-    { ...size }
-  );
+export default async function OGImage() {
+  return renderCard(<SiteCard icons={await loadIcons(SITE_ICONS)} />);
 }

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getRecentReports, type RecentReport } from "@/lib/recent-reports";
+import GameSlot from "./GameSlot";
 
 function relativeTime(ts: number): string {
   const diff = Date.now() - ts;
@@ -28,20 +29,20 @@ export default function RecentReports() {
   if (reports.length === 0) return null;
 
   return (
-    <section aria-labelledby="your-reports" className="space-y-3">
+    <section aria-labelledby="your-reports" className="space-y-4">
       <h2 id="your-reports" className="text-heading">
         Your recent reports
       </h2>
-      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid gap-x-10 border-t border-border sm:grid-cols-2 lg:grid-cols-3">
         {reports.map((r) => (
-          <li key={r.code} className="min-w-0">
-            <Link
-              href={`/analyze/${r.code}`}
-              className="surface-card block px-4 py-3 transition-interactive hover:border-muted-foreground/50"
-            >
-              <span className="block truncate font-medium">{r.title}</span>
-              <span className="block truncate text-sm text-muted-foreground">
-                {r.zone} &middot; {relativeTime(r.viewedAt)}
+          <li key={r.code} className="min-w-0 border-b border-border">
+            <Link href={`/analyze/${r.code}`} className="group flex min-h-16 items-center gap-4 py-3">
+              <GameSlot icon="inv_letter_15" />
+              <span className="min-w-0">
+                <span className="block truncate font-medium underline-offset-4 group-hover:underline">{r.title}</span>
+                <span className="block truncate text-sm text-muted-foreground">
+                  {r.zone} &middot; {relativeTime(r.viewedAt)}
+                </span>
               </span>
             </Link>
           </li>

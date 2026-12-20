@@ -10,6 +10,7 @@ export default function GameSlot({
   icon,
   size = "md",
   hotkey,
+  count,
   lit = false,
   className,
 }: {
@@ -19,6 +20,8 @@ export default function GameSlot({
   size?: "sm" | "md" | "lg" | "bar";
   /** The number in the corner, as on an action bar. */
   hotkey?: number;
+  /** The number at the bottom, as on a stack in a bag. */
+  count?: number;
   lit?: boolean;
   className?: string;
 }) {
@@ -27,6 +30,7 @@ export default function GameSlot({
       {/* eslint-disable-next-line @next/next/no-img-element -- a 2 KB icon from Wowhead's CDN */}
       <img src={gameIconUrl(icon, "large")} alt="" width={56} height={56} loading="lazy" />
       {hotkey !== undefined && <span className="game-slot-key">{hotkey}</span>}
+      {count !== undefined && <span className="game-slot-key game-slot-count">{count}</span>}
     </span>
   );
 }

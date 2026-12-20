@@ -41,6 +41,8 @@ interface AwardRule {
   id: string;
   title: string;
   icon: string;
+  /** The game icon that stands for it, by its name on Wowhead. */
+  gameIcon: string;
   priority: number;
   tone: AwardTone;
   evaluate: (overview: RaidOverviewResult, outcome: FightOutcome) => AwardRuleResult | null;
@@ -72,6 +74,7 @@ export const AWARD_POOL: AwardRule[] = [
     id: "first-to-die",
     title: "First to Die",
     icon: "💀",
+    gameIcon: "ability_creature_cursed_02",
     priority: 1,
     tone: "jab",
     evaluate: (overview) => {
@@ -89,6 +92,7 @@ export const AWARD_POOL: AwardRule[] = [
     id: "top-dps",
     title: "Meter Lord",
     icon: "⚔️",
+    gameIcon: "ability_dualwield",
     priority: 2,
     tone: "praise",
     evaluate: (overview) => {
@@ -105,6 +109,7 @@ export const AWARD_POOL: AwardRule[] = [
     id: "top-hps",
     title: "Triage Master",
     icon: "✨",
+    gameIcon: "spell_holy_flashheal",
     priority: 3,
     tone: "praise",
     evaluate: (overview) => {
@@ -121,6 +126,7 @@ export const AWARD_POOL: AwardRule[] = [
     id: "flaskless",
     title: "Flaskless Wonder",
     icon: "🧪",
+    gameIcon: "inv_alchemy_endlessflask_06",
     priority: 4,
     tone: "jab",
     evaluate: (overview) => {
@@ -141,6 +147,7 @@ export const AWARD_POOL: AwardRule[] = [
     id: "best-prepared",
     title: "Best Prepared",
     icon: "🛡️",
+    gameIcon: "ability_warrior_defensivestance",
     priority: 5,
     tone: "praise",
     evaluate: (overview) => {
@@ -166,6 +173,7 @@ export const AWARD_POOL: AwardRule[] = [
     id: "graveyard-shift",
     title: "Graveyard Shift",
     icon: "⚰️",
+    gameIcon: "inv_misc_shovel_01",
     priority: 6,
     tone: "jab",
     evaluate: (overview) => {
@@ -182,6 +190,7 @@ export const AWARD_POOL: AwardRule[] = [
     id: "gcd-tourist",
     title: "GCD Tourist",
     icon: "🕰️",
+    gameIcon: "inv_misc_pocketwatch_01",
     priority: 7,
     tone: "jab",
     evaluate: (overview) => {
@@ -199,6 +208,7 @@ export const AWARD_POOL: AwardRule[] = [
     id: "fire-dancer",
     title: "Standing in the Fire",
     icon: "🔥",
+    gameIcon: "spell_fire_fire",
     priority: 8,
     tone: "jab",
     evaluate: (overview) => {
@@ -225,6 +235,7 @@ export const AWARD_POOL: AwardRule[] = [
     id: "naked-slots",
     title: "Enchants? Never Heard of Her",
     icon: "🔧",
+    gameIcon: "inv_enchant_formulasuperior_01",
     priority: 9,
     tone: "jab",
     evaluate: (overview) => {
@@ -246,6 +257,7 @@ export const AWARD_POOL: AwardRule[] = [
     id: "skipped-breakfast",
     title: "Skipped Breakfast",
     icon: "🍖",
+    gameIcon: "inv_misc_food_15",
     priority: 10,
     tone: "jab",
     evaluate: (overview) => {
@@ -261,6 +273,7 @@ export const AWARD_POOL: AwardRule[] = [
     id: "dull-blade",
     title: "Dull Blade",
     icon: "🗡️",
+    gameIcon: "inv_stone_sharpeningstone_01",
     priority: 11,
     tone: "jab",
     evaluate: (overview) => {
@@ -278,6 +291,7 @@ export const AWARD_POOL: AwardRule[] = [
     id: "iron-man",
     title: "Iron Man",
     icon: "🪨",
+    gameIcon: "inv_stone_15",
     priority: 12,
     tone: "praise",
     evaluate: (overview) => {
@@ -295,6 +309,7 @@ export const AWARD_POOL: AwardRule[] = [
     id: "watering-the-garden",
     title: "Watering the Garden",
     icon: "💧",
+    gameIcon: "spell_nature_healingtouch",
     priority: 13,
     tone: "jab",
     evaluate: (overview) => {
@@ -311,6 +326,7 @@ export const AWARD_POOL: AwardRule[] = [
     id: "kept-them-breathing",
     title: "Kept Them Breathing",
     icon: "💚",
+    gameIcon: "spell_holy_renew",
     priority: 14,
     tone: "praise",
     evaluate: (overview) => {
@@ -327,6 +343,7 @@ export const AWARD_POOL: AwardRule[] = [
     id: "punching-up",
     title: "Punching Up",
     icon: "🎯",
+    gameIcon: "ability_marksmanship",
     priority: 15,
     tone: "praise",
     evaluate: (overview) => {
@@ -384,6 +401,7 @@ export function computeAwards(
       id: rule.id,
       title: rule.title,
       icon: rule.icon,
+      gameIcon: rule.gameIcon,
       priority: rule.priority,
       tone: rule.tone,
       winners,

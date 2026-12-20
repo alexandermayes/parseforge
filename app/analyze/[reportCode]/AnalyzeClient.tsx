@@ -15,6 +15,7 @@ import CLAView, { CLALoading } from "@/app/components/CLAView";
 import PlayerQuickGrid from "@/app/components/PlayerQuickGrid";
 import ReportUrlForm from "@/app/components/ReportUrlForm";
 import CopyButton from "@/app/components/CopyButton";
+import DiscordCta from "@/app/components/DiscordCta";
 import LoadError from "@/app/components/LoadError";
 import LoadingStatus from "@/app/components/LoadingStatus";
 import AdSlot from "@/app/components/AdSlot";
@@ -506,17 +507,21 @@ export default function AnalyzeClient({
       )}
 
       {hasBossFights && (
-        <nav aria-label="Guides" className="flex flex-wrap gap-x-5 border-t border-border pt-4 text-sm">
-          {GUIDES.map(({ href, label }) => (
-            <Link
-              key={href}
-              href={href}
-              className="inline-flex min-h-11 items-center text-muted-foreground underline underline-offset-4 hover:text-foreground"
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
+        <div className="border-t border-border pt-4">
+          {/* A tab that didn't load already says where to ask. */}
+          {!(active.error && !active.loading) && <DiscordCta placement="report" />}
+          <nav aria-label="Guides" className="flex flex-wrap gap-x-5 text-sm">
+            {GUIDES.map(({ href, label }) => (
+              <Link
+                key={href}
+                href={href}
+                className="inline-flex min-h-11 items-center text-muted-foreground underline underline-offset-4 hover:text-foreground"
+              >
+                {label}
+              </Link>
+            ))}
+          </nav>
+        </div>
       )}
 
       {/* Last child of <main>, so nothing below it can move when it collapses. */}

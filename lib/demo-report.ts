@@ -10,9 +10,9 @@ export const DEMO_REPORT = {
   source: 12,
 } as const;
 
-/** Deep link to the demo report: the featured raider, or the audit of the same pull. */
-export function demoReportPath(tab: "player" | "cla" = "player"): string {
-  const { code, fight, source } = DEMO_REPORT;
-  if (tab === "cla") return `/analyze/${code}?fight=${fight}&tab=cla`;
+/** Deep link into the demo report's pull: one of its raiders, the raid, or the audit. */
+export function demoReportPath(tab: "player" | "raid" | "cla" = "player", source: number = DEMO_REPORT.source): string {
+  const { code, fight } = DEMO_REPORT;
+  if (tab !== "player") return `/analyze/${code}?fight=${fight}&tab=${tab}`;
   return `/analyze/${code}?fight=${fight}&source=${source}&tab=player`;
 }

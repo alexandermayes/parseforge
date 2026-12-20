@@ -91,7 +91,14 @@ never expires, unlimited uses. Re-checked 2026-09-28 through Discord's public in
 channel `welcome`, `expires_at` `null`.
 
 The first `https://discord.gg/` URL in this section is the invite `PARSEFORGE_DISCORD_INVITE_URL` in
-`lib/cross-promo.ts` must equal — `lib/cross-promo.test.ts` fails if the two drift apart.
+`lib/cross-promo.ts` must equal — `lib/cross-promo.test.ts` fails if the two drift apart, or if the
+invite is written into any other file under `app/`, `components/` or `lib/`.
+
+The site links it from five places, all drawn by `app/components/DiscordCta.tsx`: the nav (and the
+phone menu), the home page, the foot of a report, a failed load, and the footer. Each link adds
+`utm_source=parseforge`, `utm_campaign=cross_promo` and its placement as `utm_medium` (`nav`, `home`,
+`report`, `error`, `footer`); Discord ignores them and opens the same invite. A click sends
+`cross_promo_click` to PostHog with `destination`, `placement`, `route` and `consent_gate_path`.
 
 **Legacy (superseded):** the plan 05-01 invite `https://discord.gg/rYQB5ftUh9` is superseded by the
 invite above. It lands in `#feedback`, never expires, unlimited uses, and is deliberately left valid

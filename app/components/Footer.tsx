@@ -1,73 +1,56 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import posthog from "posthog-js";
-import { MessageCircle, ExternalLink } from "lucide-react";
-import { CROSS_PROMO_LINKS, type CrossPromoDestination } from "@/lib/cross-promo";
-import { normalizeRoute } from "@/lib/ads";
-import { getConsentGatePath } from "@/lib/consent";
+import { ExternalLink } from "lucide-react";
+import { CROSS_PROMO_LINKS } from "@/lib/cross-promo";
+import { GAME_PAGES } from "@/lib/games";
+import DiscordCta, { captureCrossPromoClick } from "./DiscordCta";
 
-// The UI-SPEC describes this footer as having exactly one render state — no
-// loading/empty/error/partial variant — but it is still a client component:
-// OPS-01 requires these clicks to be PostHog-instrumented, and in this
-// codebase that only happens inside a client boundary since there is no
-// server-side capture path.
-
-const ICONS: Record<CrossPromoDestination, typeof MessageCircle> = {
-  discord: MessageCircle,
-  lootlistplus: ExternalLink,
-};
+const LINK =
+  "inline-flex min-h-11 items-center gap-2 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline";
 
 const SITE_LINKS = [
-  { href: "/wow-forever", label: "WoW Forever" },
-  { href: "/tbc-audit", label: "TBC Audit" },
+  ...GAME_PAGES,
   { href: "/guides", label: "Guides" },
   { href: "/privacy", label: "Privacy" },
   { href: "/terms", label: "Terms" },
 ];
 
+/** A client component because PostHog only captures clicks in the browser. */
 export default function Footer() {
-  const pathname = usePathname();
-
   return (
-    <footer className="mt-12 border-t border-border">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 space-y-2">
-        <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-5 text-sm">
-          {SITE_LINKS.map(({ href, label }) => (
-            <Link
-              key={href}
-              href={href}
-              className="inline-flex items-center min-h-11 text-muted-foreground hover:text-foreground transition-interactive"
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
-        <div className="flex flex-wrap items-center justify-center gap-x-5 text-sm">
-          {CROSS_PROMO_LINKS.map((link) => {
-            const Icon = ICONS[link.destination];
-            return (
-              <a
-                key={link.destination}
-                href={link.href}
-                target="_blank"
-                rel={link.rel}
-                onClick={() =>
-                  posthog.capture("cross_promo_click", {
-                    destination: link.destination,
-                    route: normalizeRoute(pathname ?? "/"),
-                    consent_gate_path: getConsentGatePath(),
-                  })
-                }
-                className="inline-flex items-center gap-2 min-h-11 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-              >
-                <Icon className="w-4 h-4" aria-hidden />
-                {link.label}
-              </a>
-            );
-          })}
+    <footer className="relative mt-16 overflow-hidden border-t border-border">
+      <div aria-hidden className="forge-glow absolute inset-x-0 bottom-0 h-40 lg:h-56" />
+      <div className="relative mx-auto max-w-7xl space-y-8 px-4 pt-8 sm:px-6 lg:space-y-10 lg:px-8 lg:pt-12">
+        <div className="flex flex-wrap justify-between gap-x-10 text-sm">
+          <nav aria-label="Footer" className="flex flex-wrap gap-x-6">
+            {SITE_LINKS.map(({ href, label }) => (
+              <Link key={href} href={href} className={LINK}>
+                {label}
+              </Link>
+            ))}
+          </nav>
+          <div className="flex flex-wrap gap-x-6">
+            {CROSS_PROMO_LINKS.map((link) =>
+              link.destination === "discord" ? (
+                <DiscordCta key={link.destination} placement="footer" className={LINK} />
+              ) : (
+                <a
+                  key={link.destination}
+                  href={link.href}
+                  target="_blank"
+                  rel={link.rel}
+                  onClick={() => captureCrossPromoClick(link.destination, "footer")}
+                  className={LINK}
+                >
+                  <ExternalLink aria-hidden className="size-4" />
+                  {link.label}
+                </a>
+              ),
+            )}
+          </div>
         </div>
+        <div aria-hidden className="wordmark" />
       </div>
     </footer>
   );

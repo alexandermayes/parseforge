@@ -3,8 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { useRef, useState } from "react";
-import { Menu } from "lucide-react";
+import { Menu, MessageCircle } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,31 +11,29 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { displayFont } from "@/app/fonts";
 import { Button } from "@/components/ui/button";
+import { GAME_PAGES } from "@/lib/games";
 import { cn } from "@/lib/utils";
-import HowItWorksDialog from "./HowItWorksDialog";
+import DiscordCta, { DiscordLink } from "./DiscordCta";
+import GameSlot from "./GameSlot";
+import GamesMenu from "./GamesMenu";
 import ThemeToggle from "./ThemeToggle";
 
-// Site-wide links, so each game page has a crawlable path from everywhere.
-// They stay in the HTML on phones too, where CSS swaps them for the menu.
-const LINKS = [
-  { href: "/wow-forever", label: "WoW Forever" },
-  { href: "/tbc-audit", label: "TBC Audit" },
-  { href: "/guides", label: "Guides" },
-];
-
 const ITEM =
-  "inline-flex h-9 items-center rounded-md px-3 text-sm transition-colors hover:text-foreground";
+  "inline-flex h-10 items-center rounded-md px-3 text-sm font-medium transition-colors hover:text-foreground";
 
+/**
+ * The links are in the HTML at every width, so each game page has a crawlable
+ * path from everywhere. On a phone, CSS swaps them for the menu.
+ */
 export default function Navbar() {
   const pathname = usePathname() ?? "/";
-  const [howItWorksOpen, setHowItWorksOpen] = useState(false);
-  const menuRef = useRef<HTMLButtonElement>(null);
-  const howItWorksRef = useRef<HTMLButtonElement>(null);
+  const inSection = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const item = (current: boolean) => cn(ITEM, current ? "text-foreground" : "text-muted-foreground");
 
-  const links = pathname === "/" ? LINKS : [{ href: "/", label: "New report" }, ...LINKS];
-  const isCurrent = (href: string) =>
-    href !== "/" && (pathname === href || pathname.startsWith(`${href}/`));
+  const newReport = pathname !== "/" && { href: "/", label: "New report" };
+  const guides = { href: "/guides", label: "Guides" };
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background">
@@ -46,78 +43,65 @@ export default function Navbar() {
       >
         <Link href="/" className="-ml-1 flex h-11 items-center gap-2 px-1">
           <Image src="/logo.png" alt="" width={20} height={20} />
-          <span className="text-lg font-semibold tracking-tight text-gold-from">ParseForge</span>
+          <span className={cn(displayFont.variable, "type-logo text-gold-from")}>ParseForge</span>
         </Link>
 
         <div className="flex items-center gap-1">
-          <div className="hidden items-center md:flex">
-            {links.map(({ href, label }) => (
-              <Link
-                key={href}
-                href={href}
-                aria-current={isCurrent(href) ? "page" : undefined}
-                className={cn(
-                  ITEM,
-                  isCurrent(href) ? "font-medium text-foreground" : "text-muted-foreground",
-                )}
-              >
-                {label}
+          <div className="hidden items-center gap-1 md:flex">
+            {newReport && (
+              <Link href={newReport.href} className={item(false)}>
+                {newReport.label}
               </Link>
-            ))}
-            <button
-              ref={howItWorksRef}
-              type="button"
-              className={cn(ITEM, "text-muted-foreground")}
-              onClick={() => setHowItWorksOpen(true)}
+            )}
+            <GamesMenu pathname={pathname} className={item(GAME_PAGES.some(({ href }) => inSection(href)))} />
+            <Link
+              href={guides.href}
+              aria-current={inSection(guides.href) ? "page" : undefined}
+              className={item(inSection(guides.href))}
             >
-              How it works
-            </button>
+              {guides.label}
+            </Link>
+            <DiscordCta placement="nav" className="mx-2" />
           </div>
 
           <ThemeToggle />
 
-          {/* Non-modal: opening the dialog from a modal menu leaves the page
-              unclickable once both close. */}
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
-              <Button
-                ref={menuRef}
-                variant="ghost"
-                size="icon"
-                className="-mr-2 size-11 md:hidden"
-                aria-label="Menu"
-              >
+              <Button variant="ghost" size="icon" className="-mr-2 size-11 md:hidden" aria-label="Menu">
                 <Menu aria-hidden />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
-              {links.map(({ href, label }) => (
+            <DropdownMenuContent align="end" className="w-60">
+              {newReport && (
+                <DropdownMenuItem asChild className="min-h-11">
+                  <Link href={newReport.href}>{newReport.label}</Link>
+                </DropdownMenuItem>
+              )}
+              {GAME_PAGES.map(({ href, icon, label }) => (
                 <DropdownMenuItem key={href} asChild className="min-h-11">
-                  <Link href={href} aria-current={isCurrent(href) ? "page" : undefined}>
+                  <Link href={href} aria-current={inSection(href) ? "page" : undefined}>
+                    <GameSlot icon={icon} size="sm" />
                     {label}
                   </Link>
                 </DropdownMenuItem>
               ))}
+              <DropdownMenuItem asChild className="min-h-11">
+                <Link href={guides.href} aria-current={inSection(guides.href) ? "page" : undefined}>
+                  {guides.label}
+                </Link>
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem className="min-h-11" onSelect={() => setHowItWorksOpen(true)}>
-                How it works
+              <DropdownMenuItem asChild className="min-h-11">
+                <DiscordLink placement="nav">
+                  <MessageCircle aria-hidden />
+                  Discord
+                </DiscordLink>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
       </nav>
-      <HowItWorksDialog
-        open={howItWorksOpen}
-        onOpenChange={setHowItWorksOpen}
-        onCloseAutoFocus={(event) => {
-          // The menu item that opened this is gone by now, so hand focus back
-          // to whichever opener is on screen.
-          const opener = [howItWorksRef, menuRef].find((ref) => ref.current?.offsetParent);
-          if (!opener) return;
-          event.preventDefault();
-          opener.current?.focus();
-        }}
-      />
     </header>
   );
 }
