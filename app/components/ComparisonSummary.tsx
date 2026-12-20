@@ -246,7 +246,7 @@ function formatForDiscord(data: AnalysisResult, shareUrl?: string): string {
         : "";
 
   const scorecard = [
-    `**${data.playerName}** — ${data.playerSpec} ${data.playerClass} — ${data.encounterName}${compLabel}`,
+    `**${data.playerName}**, ${data.playerSpec} ${data.playerClass} on ${data.encounterName}${compLabel}`,
     `${metricLabel}: **${dpsVal}** | Percentile: **${pct}** | iLvl: **${ilvl}**`,
     `Flask: ${flask} | Food: ${food} | ${wepEnh}Enchants: ${enchants}`,
   ].join("\n");
@@ -257,7 +257,7 @@ function formatForDiscord(data: AnalysisResult, shareUrl?: string): string {
     const scores = data.metricPercentiles.metrics
       .map((m) => `${m.label}: ${m.grade}(${m.percentile}%)`)
       .join(" | ");
-    metricsLine = `\n**Performance:** ${data.metricPercentiles.overallGrade}(${data.metricPercentiles.overallScore}%) — ${scores}`;
+    metricsLine = `\n**Performance:** ${data.metricPercentiles.overallGrade}(${data.metricPercentiles.overallScore}%) | ${scores}`;
   }
 
   // Link back to the full interactive analysis so shares drive traffic and

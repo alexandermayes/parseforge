@@ -4,9 +4,13 @@ import { describe, expect, it, vi } from "vitest";
 
 // next/font only exists once Next's compiler has rewritten it.
 vi.mock("@/app/fonts", () => ({ displayFont: { variable: "font-var" } }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 
 import type { PerformanceGrade } from "@/lib/constants";
+import { GUIDES, LOG_GUIDE_ICONS } from "@/lib/guides";
+import LogGuide from "@/app/guides/how-to-analyze-wow-classic-logs/page";
 import BentoPanel from "./BentoPanel";
+import GameSlot from "./GameSlot";
 import GradeStamp from "./GradeStamp";
 import PosterHeading from "./PosterHeading";
 import Stage from "./Stage";
@@ -86,5 +90,34 @@ describe("BentoPanel", () => {
     const id = html.match(/aria-labelledby="([^"]+)"/)?.[1];
     expect(html).toContain(`<h2 id="${id}"`);
     expect(html).toMatch(/<a [^>]*href="\/guides"/);
+  });
+});
+
+describe("GameSlot", () => {
+  it("is decoration, because an icon's name means nothing out loud", () => {
+    const html = renderToStaticMarkup(createElement(GameSlot, { icon: "inv_scroll_07", hotkey: 3 }));
+    expect(html).toMatch(/^<span aria-hidden="true"/);
+    expect(html).toContain('alt=""');
+    expect(html).toContain("/large/inv_scroll_07.jpg");
+  });
+});
+
+describe("a guide's action bar", () => {
+  const html = renderToStaticMarkup(createElement(LogGuide));
+  const bar = html.match(/<nav aria-label="On this page"[\s\S]*?<\/nav>/)?.[0] ?? "";
+
+  it("jumps to a section that exists, for every slot on it", () => {
+    const targets = [...bar.matchAll(/href="#([^"]+)"/g)].map((m) => m[1]);
+    expect(targets).toEqual([...LOG_GUIDE_ICONS.map((_, i) => `step-${i + 1}`), "what-to-fix-first"]);
+    for (const id of targets) expect(html).toContain(`<section id="${id}"`);
+  });
+
+  it("names every slot for a screen reader, since a phone shows only the icons", () => {
+    expect(bar).toContain("Read your DPS or HPS");
+    expect(bar.match(/class="sr-only /g)).toHaveLength(LOG_GUIDE_ICONS.length + 1);
+  });
+
+  it("shows a different icon for each guide in the list", () => {
+    expect(new Set(GUIDES.map((g) => g.icon)).size).toBe(GUIDES.length);
   });
 });

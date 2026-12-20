@@ -1,5 +1,4 @@
-import GuidePage from "@/app/components/GuidePage";
-import GameIcon from "@/app/components/GameIcon";
+import GuidePage, { GuideSection } from "@/app/components/GuidePage";
 import { pageMetadata } from "@/lib/page-metadata";
 
 export const metadata = pageMetadata({
@@ -57,10 +56,7 @@ const CHECKLIST: { icon: string; title: string; note?: string; items: string[] }
   {
     icon: "inv_scroll_07",
     title: "Logging",
-    items: [
-      "Type /combatlog before the first pull",
-      "Log uploaded to Warcraft Logs after the raid",
-    ],
+    items: ["Type /combatlog before the first pull", "Log uploaded to Warcraft Logs after the raid"],
   },
 ];
 
@@ -71,27 +67,20 @@ export default function RaidPrepGuide() {
       intro="Tick these off before the first pull. After the raid, paste your log into ParseForge to see what you missed."
       related={["how-to-analyze-wow-classic-logs", "improve-dps-wow-classic"]}
     >
-      <div className="space-y-7">
-        {CHECKLIST.map(({ icon, title, note, items }) => (
-          <section key={title} className="space-y-2">
-            <h2 className="flex items-center gap-3 text-heading">
-              <GameIcon name={icon} className="size-7" />
-              {title}
-              {note && <span className="text-sm font-normal text-muted-foreground">{note}</span>}
-            </h2>
-            <ul className="divide-y divide-border border-y border-border">
-              {items.map((item) => (
-                <li key={item}>
-                  <label className="flex min-h-11 cursor-pointer items-center gap-3 py-2 has-checked:text-muted-foreground has-checked:line-through">
-                    <input type="checkbox" className="size-4 shrink-0 cursor-pointer accent-primary" />
-                    <span>{item}</span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
+      {CHECKLIST.map(({ icon, title, note, items }) => (
+        <GuideSection key={title} title={title} icon={icon} note={note} className="ready-check">
+          <ul className="divide-y divide-border border-y border-border text-foreground">
+            {items.map((item) => (
+              <li key={item}>
+                <label className="flex min-h-12 cursor-pointer items-center gap-3.5 py-2 has-checked:text-muted-foreground has-checked:line-through">
+                  <input type="checkbox" className="size-5 shrink-0 cursor-pointer accent-primary" />
+                  <span>{item}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </GuideSection>
+      ))}
     </GuidePage>
   );
 }

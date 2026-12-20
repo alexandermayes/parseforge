@@ -45,12 +45,11 @@ export default function WCLvsParseForgeGuide() {
       intro="Warcraft Logs stores your raid and shows you what happened. ParseForge reads that log and tells you what to change."
       related={["how-to-analyze-wow-classic-logs", "improve-dps-wow-classic"]}
     >
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight">Side by side</h2>
-        <div className="overflow-x-auto rounded-lg border border-border">
+      <GuideSection title="Side by side" icon="ability_warrior_challange">
+        <div className="panel overflow-x-auto p-0 text-foreground">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border bg-surface-1 text-left">
+              <tr className="border-b border-border text-left">
                 <th scope="col" className="px-3 py-2.5 font-medium sm:px-4">
                   <span className="sr-only">Feature</span>
                 </th>
@@ -75,16 +74,16 @@ export default function WCLvsParseForgeGuide() {
             </tbody>
           </table>
         </div>
-      </section>
+      </GuideSection>
 
-      <GuideSection title="When to use Warcraft Logs">
+      <GuideSection title="When to use Warcraft Logs" icon="inv_misc_book_09">
         <p>
           When you need to know exactly what happened at 2:34 of your Kel&apos;Thuzad kill. It has every hit, heal, buff
           and death.
         </p>
       </GuideSection>
 
-      <GuideSection title="When to use ParseForge">
+      <GuideSection title="When to use ParseForge" icon="trade_blacksmithing">
         <p>
           When you want to know what to change for next raid. Upload to Warcraft Logs as usual, then paste the link
           here.

@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
   const uniqueFightIds = [...new Set(fightIds)];
   if (uniqueFightIds.length > MAX_CLA_FIGHTS) {
     return badRequest(
-      `Too many fights selected — please select ${MAX_CLA_FIGHTS} or fewer.`,
+      `Too many pulls picked. Pick ${MAX_CLA_FIGHTS} or fewer.`,
     );
   }
 
