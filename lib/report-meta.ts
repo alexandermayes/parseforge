@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import { after, connection } from "next/server";
 import { headers } from "next/headers";
 import { wclQuery, WCLError } from "@/lib/wcl-client";
@@ -65,12 +66,69 @@ export function isAnonymousReport(code: string): boolean {
   return code.startsWith("a:");
 }
 
+type ReportAnswer =
+  | { status: "ok"; report: WCLReportData }
+  | { status: "not_found" }
+  | { status: "private" };
+
+/** Asks Warcraft Logs. Throws when it gives no answer, such as over its rate limit. */
+async function askForReport(code: string): Promise<ReportAnswer> {
+  try {
+    const data = await wclQuery<{ reportData: { report: WCLReportData | null } }>(
+      REPORT_META_QUERY,
+      { code },
+    );
+    const report = data.reportData.report;
+    return report ? { status: "ok", report } : { status: "not_found" };
+  } catch (err) {
+    if (err instanceof WCLError && (err.kind === "not_found" || err.kind === "private")) {
+      return { status: err.kind };
+    }
+    throw err;
+  }
+}
+
+const DAY_SEC = 24 * 60 * 60;
+// A log this long past its last event is not going to gain another pull.
+const FINISHED_AFTER_MS = 12 * 60 * 60 * 1000;
+
+/**
+ * The report, from Next's shared cache when that copy can be trusted.
+ *
+ * The sitemap lists thousands of reports and page renders are not rate limited,
+ * so without this one crawl spends the Warcraft Logs quota every visitor shares.
+ * Next's cache, not Redis: it has to hold when Redis is over its own quota.
+ *
+ * Only a finished log is trusted. One that may still be recording, or that was
+ * missing or private, is asked for again, since the next visitor may be its
+ * uploader. The query is part of the key because saved reports outlive a deploy.
+ */
+async function findReport(code: string): Promise<ReportAnswer> {
+  const startedAt = Date.now();
+  const { answer, askedAt } = await unstable_cache(
+    async () => ({ answer: await askForReport(code), askedAt: Date.now() }),
+    ["report-meta", REPORT_META_QUERY, code],
+    { revalidate: DAY_SEC },
+  )();
+
+  if (askedAt >= startedAt) return answer;
+  if (answer.status !== "ok") return askForReport(code);
+  if (askedAt - answer.report.endTime > FINISHED_AFTER_MS) return answer;
+
+  try {
+    return await askForReport(code);
+  } catch (err) {
+    console.error(`[report-meta] ${code} reload failed, using the saved copy: ${(err as Error).message}`);
+    return answer;
+  }
+}
+
 /**
  * Server-side report fetch for rendering + metadata, returning a discriminated
  * result instead of throwing so the page can choose to render, noindex, or 404.
  *
  * Wrapped in React `cache()` so `generateMetadata` and the page component share
- * a single call per request; the underlying `wclQuery` also caches for 5 min.
+ * a single call per request; `findReport` shares it between requests.
  *
  * Has no Discord side effect by design (G-05-16): the ISR homepage
  * (`app/components/FeaturedReports.tsx`) calls this for every featured report
@@ -82,20 +140,13 @@ export const getReportMeta = cache(
     if (!isValidReportCode(code)) return { status: "not_found" };
 
     try {
-      const data = await wclQuery<{ reportData: { report: WCLReportData | null } }>(
-        REPORT_META_QUERY,
-        { code },
-      );
-      const report = data.reportData.report;
-      if (!report) return { status: "not_found" };
+      const answer = await findReport(code);
+      if (answer.status !== "ok") return answer;
+      const { report } = answer;
       // Record this public report so the sitemap can surface it for crawling.
       if (!isAnonymousReport(code)) await recordRecentReport(code, Date.now());
       return { status: "ok", meta: mapReportMeta(report), report };
     } catch (err) {
-      if (err instanceof WCLError) {
-        if (err.kind === "not_found") return { status: "not_found" };
-        if (err.kind === "private") return { status: "private" };
-      }
       // Transient (rate limit / timeout / upstream) — don't 404 or index, let
       // the client retry.
       console.error(`[report-meta] ${code} lookup failed: ${(err as Error).message}`);
