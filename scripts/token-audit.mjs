@@ -12,7 +12,7 @@
 //
 // A curated, reasoned allowlist exists for the one deliberate exception this
 // codebase carries: Satori (`next/og`'s `ImageResponse`) is a static image
-// renderer with no CSS engine, so `app/og/route.tsx` and the `_HEX`-suffixed
+// renderer with no CSS engine, so `app/og/kit.tsx` and the `_HEX`-suffixed
 // maps in `lib/constants.ts` must keep raw hex literals. Every allowlist
 // entry must carry a non-empty `reason` — an entry without one is a FATAL
 // script-configuration error, independent of mode, because an unexplained
@@ -74,13 +74,13 @@ const RAW_HEX_RE = /#[0-9a-fA-F]{6}\b/g;
 
 const ALLOWLIST = [
   {
-    id: "og-route-whole-file",
-    appliesTo: (relPath) => relPath === "app/og/route.tsx",
-    label: "app/og/route.tsx (whole file)",
+    id: "og-kit-whole-file",
+    appliesTo: (relPath) => relPath === "app/og/kit.tsx",
+    label: "app/og/kit.tsx (whole file)",
     reason:
       "Satori (next/og's ImageResponse) is a static image renderer with no CSS " +
-      "engine and cannot resolve a CSS custom property; this exception is " +
-      "already documented in the file.",
+      "engine and cannot resolve a CSS custom property. The file mirrors the " +
+      "dark theme's tokens, and app/og/kit.test.ts checks them against globals.css.",
   },
   {
     id: "constants-hex-maps",
@@ -89,17 +89,8 @@ const ALLOWLIST = [
     label: "lib/constants.ts declarations ending in _HEX (CLASS_COLORS_HEX, ROLE_COLORS_HEX)",
     reason:
       "Satori-only raw-hex mirrors of the token-backed maps, introduced so " +
-      "app/og/route.tsx (which cannot resolve custom properties) has a value " +
-      "to read — same reason as the og-route-whole-file exception.",
-  },
-  {
-    id: "opengraph-image-whole-file",
-    appliesTo: (relPath) => relPath === "app/opengraph-image.tsx",
-    label: "app/opengraph-image.tsx (whole file)",
-    reason:
-      "Satori (next/og's ImageResponse) is a static image renderer with no CSS " +
-      "engine and cannot resolve a CSS custom property — same reason as the " +
-      "og-route-whole-file exception.",
+      "app/og/cards.tsx (which cannot resolve custom properties) has a value " +
+      "to read — same reason as the og-kit-whole-file exception.",
   },
   {
     id: "manifest-whole-file",

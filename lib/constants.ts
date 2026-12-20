@@ -19,9 +19,10 @@ export const CLASS_COLORS: Record<string, string> = {
 /**
  * Raw hex mirror of `CLASS_COLORS`, for `next/og` image generation only.
  * Satori (`next/og`'s `ImageResponse`) is a static image renderer with no
- * CSS engine — it cannot resolve a CSS custom property — so `app/og/route.tsx`
+ * CSS engine — it cannot resolve a CSS custom property — so `app/og/cards.tsx`
  * reads colors from here instead. Nothing rendered into the DOM may import
- * this map; use `classColor()` there.
+ * this map; use `classColor()` there. The values are the dark theme's, with its
+ * lighter Shaman and Death Knight: the game's own are too dark to read as a name.
  */
 export const CLASS_COLORS_HEX: Record<string, string> = {
   Warrior: "#C79C6E",
@@ -29,11 +30,11 @@ export const CLASS_COLORS_HEX: Record<string, string> = {
   Hunter: "#ABD473",
   Rogue: "#FFF569",
   Priest: "#FFFFFF",
-  Shaman: "#0070DE",
+  Shaman: "#2F8DF0",
   Mage: "#69CCF0",
   Warlock: "#9482C9",
   Druid: "#FF7D0A",
-  DeathKnight: "#C41E3A",
+  DeathKnight: "#EA5F77",
   Monk: "#00FF96",
 };
 

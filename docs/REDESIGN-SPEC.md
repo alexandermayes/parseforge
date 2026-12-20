@@ -391,9 +391,9 @@ the order of steps 3 to 6.
 | 2 | Foundations: fonts, tokens, `Stage`, `StatHero`, `GradeStamp`, `BentoPanel`, `/styleguide`, UI-RULES rewrite, the skill. Built on `feat/forge-foundations`, not merged. | Step 1 |
 | 3 | Lowest-traffic routes: privacy, terms, guides chrome. Also the game layer and the writing rules, with a copy pass over the whole site. Built on `feat/forge-guides-legal`. | Step 2 |
 | 4 | Landing pages: WoW Forever, TBC audit. Built on `feat/forge-guides-legal`. | Step 3 |
-| 5 | Home, nav, footer. The name in the new face in the header and the footer. Built on `feat/forge-home`. | Step 3 |
+| 5 | Home, nav, footer. The name in the new face in the header, the footer and on share images. Built on `feat/forge-home`. | Step 3 |
 | 6 | Report: player stage, then raid, then audit | Step 5 |
-| 7 | The logo's hammer, share images, Discord art | Step 1 for the choice, step 5 to ship |
+| 7 | The logo's hammer, Discord art. The share images are done, on `feat/forge-home`. | Step 1 for the choice, step 5 to ship |
 
 The roadmap lists Phase 7 as depending on Phases 1, 4 and 6. Steps 0a and 0b do not touch the
 redesign and can ship now. Steps 1 and 2 change no public route.

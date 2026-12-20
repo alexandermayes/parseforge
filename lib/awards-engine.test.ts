@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { buildRaidOverview } from "./raid-overview-engine";
 import type { DeathEvent } from "./raid-overview-engine";
 import { computeAwards, AWARD_POOL, MAX_AWARDS_SHOWN, MAX_WINNER_NAMES, fitWinners } from "./awards-engine";
+import { DEMO_AWARDS } from "./demo-pull";
 import { formatFightTime } from "./utils";
 import type {
   RaidOverviewResult,
@@ -920,5 +921,19 @@ describe("fitWinners", () => {
     const long = { winners: [winner("Abcdefghijkl Mnopqrstuvwx")], extraWinnerCount: 0 };
     expect(fitWinners(long, 10)).toEqual(long);
     expect(fitWinners({ winners: [], extraWinnerCount: 0 }, 10)).toEqual({ winners: [], extraWinnerCount: 0 });
+  });
+});
+
+describe("game icons", () => {
+  it("gives every award one of its own, as Wowhead names them", () => {
+    const icons = AWARD_POOL.map((rule) => rule.gameIcon);
+    for (const icon of icons) expect(icon).toMatch(/^[a-z0-9_]+$/);
+    expect(new Set(icons).size).toBe(icons.length);
+  });
+
+  it("matches the awards drawn on the home page", () => {
+    for (const { title, icon } of DEMO_AWARDS) {
+      expect(AWARD_POOL.find((rule) => rule.title === title)?.gameIcon).toBe(icon);
+    }
   });
 });

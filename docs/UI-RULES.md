@@ -113,6 +113,19 @@ Requests go through `useLatestRequest`, which drops an answer to a question nobo
 - Focus rings come from the base styles. Don't add `outline-none`: in Tailwind 4 it also cancels
   `focus-visible:outline-*` on the same element.
 
+## Share images
+
+`app/og/cards.tsx` draws what Discord shows under a link: the raid awards, one raider, a whole report, and the site.
+
+- They are read at about 400px wide in a chat, so make it big or leave it out. Nothing is under 20px on the 1200px card
+  unless a long name forces it.
+- Same parts as the site, redrawn in `app/og/kit.tsx`, because the renderer loads no CSS: the stage, poster type, game
+  slots, the grade coin and the hammer. Change one on the site and change it there. `kit.test.ts` checks the colours.
+- They are always dark. A raider's class colour lights their own card, and the tile of an award they won alone.
+- An award has an icon, one number with its unit, and the name of whoever won it. Gold frame for praise, iron for a jab.
+- The image must come back whatever fails. A missing icon leaves an empty slot, and a missing analysis falls back to the
+  report's card.
+
 ## Motion
 
 The answer is never late. Every number, grade and heading is in the HTML and readable on the first paint. Motion marks
