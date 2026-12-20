@@ -306,7 +306,7 @@ export function generateSuggestions(
     suggestions.push({
       category: metricCategory,
       priority: "high",
-      title: `Significant ${metricLabel} gap`,
+      title: `Big ${metricLabel} gap`,
       description: `Your ${metricLabel} is ${dps.gapToMedian}% below ${benchmark}.`,
       estimatedImpact: `+${Math.round(dps.medianDps - dps.playerDps)} ${metricLabel} to reach that median`,
     });
@@ -314,7 +314,7 @@ export function generateSuggestions(
     suggestions.push({
       category: metricCategory,
       priority: "medium",
-      title: `Moderate ${metricLabel} gap`,
+      title: `${metricLabel} gap`,
       description: `Your ${metricLabel} is ${dps.gapToMedian}% below ${benchmark}.`,
     });
   }
@@ -337,7 +337,7 @@ export function generateSuggestions(
     suggestions.push({
       category: "consumables",
       priority: "high",
-      title: "No flask or elixir detected",
+      title: "No flask or elixir",
       description: getGameVersion(gameVersion).splitsElixirs
         ? "A flask, or a battle and a guardian elixir together."
         : "The log shows neither on this pull.",
@@ -347,7 +347,7 @@ export function generateSuggestions(
     suggestions.push({
       category: "consumables",
       priority: "high",
-      title: "No food buff detected",
+      title: "No food buff",
       description: "Even cheap stat food helps.",
     });
   }
@@ -355,7 +355,7 @@ export function generateSuggestions(
     suggestions.push({
       category: "consumables",
       priority: "medium",
-      title: "No weapon enhancement detected",
+      title: "No weapon buff",
       description: "An oil, sharpening stone, weightstone or your class's own weapon buff.",
     });
   }
@@ -950,7 +950,7 @@ export function analyzeMetricPercentiles(params: {
       pct,
       Math.round(casts.playerActiveTime * 10) / 10,
       Math.round(casts.topActiveTime * 10) / 10,
-      pct >= 90 ? "Excellent uptime" : pct >= 70 ? "Good uptime, small gaps" : "Significant casting downtime"
+      pct >= 90 ? "Hardly any gaps" : pct >= 70 ? "Small gaps between casts" : "Long gaps between casts"
     );
   }
 
@@ -996,8 +996,8 @@ export function analyzeMetricPercentiles(params: {
       pct >= 90
         ? "Build matches a top player"
         : pct >= 70
-          ? "Minor differences from the closest top build"
-          : "Significantly different from every top build"
+          ? "A few points off the closest top build"
+          : "Far from every top build"
     );
   }
 
@@ -1009,7 +1009,7 @@ export function analyzeMetricPercentiles(params: {
       pct,
       gearPopularity.popularMatchCount,
       gearPopularity.totalSlots,
-      pct >= 75 ? "Using popular items" : pct >= 50 ? "Some off-meta items" : "Many off-meta gear choices"
+      pct >= 75 ? "Mostly popular items" : pct >= 50 ? "Some unpopular items" : "Mostly unpopular items"
     );
   }
 

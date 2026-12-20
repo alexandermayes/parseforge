@@ -139,7 +139,7 @@ const SEVERITY_ORDER: Record<string, number> = { error: 0, warning: 1, info: 2 }
 // Warcraft Logs lists non-gem entries with small ids among an item's gems.
 const MIN_GEM_ITEM_ID = 20000;
 
-const GEM_ROLE_WORDS: Record<RaidRole, string> = {
+const ROLE_WORDS: Record<RaidRole, string> = {
   Tank: "tank",
   Healer: "healer",
   Caster: "caster",
@@ -192,7 +192,7 @@ export function analyzeGearIssues(
         report(
           "wrong_gem_type",
           "warning",
-          `${info.name} is a ${info.statType.replace(/_/g, " ")} gem, wrong for a ${GEM_ROLE_WORDS[role]}`,
+          `${info.name} is a ${info.statType.replace(/_/g, " ")} gem, wrong for a ${ROLE_WORDS[role]}`,
         );
       }
     }
@@ -289,7 +289,7 @@ export function analyzeClassBuffs(
       results.push({
         ...base,
         severity: "warning",
-        reason: family.warningReason ?? `${family.name} is suboptimal for ${role}`,
+        reason: family.warningReason ?? `${family.name} is wrong for a ${ROLE_WORDS[role]}`,
       });
     } else if (family.expectedRoles.includes(role)) {
       if (missingPulls === 0) {

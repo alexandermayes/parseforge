@@ -135,6 +135,18 @@ Built in step 2. `docs/UI-RULES.md` and `/styleguide` now hold the rules; where 
 - **Not built yet:** `ProofCapsule` and `FooterWordmark` come with home (step 5), where they are first used. The tick,
   switch, wait and example motions come with the screens that need them.
 
+### The game layer
+
+Added in step 3, on request: the structure stays, and the site looks more like it belongs to the game. The rules are in
+`UI-RULES.md` under "From the game". Each step brings it to its own screens:
+
+- **Landing pages (step 4):** the checks as slots, and the enchant picture on real gear.
+- **Home (step 5):** the supported games and the three panels carry slots. The live example shows the raider's class icon.
+- **Report (step 6):** gear rows become slots framed in the item's quality, with Wowhead's tooltip on hover as today. Casts
+  and buffs show their icons. The boss's icon sits beside the pull.
+
+Icons load from Wowhead's server, as they already did. None of Blizzard's art is copied into this repo.
+
 ## 5. Information architecture
 
 ### Navigation
@@ -374,7 +386,7 @@ the order of steps 3 to 6.
 | 0b | Move and collapse `analyze-mid`. Built on `claude/charming-gagarin-7254ca`, not merged. | Nothing |
 | 1 | Three comps of home and the player stage, one per direction; choose one. Done: Forge poster. | This spec |
 | 2 | Foundations: fonts, tokens, `Stage`, `StatHero`, `GradeStamp`, `BentoPanel`, `/styleguide`, UI-RULES rewrite, the skill. Built on `feat/forge-foundations`, not merged. | Step 1 |
-| 3 | Lowest-traffic routes: privacy, terms, guides chrome | Step 2 |
+| 3 | Lowest-traffic routes: privacy, terms, guides chrome. Also the game layer and the writing rules, with a copy pass over the whole site. Built on `feat/forge-guides-legal`. | Step 2 |
 | 4 | Landing pages: WoW Forever, TBC audit | Step 3 |
 | 5 | Home, nav, footer | Step 3 |
 | 6 | Report: player stage, then raid, then audit | Step 5 |

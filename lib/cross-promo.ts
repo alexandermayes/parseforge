@@ -89,7 +89,7 @@ export const CROSS_PROMO_LINKS: readonly CrossPromoLink[] = [
   {
     destination: "lootlistplus",
     href: LOOTLISTPLUS_CROSS_PROMO_URL,
-    label: "Also by us — LootList+",
+    label: "Also by us: LootList+",
     rel: "noopener noreferrer",
   },
 ] as const;

@@ -32,16 +32,18 @@ changes their order or severity. The rest of the suggestions and all the evidenc
 | A sortable column | `SortableTableHead` | Every sortable header shows it can sort, and `aria-sort` says which way. |
 | The result a screen is about | `Stage` | One per screen. Dark in both themes, lit by the raider's class, and nothing readable depends on the light. |
 | The number of that result | `StatHero` | Full scale, never without its unit. A long number shrinks to fit. |
-| A letter grade | `GradeStamp` | Says the grade aloud. Metal means ParseForge's grade and nothing else. |
+| A letter grade | `GradeStamp` | Says the grade aloud. A letter in metal is ParseForge's grade and nothing else. |
 | A poster line or a section opener | `PosterHeading` | Two to seven words, breaking into balanced lines. Brings its own font. |
 | A piece of the product beside others | `BentoPanel` | One live fragment, set apart by its fill, with one link at most. |
 | You against top players | `ComparisonBar`, `ComparisonLegend` | You are blue, they are grey, everywhere. |
 | A report link field | `ReportUrlForm` | The label stays, the text survives an error, and the example is one the parser accepts. |
 | An explanation that helps but isn't needed | `Hint` | Hover, focus or tap. Never hides a problem, a fix or an error. |
-| A game icon | `GameIcon` | Decoration: the words next to it carry the meaning. |
+| A game icon | `GameSlot` | An action button or a bag slot, gold when pointed at or done. Decoration: the words next to it carry the meaning. Screens not yet moved use `GameIcon`. |
+| An item as the game shows it | `.game-tooltip`, as in `TooltipFigure` | Dark in both themes. A real item with its real stats. |
 | How ParseForge works | `HowItWorks` | Three pictures, the same on every page and in the dialog. |
 | Which slots need an enchant | `GearSlots` | Drawn from the game's own slot list, so it can't go stale. |
-| A guide | `GuidePage`, `GuideSection`, `GuideFigures` | The Discord bot's help text is read from these files: run `node scripts/build-bot-data.mjs` after an edit. |
+| A guide | `GuidePage`, `GuideSection`, `GuideFigures` | Its sections become its action bar. The Discord bot's help text is read from these files: run `node scripts/build-bot-data.mjs` after an edit. |
+| Privacy, terms | `LegalPage`, `LegalSection` | Plain reading, with the section names down the side. Change `updated` when the meaning changes, not when the look does. |
 | A pull in words | `describePull` | Boss, pull number, kill or wipe with its percentage, and length. |
 
 Report state in the URL goes through `useReportUrl`: one call changes every related parameter together.
@@ -64,13 +66,27 @@ Requests go through `useLatestRequest`, which drops an answer to a question nobo
 - Gold is the main action, what is active, and forged metal. Never body text, never a page background. One filled
   gold button per box at most.
 - `--forge-*`, `--silver-*`, `--bronze-*` and `--iron-*` are metals. They go on a forged mark as a gradient, never on
-  text and never as a flat fill.
+  text and never as a flat fill. The forged marks are the grade stamp and the frame of a game slot.
 - A class colour names a raider, and lights the stage for them. It means nothing else.
 - Status colours are verdicts. The item-quality colours are for a Warcraft Logs percentile.
 - You are blue and they are grey, in every comparison.
 - No colour carries a meaning alone: there is always a word, a letter or an icon.
 - A token with one value for both themes is listed in `THEME_CONSTANT` in `scripts/theme-parity.mjs`. A colour that
   text sits on or in gets a value per theme.
+
+**From the game**
+
+- Our readers know this interface by heart, so borrow it: the action bar, the bag slot, the item tooltip, the class
+  colours, the slot layout of the character pane. Leave out parchment, carved borders and fantasy lettering.
+- Every game icon on a moved screen sits in a `GameSlot`. Iron at rest, gold when its link is pointed at or its list is
+  done.
+- Pick an icon for what it does in the game: a letter for sending a log, the anvil for ParseForge, Stealth for privacy.
+  One icon, one meaning on a page.
+- An icon never stands alone. Words go beside it. On a phone's action bar, the number matches the heading it jumps to,
+  and the name is there for a screen reader.
+- A list of steps is an action bar, numbered like one. A flagged item is a tooltip. Buffs are icons with their bars.
+- Items, spells and their stats are real. Look them up on Wowhead before drawing them.
+- Icons load from Wowhead's server through `gameIconUrl`. Never copy Blizzard's art into this repo, which is public.
 
 **Shape and space**
 
@@ -118,6 +134,31 @@ what just arrived; it never holds it back, starts it hidden, or waits for a scro
 - A raider who wasn't there, a value the log doesn't have, and a real zero are three different things. Say which.
 - Don't name a cause the log can't show, or promise a gain.
 - The percentile is Warcraft Logs' ranking. The letter grades are ParseForge's own score. Don't mix them.
+
+### Sound like a person
+
+Adapted from [humanizer](https://github.com/blader/humanizer) 5.0.2 (MIT). Read the line out loud. If you wouldn't say
+it to a raider on voice, rewrite it.
+
+| We had | We say |
+|---|---|
+| No flask or elixir detected | No flask or elixir |
+| Significant casting downtime | Long gaps between casts |
+| Here's what to look for in a tool, and what your logs can add. | A good tool keeps the records, and your logs fill in the rest. |
+| Too many requests — please wait a moment and try again. | Too many requests. Wait a moment and try again. |
+
+- Say the thing. No "not just X, but Y", no run-up ("Here's what", "Let's"), no last line that repeats the point.
+- List what there is. Two things are two things; don't find a third.
+- Join clauses with a word or a full stop, not a dash. A dash still marks an empty cell, and a range is still 5–10.
+- "Is" and "has", not "serves as", "features" or "boasts".
+- Name who does it: "Warcraft Logs ranks kills", not "kills are ranked". Leave it out when nobody cares who.
+- Be suspicious of significant, optimal, detected, crucial, robust, comprehensive, ensure, leverage, elevate, showcase
+  and simply. One can be the right word. Two in a line means nobody has said anything yet.
+- Keep the jokes and the slang. "Always Be Casting" and "Enchants? Never Heard of Her" stay.
+- Never change a number, a name, a quote, a legal condition, or how sure we are, to make a line read better.
+- Page titles and search descriptions are frozen, dashes and all.
+
+### How long
 
 | Text | Pattern | Length |
 |---|---|---|

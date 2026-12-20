@@ -10,7 +10,7 @@ const suggestion = (over: Partial<ImprovementSuggestion>): ImprovementSuggestion
   ...over,
 });
 
-const gap = suggestion({ category: "dps", title: "Significant DPS gap" });
+const gap = suggestion({ category: "dps", title: "Big DPS gap" });
 
 function data(suggestions: ImprovementSuggestion[], missing: string[] = [], gameVersion = "tbc") {
   return {
@@ -42,7 +42,7 @@ describe("nextAction", () => {
   });
 
   it("skips a gap, which says how far behind but not what to change", () => {
-    const food = suggestion({ category: "consumables", title: "No food buff detected", description: "Eat." });
+    const food = suggestion({ category: "consumables", title: "No food buff", description: "Eat." });
     expect(nextAction(data([gap, food]))).toMatchObject({ title: "Eat before the pull", section: "buffs" });
     expect(isGap(suggestion({ category: "healing", title: "HPS gap behind top healers" }))).toBe(true);
   });
@@ -58,7 +58,7 @@ describe("nextAction", () => {
   });
 
   it("asks for both elixirs only where one isn't enough", () => {
-    const flask = suggestion({ category: "consumables", title: "No flask or elixir detected" });
+    const flask = suggestion({ category: "consumables", title: "No flask or elixir" });
     expect(nextAction(data([flask]))?.title).toBe("Use a flask or both elixirs before the pull");
     expect(nextAction(data([flask], [], "vanilla"))?.title).toBe("Use a flask or an elixir before the pull");
   });

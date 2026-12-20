@@ -122,7 +122,7 @@ describe("checkCallerRateLimit", () => {
     expect(result!.status).toBe(429);
     expect(result!.headers.get("Retry-After")).toBeTruthy();
     const body = await result!.json();
-    expect(body).toEqual({ error: "Too many requests — please wait a moment and try again." });
+    expect(body).toEqual({ error: "Too many requests. Wait a moment and try again." });
   });
 
   it("Test 3: no header (BOT_INTERNAL_API_KEY set) falls through to the per-IP bucket keyed by the first x-forwarded-for entry, exactly as before", async () => {

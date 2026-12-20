@@ -3,13 +3,16 @@ import type { ReactNode } from "react";
 import { Check, X } from "lucide-react";
 import BentoPanel from "@/app/components/BentoPanel";
 import ComparisonBar from "@/app/components/ComparisonBar";
+import GameSlot from "@/app/components/GameSlot";
 import GradeStamp from "@/app/components/GradeStamp";
+import { TooltipFigure, UptimeFigure } from "@/app/components/GuideFigures";
 import PosterHeading from "@/app/components/PosterHeading";
 import Stage from "@/app/components/Stage";
 import StatHero from "@/app/components/StatHero";
 import { Button } from "@/components/ui/button";
 import { CLASS_COLORS, classColor, type PerformanceGrade } from "@/lib/constants";
 import { demoReportPath } from "@/lib/demo-report";
+import { LOG_GUIDE_ICONS } from "@/lib/guides";
 import { spacedName } from "@/lib/utils";
 import { ControlSpecimens, MotionSpecimens } from "./Specimens";
 
@@ -71,6 +74,20 @@ const PREP = [
   { done: false, text: "Flask or both elixirs" },
   { done: false, text: "Weapon buff" },
   { done: true, text: "Food buff" },
+];
+
+// Lines the site really had, and what they say now.
+const REWRITES = [
+  { before: "No flask or elixir detected", after: "No flask or elixir" },
+  { before: "Significant casting downtime", after: "Long gaps between casts" },
+  {
+    before: "Here's what to look for in a tool, and what your logs can add.",
+    after: "A good tool keeps the records, and your logs fill in the rest.",
+  },
+  {
+    before: "Too many requests — please wait a moment and try again.",
+    after: "Too many requests. Wait a moment and try again.",
+  },
 ];
 
 function Section({ id, title, rule, children }: { id: string; title: string; rule: string; children: ReactNode }) {
@@ -185,7 +202,7 @@ export default function StyleguidePage() {
       <Section
         id="grades"
         title="Grades are struck"
-        rule="Metal means ParseForge's own grade and nothing else. A percentile keeps the game's item colors."
+        rule="A letter in metal is ParseForge's own grade. A percentile keeps the game's item colors."
       >
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {GRADES.map(({ grade, from }) => (
@@ -239,6 +256,46 @@ export default function StyleguidePage() {
           <BentoPanel as="h3" title="Which class is it?">
             <ClassNames />
           </BentoPanel>
+        </div>
+      </Section>
+
+      <Section
+        id="game"
+        title="Straight from the game"
+        rule="Raiders know this interface by heart, so we borrow it. The art loads from Wowhead, and every item is real."
+      >
+        <div className="grid gap-x-10 gap-y-12 lg:grid-cols-2">
+          <div className="space-y-5">
+            <div className="space-y-1">
+              <h3 className="text-heading">Steps are an action bar</h3>
+              <p className="text-sm text-muted-foreground">GameSlot, size bar. Iron at rest, gold when lit.</p>
+            </div>
+            <div className="grid max-w-[31rem] grid-cols-7 gap-1.5 sm:gap-2">
+              {LOG_GUIDE_ICONS.map((icon, i) => (
+                <GameSlot key={icon} icon={icon} size="bar" hotkey={i + 1} lit={i === 1} className="[--slot:4rem]" />
+              ))}
+            </div>
+            <p className="flex items-center gap-3 text-sm text-muted-foreground">
+              <GameSlot icon="inv_scroll_07" size="lg" />
+              <GameSlot icon="inv_scroll_07" />
+              <GameSlot icon="inv_scroll_07" size="sm" />
+              For a title, a section and a line of text.
+            </p>
+          </div>
+          <div className="space-y-5">
+            <div className="space-y-1">
+              <h3 className="text-heading">A flagged item is a tooltip</h3>
+              <p className="text-sm text-muted-foreground">Dark in both themes, as in the game.</p>
+            </div>
+            <TooltipFigure />
+          </div>
+          <div className="space-y-5">
+            <div className="space-y-1">
+              <h3 className="text-heading">Buffs are icons with a bar</h3>
+              <p className="text-sm text-muted-foreground">The word beside the bar is the verdict.</p>
+            </div>
+            <UptimeFigure />
+          </div>
         </div>
       </Section>
 
@@ -321,6 +378,27 @@ export default function StyleguidePage() {
         rule="Everything is readable on the first paint. Motion marks what just arrived, once, and never holds it back."
       >
         <MotionSpecimens />
+      </Section>
+
+      <Section
+        id="words"
+        title="Say it out loud"
+        rule="If you wouldn't say it to a raider on voice, rewrite it. These are lines the site had, and what they say now."
+      >
+        <dl className="divide-y divide-border border-y border-border">
+          {REWRITES.map(({ before, after }) => (
+            <div key={after} className="grid gap-x-10 gap-y-1 py-4 sm:grid-cols-2">
+              <dt className="flex items-start gap-2 text-muted-foreground">
+                <X aria-label="Before" className="mt-1 size-4 shrink-0 text-status-bad" />
+                {before}
+              </dt>
+              <dd className="flex items-start gap-2 font-medium">
+                <Check aria-label="Now" className="mt-1 size-4 shrink-0 text-status-good" />
+                {after}
+              </dd>
+            </div>
+          ))}
+        </dl>
       </Section>
 
       <Section

@@ -31,7 +31,7 @@ const WCL_ERROR_INFO: Record<WCLErrorKind, { status: number; message: string }> 
   },
   rate_limited: {
     status: 429,
-    message: "Warcraft Logs is rate-limiting requests right now — please try again in a moment.",
+    message: "Warcraft Logs is limiting requests right now. Try again in a moment.",
   },
   timeout: {
     status: 504,

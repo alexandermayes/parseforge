@@ -110,7 +110,7 @@ function extractGuideHtml(source) {
   const intro = source.slice(start).match(/intro="([^"]*)"/)?.[1] ?? "";
   let body = source
     .slice(source.indexOf("\n    >", start) + "\n    >".length, end)
-    .replace(/<GuideSection title="([^"]*)">/g, "<h2>$1</h2>");
+    .replace(/<GuideSection title="([^"]*)"[^>]*>/g, "<h2>$1</h2>");
   for (let m; (m = body.match(/\{([A-Z_]+)\.map\(/)); ) {
     const declaration = source.search(new RegExp(`const ${m[1]}\\b`));
     const open = source.indexOf("= [", declaration) + 2;

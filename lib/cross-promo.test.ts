@@ -47,7 +47,7 @@ describe("CROSS_PROMO_LINKS", () => {
   it("the labels are exactly the copy-contract strings", () => {
     const [discord, lootlistplus] = CROSS_PROMO_LINKS;
     expect(discord.label).toBe("Join the Discord");
-    expect(lootlistplus.label).toBe("Also by us — LootList+");
+    expect(lootlistplus.label).toBe("Also by us: LootList+");
   });
 });
 
