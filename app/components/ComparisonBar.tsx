@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+
 /**
  * One value as a bar. Blue is always the raider and grey is always who they are
  * compared with, in every chart on the site.
@@ -5,10 +7,13 @@
 export default function ComparisonBar({
   percent,
   kind,
+  strike,
   className = "h-2",
 }: {
   percent: number;
   kind: "you" | "them" | "missing";
+  /** Grows the bar to its value as it arrives: its place in the set, from 0, six at most. */
+  strike?: number;
   className?: string;
 }) {
   const fill = {
@@ -18,7 +23,10 @@ export default function ComparisonBar({
   }[kind];
   return (
     <div aria-hidden className={`w-full overflow-hidden rounded-full bg-surface-3 ${className}`}>
-      <div className={`h-full rounded-full ${fill}`} style={{ width: `${Math.min(100, Math.max(0, percent))}%` }} />
+      <div
+        className={`h-full rounded-full ${fill}${strike === undefined ? "" : " animate-strike"}`}
+        style={{ width: `${Math.min(100, Math.max(0, percent))}%`, "--strike-index": strike } as CSSProperties}
+      />
     </div>
   );
 }

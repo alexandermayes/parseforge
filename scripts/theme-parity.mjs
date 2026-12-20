@@ -3,7 +3,7 @@
 // theme-parity: a standing gate over app/globals.css.
 //
 // Parses the top-level `:root { ... }` and `.dark { ... }` custom-property
-// blocks and asserts two things:
+// blocks and asserts three things:
 //
 //   1. Parity  — every custom property declared in `.dark` is also declared
 //      in `:root`. A theme with a token missing from one side silently
@@ -12,6 +12,9 @@
 //      that MUST differ between light and dark) actually hold different
 //      values in the two blocks. A token that is byte-identical in both
 //      blocks means light mode silently inherited the dark value.
+//   3. Constancy — a second allow-list of tokens that are the same in both
+//      themes by design (the stage, the metals) is declared once, in `:root`,
+//      and never again in `.dark`.
 //
 // Modes:
 //   node scripts/theme-parity.mjs             -> gate mode: exit 1 on any
@@ -73,6 +76,8 @@ const THEME_DIVERGENT = [
   "--surface-1",
   "--surface-2",
   "--surface-3",
+  "--panel",
+  "--panel-edge",
   "--status-good",
   "--status-warn",
   "--status-bad",
@@ -101,6 +106,30 @@ const THEME_DIVERGENT = [
   "--tier-rare",
   "--tier-uncommon",
   "--tier-common",
+];
+
+// Tokens that hold ONE value for both themes. The result stage is dark whatever
+// the page is set to, and the metals only ever sit on their own face, so a
+// second value in `.dark` would split a mark that is meant to look the same
+// everywhere. Declared in `:root`, never in `.dark`.
+const THEME_CONSTANT = [
+  "--stage",
+  "--stage-foreground",
+  "--stage-muted",
+  "--stage-glow",
+  "--grain-opacity",
+  "--forge-hi",
+  "--forge-mid",
+  "--forge-lo",
+  "--silver-hi",
+  "--silver-mid",
+  "--silver-lo",
+  "--bronze-hi",
+  "--bronze-mid",
+  "--bronze-lo",
+  "--iron-hi",
+  "--iron-mid",
+  "--iron-lo",
 ];
 
 /**
@@ -184,6 +213,15 @@ function main() {
   for (const [name] of darkProps) {
     if (!rootProps.has(name)) {
       parityViolations.push(`MISSING IN :root: ${name}`);
+    }
+  }
+
+  for (const name of THEME_CONSTANT) {
+    if (!rootProps.has(name)) {
+      parityViolations.push(`MISSING IN :root: ${name}`);
+    }
+    if (darkProps.has(name)) {
+      parityViolations.push(`REDECLARED IN .dark: ${name} (one value for both themes)`);
     }
   }
 

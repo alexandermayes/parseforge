@@ -13,6 +13,8 @@ added by quick task `260906-kzw` after 01-08-PLAN.md was authored. The plan's fr
 named a 9-route set; this gate uses the live route inventory instead, per the plan's own stated
 criterion ("every `page.tsx` under `app/`") and this session's project-specific instruction to
 treat `/privacy`/`/terms` as legitimate routes. See 01-08-SUMMARY.md `## Deviations from Plan`.
+`/styleguide` has no row: it is a noindex working page, out of the sitemap, with nothing in
+Search Console to compare.
 
 ---
 

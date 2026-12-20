@@ -1,0 +1,335 @@
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import { Check, X } from "lucide-react";
+import BentoPanel from "@/app/components/BentoPanel";
+import ComparisonBar from "@/app/components/ComparisonBar";
+import GradeStamp from "@/app/components/GradeStamp";
+import PosterHeading from "@/app/components/PosterHeading";
+import Stage from "@/app/components/Stage";
+import StatHero from "@/app/components/StatHero";
+import { Button } from "@/components/ui/button";
+import { CLASS_COLORS, classColor, type PerformanceGrade } from "@/lib/constants";
+import { demoReportPath } from "@/lib/demo-report";
+import { spacedName } from "@/lib/utils";
+import { ControlSpecimens, MotionSpecimens } from "./Specimens";
+
+// A working page for whoever builds the next screen, not one for search: no
+// canonical, no share card, and left out of app/sitemap.ts.
+export const metadata: Metadata = {
+  title: "Styleguide",
+  description: "Every ParseForge token and component, drawn with the real thing.",
+  alternates: { canonical: null },
+  robots: { index: false, follow: false },
+};
+
+const GRADES: { grade: PerformanceGrade; from: string }[] = [
+  { grade: "S", from: "95% and up" },
+  { grade: "A", from: "75 to 94%" },
+  { grade: "B", from: "50 to 74%" },
+  { grade: "C", from: "25 to 49%" },
+  { grade: "D", from: "Under 25%" },
+];
+
+const COLOURS: { title: string; rule: string; tokens: string[] }[] = [
+  {
+    title: "Surfaces",
+    rule: "The page, then one fill on it. Never a fill on a fill.",
+    tokens: ["--background", "--panel", "--surface-1", "--surface-2", "--surface-3", "--stage"],
+  },
+  {
+    title: "Action",
+    rule: "One filled gold button per box. Gold also marks what is active.",
+    tokens: ["--primary"],
+  },
+  {
+    title: "Verdicts",
+    rule: "Good, worth a look, bad. Never the only sign of which.",
+    tokens: ["--status-good", "--status-warn", "--status-bad"],
+  },
+  {
+    title: "You and them",
+    rule: "You are blue and they are grey, in every comparison.",
+    tokens: ["--status-info", "--muted-foreground"],
+  },
+  {
+    title: "Percentiles",
+    rule: "The game's item colors, for Warcraft Logs' ranking only.",
+    tokens: ["--tier-artifact", "--tier-legendary", "--tier-epic", "--tier-rare", "--tier-uncommon", "--tier-common"],
+  },
+];
+
+const PLAIN_TYPE = [
+  { name: "text-heading-lg", sample: "Nothing to fix in your prep" },
+  { name: "text-heading", sample: "Cast efficiency" },
+  { name: "text-heading-sm", sample: "Top 100 median" },
+  { name: "text-body", sample: "45.9 casts a minute. Top players average 106.9." },
+  { name: "text-caption", sample: "Percentiles come from Warcraft Logs." },
+];
+
+// From the example report, which never changes.
+const PREP = [
+  { done: false, text: "Flask or both elixirs" },
+  { done: false, text: "Weapon buff" },
+  { done: true, text: "Food buff" },
+];
+
+function Section({ id, title, rule, children }: { id: string; title: string; rule: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="space-y-8">
+      <div className="space-y-3">
+        <PosterHeading id={id} className="scroll-mt-24">
+          {title}
+        </PosterHeading>
+        <p className="max-w-measure text-lg leading-relaxed text-muted-foreground">{rule}</p>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Versus({ strike = false }: { strike?: boolean }) {
+  return (
+    <div className="space-y-3 text-sm">
+      {(
+        [
+          { who: "You", dps: "439 DPS", percent: 13, kind: "you" },
+          { who: "Top 100 median", dps: "3,304 DPS", percent: 100, kind: "them" },
+        ] as const
+      ).map(({ who, dps, percent, kind }, i) => (
+        <div key={who} className="space-y-1.5">
+          <p className="flex justify-between gap-3">
+            <span>{who}</span>
+            <span className="tabular-nums">{dps}</span>
+          </p>
+          <ComparisonBar percent={percent} kind={kind} strike={strike ? i : undefined} className="h-3" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ClassNames() {
+  return (
+    <ul className="flex flex-wrap gap-x-5 gap-y-1 font-medium">
+      {Object.keys(CLASS_COLORS).map((name) => (
+        <li key={name} style={{ color: classColor(name) }}>
+          {spacedName(name)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export default function StyleguidePage() {
+  return (
+    <main className="space-y-24 py-10 sm:py-14 lg:space-y-32">
+      <header className="space-y-6">
+        <PosterHeading as="h1" size="poster">
+          Paste a log. Fix the pull.
+        </PosterHeading>
+        <p className="max-w-measure text-lg leading-relaxed text-muted-foreground">
+          Every token and component, drawn with the real thing. Change the theme in the header to check the other one.
+        </p>
+      </header>
+
+      <Section
+        id="stage"
+        title="The stage"
+        rule="One per screen, for the result the screen is about. It stays dark in both themes, lit by the raider's class."
+      >
+        <Stage glow={classColor("Hunter")} aria-labelledby="stage-example">
+          <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <div className="space-y-6">
+              <div className="space-y-2">
+                <PosterHeading as="h3" id="stage-example">
+                  <span style={{ color: classColor("Hunter") }}>Samkin</span>
+                </PosterHeading>
+                <p className="text-stage-muted">Hunter, The Lurker Below, pull 3. Kill in 5:46.</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-6 sm:gap-x-10">
+                <StatHero value="439" unit="DPS" />
+                <div className="flex flex-col items-center gap-3 max-sm:w-min">
+                  <GradeStamp grade="C" size="lg" />
+                  <p className="text-center text-sm text-stage-muted">Prep and play: 47%</p>
+                </div>
+              </div>
+              <p className="text-lg">
+                4th percentile. <span className="text-stage-muted">87% below the median of the top 100.</span>
+              </p>
+            </div>
+            <div className="flex flex-col items-start gap-4 border-border max-lg:border-t max-lg:pt-8 lg:border-l lg:pl-10">
+              <p className="text-sm font-semibold text-primary">Fix this first</p>
+              <p className="text-3xl leading-tight font-semibold tracking-tight text-balance">
+                Use a flask or both elixirs before the pull
+              </p>
+              <Button asChild variant="outline" className="press">
+                <a href="#controls">See the buttons</a>
+              </Button>
+              <div className="mt-auto w-full pt-6">
+                <Versus strike />
+              </div>
+            </div>
+          </div>
+        </Stage>
+        <Stage aria-label="A long number on the stage">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-6 sm:gap-x-10">
+            <StatHero value="12,345" unit="HPS" />
+            <GradeStamp grade="A" size="lg" />
+            <p className="max-w-[24ch] text-stage-muted">
+              No raider picked, so no light. A longer number shrinks to fit.
+            </p>
+          </div>
+        </Stage>
+      </Section>
+
+      <Section
+        id="grades"
+        title="Grades are struck"
+        rule="Metal means ParseForge's own grade and nothing else. A percentile keeps the game's item colors."
+      >
+        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+          {GRADES.map(({ grade, from }) => (
+            <li key={grade} className="panel flex flex-col items-center gap-4 text-center text-sm">
+              <GradeStamp grade={grade} size="lg" />
+              <span className="text-muted-foreground tabular-nums">{from}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="flex flex-wrap items-center gap-3">
+          {GRADES.map(({ grade }) => (
+            <GradeStamp key={grade} grade={grade} />
+          ))}
+          <span className="text-muted-foreground">In a row of results, at the small size.</span>
+        </p>
+      </Section>
+
+      <Section
+        id="panels"
+        title="Panels hold one thing"
+        rule="A fill sets a panel apart, and inside it there is one real piece of the product. Nothing filled goes inside."
+      >
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <BentoPanel
+            as="h3"
+            title="Whose pull was it?"
+            action={{ href: demoReportPath(), label: "Open the player view" }}
+          >
+            <Versus />
+          </BentoPanel>
+          <BentoPanel
+            as="h3"
+            title="Who was missing what?"
+            action={{ href: demoReportPath("cla"), label: "Open the audit" }}
+          >
+            <ul className="divide-y divide-border">
+              {PREP.map(({ done, text }) => {
+                const Icon = done ? Check : X;
+                return (
+                  <li key={text} className="flex items-center justify-between gap-3 py-2.5">
+                    {text}
+                    <Icon
+                      aria-label={done ? "Used" : "Missing"}
+                      className={`size-4 shrink-0 ${done ? "text-status-good" : "text-status-bad"}`}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          </BentoPanel>
+          <BentoPanel as="h3" title="Which class is it?">
+            <ClassNames />
+          </BentoPanel>
+        </div>
+      </Section>
+
+      <Section
+        id="type"
+        title="Loud once, then plain"
+        rule="Archivo italic is for lines like this one and for the hero number. Everything else is Geist, upright."
+      >
+        <dl className="divide-y divide-border border-y border-border">
+          <div className="space-y-3 py-6">
+            <dt className="font-mono text-sm text-muted-foreground">PosterHeading, size poster</dt>
+            <dd>
+              <PosterHeading as="p" size="poster">
+                Go again.
+              </PosterHeading>
+            </dd>
+          </div>
+          <div className="space-y-3 py-6">
+            <dt className="font-mono text-sm text-muted-foreground">PosterHeading, size chapter</dt>
+            <dd>
+              <PosterHeading as="p">Who do I talk to?</PosterHeading>
+            </dd>
+          </div>
+          {PLAIN_TYPE.map(({ name, sample }) => (
+            <div key={name} className="grid items-baseline gap-x-6 gap-y-1 py-4 sm:grid-cols-[14rem_1fr]">
+              <dt className="font-mono text-sm text-muted-foreground">{name}</dt>
+              <dd className={name}>{sample}</dd>
+            </div>
+          ))}
+        </dl>
+      </Section>
+
+      <Section
+        id="color"
+        title="Color has a job"
+        rule="Each one means a single thing. A color with no job on a screen stays off it."
+      >
+        <div className="grid gap-x-10 gap-y-12 sm:grid-cols-2">
+          {COLOURS.map(({ title, rule, tokens }) => (
+            <div key={title} className="space-y-4">
+              <div className="space-y-1">
+                <h3 className="text-heading">{title}</h3>
+                <p className="text-sm text-muted-foreground">{rule}</p>
+              </div>
+              <ul className="space-y-2">
+                {tokens.map((token) => (
+                  <li key={token} className="flex items-center gap-3 font-mono text-sm">
+                    <span
+                      aria-hidden
+                      className="h-8 w-16 shrink-0 rounded-md ring-1 ring-field ring-inset"
+                      style={{ background: `var(${token})` }}
+                    />
+                    {token}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          <div className="space-y-4">
+            <div className="space-y-1">
+              <h3 className="text-heading">Classes</h3>
+              <p className="text-sm text-muted-foreground">
+                A raider&apos;s name. On a page, in a panel and on the stage.
+              </p>
+            </div>
+            <ClassNames />
+            <div className="panel p-5">
+              <ClassNames />
+            </div>
+            <Stage aria-label="Class colors on the stage" className="p-5">
+              <ClassNames />
+            </Stage>
+          </div>
+        </div>
+      </Section>
+
+      <Section
+        id="motion"
+        title="The answer is never late"
+        rule="Everything is readable on the first paint. Motion marks what just arrived, once, and never holds it back."
+      >
+        <MotionSpecimens />
+      </Section>
+
+      <Section
+        id="controls"
+        title="Verb first"
+        rule="A button says what happens next, in one to three words. An error says what went wrong and what to do."
+      >
+        <ControlSpecimens />
+      </Section>
+    </main>
+  );
+}
