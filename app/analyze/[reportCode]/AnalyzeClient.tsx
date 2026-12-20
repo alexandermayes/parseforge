@@ -524,8 +524,11 @@ export default function AnalyzeClient({
         </div>
       )}
 
-      {/* Last child of <main>, so nothing below it can move when it collapses. */}
-      <AdSlot id="analyze-end" />
+      {/* Last child of <main>, so nothing below it can move when it collapses
+          or when it arrives after the report does. Only under a report with
+          boss pulls: AdSense doesn't allow ads on error, loading or empty
+          screens, and a site that shows them fails its review. */}
+      {hasBossFights && <AdSlot id="analyze-end" />}
     </main>
   );
 }
