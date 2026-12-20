@@ -216,7 +216,7 @@ function buildGuideArticle(dirName) {
 }
 
 function unescapeJsString(raw) {
-  return raw.replace(/\\"/g, '"').replace(/\\n/g, "\n").replace(/\\\\/g, "\\");
+  return raw.replace(/\\(["'])/g, "$1").replace(/\\n/g, "\n").replace(/\\\\/g, "\\");
 }
 
 /** Reads the `q`/`a` string pairs out of a page's `const FAQ: FaqItem[] = [...]`. */
@@ -239,13 +239,18 @@ function extractFaqItems(source, page) {
   }
   if (end < 0) throw new Error(`bot-data: could not find the end of ${page}'s FAQ array`);
   const body = source.slice(open + 1, end);
-  const re = /q:\s*"((?:\\.|[^"\\])*)",\s*a:\s*"((?:\\.|[^"\\])*)"/g;
+  // Prettier puts a string in single quotes when it contains double ones.
+  const str = String.raw`(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)')`;
+  const re = new RegExp(String.raw`\bq:\s*${str},\s*a:\s*${str}`, "g");
   const items = [];
   let m;
   while ((m = re.exec(body))) {
-    items.push({ q: unescapeJsString(m[1]), a: unescapeJsString(m[2]) });
+    items.push({ q: unescapeJsString(m[1] ?? m[2]), a: unescapeJsString(m[3] ?? m[4]) });
   }
-  if (items.length === 0) throw new Error(`bot-data: ${page}'s FAQ array parsed to zero items`);
+  const written = body.match(/^\s*q:/gm)?.length ?? 0;
+  if (items.length === 0 || items.length !== written) {
+    throw new Error(`bot-data: read ${items.length} of the ${written} questions in ${page}'s FAQ array`);
+  }
   return items;
 }
 

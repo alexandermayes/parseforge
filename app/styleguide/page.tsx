@@ -2,8 +2,12 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Check, X } from "lucide-react";
 import BentoPanel from "@/app/components/BentoPanel";
+import { BuffsFigure, PullsFigure, TalentsFigure, WaysFigure } from "@/app/components/CheckFigures";
 import ComparisonBar from "@/app/components/ComparisonBar";
+import DemoReportLink from "@/app/components/DemoReportLink";
+import FindingStage, { RaidFrames } from "@/app/components/FindingStage";
 import GameSlot from "@/app/components/GameSlot";
+import GearSlots from "@/app/components/GearSlots";
 import GradeStamp from "@/app/components/GradeStamp";
 import { TooltipFigure, UptimeFigure } from "@/app/components/GuideFigures";
 import PosterHeading from "@/app/components/PosterHeading";
@@ -11,6 +15,7 @@ import Stage from "@/app/components/Stage";
 import StatHero from "@/app/components/StatHero";
 import { Button } from "@/components/ui/button";
 import { CLASS_COLORS, classColor, type PerformanceGrade } from "@/lib/constants";
+import { DEMO_AUDIT } from "@/lib/demo-audit";
 import { demoReportPath } from "@/lib/demo-report";
 import { LOG_GUIDE_ICONS } from "@/lib/guides";
 import { spacedName } from "@/lib/utils";
@@ -197,6 +202,18 @@ export default function StyleguidePage() {
             </p>
           </div>
         </Stage>
+        <FindingStage
+          label="A finding from real logs"
+          value={String(DEMO_AUDIT.raid.filter((r) => r.missing > 0).length)}
+          unit={`of ${DEMO_AUDIT.raid.length} raiders`}
+          finding="were missing an enchant."
+          source="How a landing page opens: the count, what it counts, and whose log it was."
+          picture={<RaidFrames raid={DEMO_AUDIT.raid} />}
+        >
+          <DemoReportLink tab="cla" placement="stage">
+            Open this audit
+          </DemoReportLink>
+        </FindingStage>
       </Section>
 
       <Section
@@ -296,6 +313,47 @@ export default function StyleguidePage() {
             </div>
             <UptimeFigure />
           </div>
+          <div className="space-y-5">
+            <div className="space-y-1">
+              <h3 className="text-heading">Gear is the character pane</h3>
+              <p className="text-sm text-muted-foreground">Gold is what the picture points out. The rest is dimmed.</p>
+            </div>
+            <GearSlots gameVersion="forever" newSlots={[1]} />
+          </div>
+        </div>
+        <div className="grid gap-5 md:grid-cols-2">
+          <BentoPanel as="h3" title="What counts">
+            <WaysFigure
+              rows={[
+                { icons: ["inv_potion_127", "inv_potion_155"], label: "Battle and guardian elixirs", mark: "good" },
+                { icons: ["inv_potion_127", null], label: "Just one elixir", mark: "bad" },
+              ]}
+            />
+          </BentoPanel>
+          <BentoPanel as="h3" title="Pull by pull">
+            <PullsFigure icon="inv_misc_food_60" />
+          </BentoPanel>
+          <BentoPanel as="h3" title="Who has it">
+            <BuffsFigure
+              buffs={[
+                { icon: "ability_warrior_battleshout", name: "Battle Shout", note: "Up", mark: "good" },
+                { icon: "spell_holy_wordfortitude", name: "Fortitude", note: "Not recorded", mark: "unknown" },
+              ]}
+            />
+          </BentoPanel>
+          <BentoPanel as="h3" title="Points spent">
+            <TalentsFigure
+              builds={[
+                {
+                  talents: [
+                    { icon: "ability_rogue_eviscerate", name: "Cruelty", points: "5/5" },
+                    { icon: "ability_ghoulfrenzy", name: "Flurry", points: "1/3", short: true },
+                    { icon: "ability_searingarrow", name: "Impale", points: "2/2" },
+                  ],
+                },
+              ]}
+            />
+          </BentoPanel>
         </div>
       </Section>
 

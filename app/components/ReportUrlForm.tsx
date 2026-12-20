@@ -1,16 +1,16 @@
 "use client";
 
 import { useId, useRef, useState, useTransition, type FormEvent } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CircleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { invalidLinkReason, parseWCLUrl } from "@/lib/url-parser";
-import { DEMO_REPORT, demoReportPath } from "@/lib/demo-report";
+import { DEMO_REPORT } from "@/lib/demo-report";
 import { buildLogsUrl } from "@/lib/game-versions";
 import { withParams } from "@/lib/report-url";
 import posthog from "posthog-js";
+import DemoReportLink from "./DemoReportLink";
 
 // Shows in the empty field. A public report, so it really opens if someone types it.
 const EXAMPLE = `e.g. ${buildLogsUrl("tbc", DEMO_REPORT.code).replace("https://", "")}`;
@@ -119,16 +119,9 @@ export default function ReportUrlForm({
       {!compact && (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
           No log handy?
-          <Button asChild variant="outline">
-            {/* Not prefetched: opening a report asks Warcraft Logs for it. */}
-            <Link
-              href={demoReportPath(destination === "audit" ? "cla" : "player")}
-              prefetch={false}
-              onClick={() => posthog.capture("demo_report_clicked", { report_code: DEMO_REPORT.code })}
-            >
-              Try an example {destination === "audit" ? "audit" : "report"}
-            </Link>
-          </Button>
+          <DemoReportLink tab={destination === "audit" ? "cla" : "player"} placement="form">
+            {destination === "audit" ? "Try an example audit" : "Try an example report"}
+          </DemoReportLink>
         </p>
       )}
     </form>

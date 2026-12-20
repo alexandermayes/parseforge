@@ -140,7 +140,8 @@ Built in step 2. `docs/UI-RULES.md` and `/styleguide` now hold the rules; where 
 Added in step 3, on request: the structure stays, and the site looks more like it belongs to the game. The rules are in
 `UI-RULES.md` under "From the game". Each step brings it to its own screens:
 
-- **Landing pages (step 4):** the checks as slots, and the enchant picture on real gear.
+- **Landing pages (step 4):** the checks as slots, and the enchant picture on real gear. Built. Each page opens on a
+  finding from real logs: the example raid for TBC, the launch-week sample in `lib/game-versions.ts` for WoW Forever.
 - **Home (step 5):** the supported games and the three panels carry slots. The live example shows the raider's class icon.
 - **Report (step 6):** gear rows become slots framed in the item's quality, with Wowhead's tooltip on hover as today. Casts
   and buffs show their icons. The boss's icon sits beside the pull.
@@ -343,13 +344,14 @@ content starts at opacity 0, and nothing waits for a scroll.
 | `Navbar`, `Footer` | New IA, Discord button, wordmark |
 | `LandingHero`, `ExampleResult` | Become the poster and the live example stage |
 | `HowItWorks` | Folds into the three panels; kept for the `?` dialog |
+| `GearSlots` | The character pane in real gear |
 | `LoadingStatus` | Forge loader |
 | `LoadError` | Adds the Discord line |
 | `AdSlot` | Collapses when unfilled; `analyze-mid` moves |
 | `ReportUrlForm` | Larger single field; compact variant for the report bar |
 
 Unchanged: `ScrollTable`, `SortableTableHead`, `ComparisonBar`, `CopyButton`, `Hint`, `GameIcon`,
-`GearSlots`, `GuidePage` and its parts, `describePull`.
+`GuidePage` and its parts, `describePull`.
 
 From 21st.dev, borrow structure only (the cycling number and the hero-with-live-preview
 patterns), rebuilt on ParseForge tokens.
@@ -387,7 +389,7 @@ the order of steps 3 to 6.
 | 1 | Three comps of home and the player stage, one per direction; choose one. Done: Forge poster. | This spec |
 | 2 | Foundations: fonts, tokens, `Stage`, `StatHero`, `GradeStamp`, `BentoPanel`, `/styleguide`, UI-RULES rewrite, the skill. Built on `feat/forge-foundations`, not merged. | Step 1 |
 | 3 | Lowest-traffic routes: privacy, terms, guides chrome. Also the game layer and the writing rules, with a copy pass over the whole site. Built on `feat/forge-guides-legal`. | Step 2 |
-| 4 | Landing pages: WoW Forever, TBC audit | Step 3 |
+| 4 | Landing pages: WoW Forever, TBC audit. Built on `feat/forge-guides-legal`. | Step 3 |
 | 5 | Home, nav, footer | Step 3 |
 | 6 | Report: player stage, then raid, then audit | Step 5 |
 | 7 | Logo rollout, OG cards, Discord art | Step 1 for the choice, step 5 to ship |

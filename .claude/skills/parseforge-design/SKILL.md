@@ -27,7 +27,7 @@ The rules live in the repo, so this skill only says where they are and in what o
   become an action bar, a flagged item becomes a tooltip. Check that an icon's name exists on Wowhead before using it.
 - Write every visible line by "Sound like a person" in `UI-RULES.md`, which is humanizer cut down to what a screen needs.
   For a long piece, read the whole of https://github.com/blader/humanizer, or run the `humanizer` skill if you have it.
-- Use real numbers from the example report (`lib/demo-report.ts`). Never invent a raider, a figure or a quote.
+- Use real numbers from the example report (`lib/demo-report.ts`, `lib/demo-audit.ts`). Never invent a raider, a figure or a quote.
 - Nothing starts hidden and nothing waits for a scroll.
 
 ## Easy to get wrong

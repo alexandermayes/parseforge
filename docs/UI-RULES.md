@@ -31,6 +31,7 @@ changes their order or severity. The rest of the suggestions and all the evidenc
 | A wide table | `ScrollTable`, `STICKY_HEAD`, `STICKY_COLUMN` | Scrolls inside itself, with its headers and first column in view. The page never scrolls sideways. |
 | A sortable column | `SortableTableHead` | Every sortable header shows it can sort, and `aria-sort` says which way. |
 | The result a screen is about | `Stage` | One per screen. Dark in both themes, lit by the raider's class, and nothing readable depends on the light. |
+| A landing page's opening result | `FindingStage` with `RaidFrames` or `OneInFour` | The count, what it counts, and which logs it came from. The numbers are real: `lib/demo-audit.ts` for the example raid. |
 | The number of that result | `StatHero` | Full scale, never without its unit. A long number shrinks to fit. |
 | A letter grade | `GradeStamp` | Says the grade aloud. A letter in metal is ParseForge's grade and nothing else. |
 | A poster line or a section opener | `PosterHeading` | Two to seven words, breaking into balanced lines. Brings its own font. |
@@ -38,10 +39,13 @@ changes their order or severity. The rest of the suggestions and all the evidenc
 | You against top players | `ComparisonBar`, `ComparisonLegend` | You are blue, they are grey, everywhere. |
 | A report link field | `ReportUrlForm` | The label stays, the text survives an error, and the example is one the parser accepts. |
 | An explanation that helps but isn't needed | `Hint` | Hover, focus or tap. Never hides a problem, a fix or an error. |
-| A game icon | `GameSlot` | An action button or a bag slot, gold when pointed at or done. Decoration: the words next to it carry the meaning. Screens not yet moved use `GameIcon`. |
+| A game icon | `GameSlot` | An action button or a bag slot, gold when pointed at, done or picked out. Decoration: the words next to it carry the meaning. Screens not yet moved use `GameIcon`. |
 | An item as the game shows it | `.game-tooltip`, as in `TooltipFigure` | Dark in both themes. A real item with its real stats. |
-| How ParseForge works | `HowItWorks` | Three pictures, the same on every page and in the dialog. |
-| Which slots need an enchant | `GearSlots` | Drawn from the game's own slot list, so it can't go stale. |
+| A game's landing page | `LandingPage`, `LandingSection`, `FaqSection`, `RelatedLinks` | Same order and spacing on each, and tighter around an ad. The questions stay in the HTML when closed. |
+| What a check looks for | `CheckFigures` | Drawn with the icons a raider knows, with a sentence at most. The marks say whether it counts. |
+| How ParseForge works | `HowItWorks` | Three pictures, the same on home and in the dialog. |
+| Steps on a landing page | `ActionSteps` | An action bar with what to do beside each button. |
+| Which slots need an enchant | `GearSlots` | The character pane in real gear. The gold slots come from the audit's own list, so it can't go stale. |
 | A guide | `GuidePage`, `GuideSection`, `GuideFigures` | Its sections become its action bar. The Discord bot's help text is read from these files: run `node scripts/build-bot-data.mjs` after an edit. |
 | Privacy, terms | `LegalPage`, `LegalSection` | Plain reading, with the section names down the side. Change `updated` when the meaning changes, not when the look does. |
 | A pull in words | `describePull` | Boss, pull number, kill or wipe with its percentage, and length. |
@@ -78,8 +82,8 @@ Requests go through `useLatestRequest`, which drops an answer to a question nobo
 
 - Our readers know this interface by heart, so borrow it: the action bar, the bag slot, the item tooltip, the class
   colours, the slot layout of the character pane. Leave out parchment, carved borders and fantasy lettering.
-- Every game icon on a moved screen sits in a `GameSlot`. Iron at rest, gold when its link is pointed at or its list is
-  done.
+- Every game icon on a moved screen sits in a `GameSlot`. Iron at rest, gold when its link is pointed at, its list is
+  done, or it is what the picture points out. A slot that only fills in the picture is grey and dimmed.
 - Pick an icon for what it does in the game: a letter for sending a log, the anvil for ParseForge, Stealth for privacy.
   One icon, one meaning on a page.
 - An icon never stands alone. Words go beside it. On a phone's action bar, the number matches the heading it jumps to,
@@ -178,7 +182,7 @@ Words on show when a redesigned screen opens, outside data tables:
 | TBC audit, WoW Forever, above the questions | 180 |
 | Guides | No limit |
 
-Over the limit, move text, don't delete it: into a guide, a `Hint`, or a closed block that stays in the HTML. Text that
+`app/components/landing.test.ts` counts the landing pages. Over the limit, move text, don't delete it: into a guide, a `Hint`, or a closed block that stays in the HTML. Text that
 ranks in search is never removed.
 
 ## Before changing a screen

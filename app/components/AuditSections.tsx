@@ -1,10 +1,46 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import GameIcon from "./GameIcon";
+import GameSlot from "./GameSlot";
+import PosterHeading from "./PosterHeading";
 
 // The building blocks the game pages (/wow-forever, /tbc-audit) share.
 
+/** The page itself: open between its sections, less so around an ad. */
+export function LandingPage({ children }: { children: ReactNode }) {
+  return (
+    <main className="space-y-24 pt-10 pb-16 sm:pt-14 lg:space-y-32 lg:pb-24 [&>:has(+[data-ad-slot])]:mb-12 [&>[data-ad-slot]]:mb-12 [&>header]:mb-12 lg:[&>header]:mb-16">
+      {children}
+    </main>
+  );
+}
+
+export function LandingSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="space-y-8 lg:space-y-12">
+      <PosterHeading>{title}</PosterHeading>
+      {children}
+    </section>
+  );
+}
+
+/** Steps as the buttons of an action bar, with what to do beside each. */
+export function ActionSteps({ steps }: { steps: readonly { icon: string; text: string }[] }) {
+  return (
+    <ol className="grid gap-x-10 gap-y-5 md:grid-cols-3">
+      {steps.map(({ icon, text }, i) => (
+        <li key={text} className="flex items-center gap-4">
+          <GameSlot icon={icon} size="lg" hotkey={i + 1} />
+          <p className="text-lg leading-snug font-medium text-balance">{text}</p>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export interface GearCheck {
+  /** A game icon's name on Wowhead. */
+  icon: string;
   label: string;
   severity: "CRITICAL" | "WARNING" | "NOTE";
   /** Only what the label doesn't already say. */
@@ -22,34 +58,14 @@ export function GearCheckList({ checks }: { checks: readonly GearCheck[] }) {
   return (
     <ul className="divide-y divide-border border-y border-border">
       {checks.map((c) => (
-        <li key={c.label} className="space-y-0.5 py-3">
-          <div className="flex items-baseline justify-between gap-x-3">
-            <span className="font-medium">{c.label}</span>
-            <span className={`text-sm font-medium ${SEVERITY[c.severity].text}`}>{SEVERITY[c.severity].label}</span>
-          </div>
-          {c.detail && <p className="text-sm leading-relaxed text-muted-foreground">{c.detail}</p>}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-export interface CheckCard {
-  /** A game icon's name on Wowhead. */
-  icon: string;
-  title: string;
-  body: string;
-}
-
-export function CheckCards({ cards }: { cards: readonly CheckCard[] }) {
-  return (
-    <ul className="grid gap-x-10 gap-y-5 sm:grid-cols-2">
-      {cards.map((c) => (
-        <li key={c.title} className="flex gap-3">
-          <GameIcon name={c.icon} />
-          <div className="min-w-0 space-y-0.5">
-            <h3 className="font-medium">{c.title}</h3>
-            <p className="text-sm leading-relaxed text-muted-foreground">{c.body}</p>
+        <li key={c.label} className="flex items-start gap-4 py-5">
+          <GameSlot icon={c.icon} />
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex items-baseline justify-between gap-x-4">
+              <span className="text-lg leading-snug font-medium text-balance">{c.label}</span>
+              <span className={`text-sm font-medium ${SEVERITY[c.severity].text}`}>{SEVERITY[c.severity].label}</span>
+            </div>
+            {c.detail && <p className="leading-relaxed text-muted-foreground">{c.detail}</p>}
           </div>
         </li>
       ))}
@@ -78,23 +94,20 @@ export function FaqSection({ items }: { items: readonly FaqItem[] }) {
     })),
   };
   return (
-    <section className="space-y-4">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
-      <h2 className="text-xl font-semibold tracking-tight">Questions</h2>
+    <section className="grid gap-x-16 gap-y-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <PosterHeading>Questions</PosterHeading>
       <div className="divide-y divide-border border-y border-border">
         {items.map((f) => (
           <details key={f.q} className="group">
-            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 py-2 [&::-webkit-details-marker]:hidden">
-              <h3 className="font-medium">{f.q}</h3>
+            <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 py-4 [&::-webkit-details-marker]:hidden">
+              <h3 className="text-lg leading-snug font-medium">{f.q}</h3>
               <ChevronRight
                 aria-hidden
-                className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90"
+                className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-90"
               />
             </summary>
-            <p className="max-w-measure pb-4 leading-relaxed text-muted-foreground">{f.a}</p>
+            <p className="max-w-measure pt-1 pb-6 leading-relaxed text-muted-foreground">{f.a}</p>
           </details>
         ))}
       </div>
@@ -102,12 +115,13 @@ export function FaqSection({ items }: { items: readonly FaqItem[] }) {
   );
 }
 
-export function RelatedLinks({ links }: { links: readonly { href: string; label: string }[] }) {
+export function RelatedLinks({ links }: { links: readonly { href: string; label: string; icon: string }[] }) {
   return (
-    <nav aria-label="Related pages" className="flex flex-wrap gap-x-6 border-t border-border pt-6">
-      {links.map(({ href, label }) => (
-        <Link key={href} href={href} className="link inline-flex min-h-11 items-center">
-          {label}
+    <nav aria-label="Related pages" className="grid gap-x-10 border-t border-border pt-6 sm:grid-cols-2">
+      {links.map(({ href, label, icon }) => (
+        <Link key={href} href={href} className="group flex min-h-16 items-center gap-4 py-2 font-medium">
+          <GameSlot icon={icon} />
+          <span className="underline-offset-4 group-hover:underline">{label}</span>
         </Link>
       ))}
     </nav>
@@ -124,10 +138,5 @@ export function BreadcrumbJsonLd({ name, path }: { name: string; path: string })
       { "@type": "ListItem", position: 2, name, item: `https://parseforge.gg${path}` },
     ],
   };
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-    />
-  );
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />;
 }

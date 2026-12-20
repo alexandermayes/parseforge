@@ -1,17 +1,24 @@
 import AdSlot from "@/app/components/AdSlot";
 import {
+  ActionSteps,
   BreadcrumbJsonLd,
-  CheckCards,
   FaqSection,
   GearCheckList,
+  LandingPage,
+  LandingSection,
   RelatedLinks,
-  type CheckCard,
   type FaqItem,
   type GearCheck,
 } from "@/app/components/AuditSections";
+import BentoPanel from "@/app/components/BentoPanel";
+import { BuffsFigure, PullsFigure, TalentsFigure, WaysFigure } from "@/app/components/CheckFigures";
+import DemoReportLink from "@/app/components/DemoReportLink";
+import FindingStage, { RaidFrames } from "@/app/components/FindingStage";
+import GameSlot from "@/app/components/GameSlot";
 import GearSlots from "@/app/components/GearSlots";
-import HowItWorks from "@/app/components/HowItWorks";
+import PosterHeading from "@/app/components/PosterHeading";
 import ReportUrlForm from "@/app/components/ReportUrlForm";
+import { DEMO_AUDIT } from "@/lib/demo-audit";
 import { pageMetadata } from "@/lib/page-metadata";
 
 // Dedicated landing page for `tbc audit` search intent. GSC (Jul 2026) shows
@@ -31,38 +38,32 @@ export const metadata = pageMetadata({
     "Paste a Warcraft Logs URL to audit your whole TBC raid for missing enchants, gems, flasks, food, weapon oils, and raid buffs.",
 });
 
+const STEPS = [
+  { icon: "inv_letter_15", text: "Paste your log" },
+  { icon: "inv_misc_spyglass_03", text: "See who's missing what" },
+  { icon: "inv_misc_horn_01", text: "Tell them before the next pull" },
+];
+
 const GEAR_CHECKS: GearCheck[] = [
-  { label: "Missing enchants", severity: "CRITICAL" },
-  { label: "Empty gem sockets", severity: "WARNING" },
-  { label: "Wrong gem type", severity: "WARNING", detail: "Spell power in a warrior's gear, say." },
+  { icon: "trade_engraving", label: "Missing enchants", severity: "CRITICAL" },
+  { icon: "inventoryslot_empty", label: "Empty gem sockets", severity: "WARNING" },
   {
+    icon: "inv_jewelcrafting_livingruby_03",
+    label: "Wrong gem type",
+    severity: "WARNING",
+    detail: "Spell power on a warrior, say.",
+  },
+  {
+    icon: "inv_stone_sharpeningstone_07",
     label: "Missing weapon oil or sharpening stone",
     severity: "NOTE",
     detail: "Wizard Oil, Mana Oil, Adamantite and Fel Sharpening Stones.",
   },
-  { label: "Under-leveled items", severity: "NOTE", detail: "Well below the rest of that raider's gear." },
-];
-
-const CONSUMABLE_CHECKS: CheckCard[] = [
   {
-    icon: "inv_alchemy_endlessflask_06",
-    title: "Flasks & elixirs",
-    body: "A flask, or a battle and a guardian elixir. One half of the pair gets flagged.",
-  },
-  {
-    icon: "inv_misc_food_64",
-    title: "Food buffs & scrolls",
-    body: "Checked on every pull, so you can see who ate once and never again.",
-  },
-  {
-    icon: "spell_holy_wordfortitude",
-    title: "Raid buffs",
-    body: "Blessings, Fortitude and the rest, by role. Salvation on a tank gets called out.",
-  },
-  {
-    icon: "inv_misc_book_11",
-    title: "Talent builds",
-    body: "Anyone who pulled without all 61 points spent.",
+    // Worn Shortsword, the one a warrior starts with.
+    icon: "inv_sword_04",
+    label: "Under-leveled items",
+    severity: "NOTE",
   },
 ];
 
@@ -93,62 +94,126 @@ const FAQ: FaqItem[] = [
   },
 ];
 
+const enchantsMissing = DEMO_AUDIT.raid.filter((r) => r.missing > 0).length;
+
 export default function TbcAuditPage() {
   return (
-    <main className="mx-auto max-w-3xl space-y-14 py-10 sm:py-14">
+    <LandingPage>
       <BreadcrumbJsonLd name="TBC Raid Audit" path="/tbc-audit" />
 
-      <header className="space-y-5">
-        <h1 className="text-3xl font-semibold tracking-tight text-balance">
+      <header className="space-y-8">
+        <PosterHeading as="h1" size="poster">
           WoW TBC Raid Audit
-        </h1>
-        <p className="max-w-measure text-lg leading-relaxed text-muted-foreground">
-          Paste a log and see who in your raid is missing enchants, gems, flasks, food or buffs.
-        </p>
-        <ReportUrlForm destination="audit" />
+        </PosterHeading>
+        <div className="max-w-3xl space-y-6">
+          <p className="max-w-measure text-lg leading-relaxed text-muted-foreground">
+            See who in your raid is missing enchants, gems, flasks, food or buffs.
+          </p>
+          <ReportUrlForm destination="audit" />
+        </div>
       </header>
 
-      <section className="space-y-5">
-        <h2 className="text-xl font-semibold tracking-tight">
-          How to audit your TBC raid
-        </h2>
-        <HowItWorks kind="audit" />
-      </section>
+      <FindingStage
+        label="An example audit"
+        value={String(enchantsMissing)}
+        unit={`of ${DEMO_AUDIT.raid.length} raiders`}
+        finding="were missing an enchant."
+        source="On a real kill of The Lurker Below."
+        picture={<RaidFrames raid={DEMO_AUDIT.raid} />}
+      >
+        <ul className="space-y-3">
+          <li className="flex items-center gap-3">
+            <GameSlot icon="inv_potion_117" size="sm" />
+            {DEMO_AUDIT.noFlask} had neither a flask nor both elixirs
+          </li>
+          <li className="flex items-center gap-3">
+            <GameSlot icon="inv_misc_food_60" size="sm" />
+            {DEMO_AUDIT.noFood} hadn&apos;t eaten
+          </li>
+        </ul>
+        <DemoReportLink tab="cla" placement="stage">
+          Open this audit
+        </DemoReportLink>
+      </FindingStage>
 
-      <section className="space-y-5">
-        <div className="space-y-1">
-          <h2 className="text-xl font-semibold tracking-tight">
-            Gear checks
-          </h2>
-          <p className="text-muted-foreground">What each raider wore on the pull, straight from the combat log.</p>
-        </div>
-        <div className="grid items-start gap-6 sm:grid-cols-2">
+      <LandingSection title="How to audit your TBC raid">
+        <ActionSteps steps={STEPS} />
+      </LandingSection>
+
+      <LandingSection title="Gear checks">
+        <div className="grid items-center gap-x-16 gap-y-8 lg:grid-cols-2">
           <GearSlots gameVersion="tbc" />
           <GearCheckList checks={GEAR_CHECKS} />
         </div>
-      </section>
+      </LandingSection>
 
       <AdSlot id="tbc-audit-mid" />
 
-      <section className="space-y-5">
-        <h2 className="text-xl font-semibold tracking-tight">
-          Consumable, buff & talent checks
-        </h2>
-        <CheckCards cards={CONSUMABLE_CHECKS} />
-      </section>
+      <LandingSection title="Consumable, buff & talent checks">
+        <div className="grid gap-5 lg:grid-cols-2">
+          <BentoPanel as="h3" title="Flasks & elixirs">
+            <WaysFigure
+              rows={[
+                { icons: ["inv_potion_117"], label: "A flask", mark: "good" },
+                { icons: ["inv_potion_127", "inv_potion_155"], label: "Battle and guardian elixirs", mark: "good" },
+                { icons: ["inv_potion_127", null], label: "Just one elixir", mark: "bad" },
+              ]}
+            />
+          </BentoPanel>
+          <BentoPanel as="h3" title="Food buffs & scrolls">
+            <div className="space-y-5">
+              <PullsFigure icon="inv_misc_food_60" />
+              <p className="text-muted-foreground">Checked on every pull, not just the first.</p>
+            </div>
+          </BentoPanel>
+          <BentoPanel as="h3" title="Raid buffs">
+            <BuffsFigure
+              buffs={[
+                { icon: "spell_holy_wordfortitude", name: "Fortitude", note: "Everyone", mark: "good" },
+                { icon: "spell_magic_magearmor", name: "Blessings", note: "By role", mark: "good" },
+                { icon: "spell_holy_sealofsalvation", name: "Salvation on a tank", note: "Called out", mark: "bad" },
+              ]}
+            />
+          </BentoPanel>
+          <BentoPanel as="h3" title="Talent builds">
+            <div className="space-y-5">
+              <TalentsFigure
+                builds={[
+                  {
+                    talents: [
+                      { icon: "ability_hunter_beasttaming", name: "Beast Mastery", points: "41" },
+                      { icon: "ability_marksmanship", name: "Marksmanship", points: "19", short: true },
+                      { icon: "ability_hunter_swiftstrike", name: "Survival", points: "0" },
+                    ],
+                  },
+                ]}
+              />
+              <p className="text-muted-foreground">One point still unspent.</p>
+            </div>
+          </BentoPanel>
+        </div>
+      </LandingSection>
 
       <FaqSection items={FAQ} />
 
       <RelatedLinks
         links={[
-          { href: "/wow-forever", label: "WoW Forever log analyzer" },
-          { href: "/guides/raid-preparation-checklist", label: "Raid preparation checklist" },
-          { href: "/guides/how-to-analyze-wow-classic-logs", label: "How to analyze your logs" },
-          { href: "/guides/improve-dps-wow-classic", label: "How to improve your DPS in WoW Classic" },
+          { href: "/wow-forever", label: "WoW Forever log analyzer", icon: "inv_misc_head_dragon_01" },
+          {
+            href: "/guides/raid-preparation-checklist",
+            label: "Raid preparation checklist",
+            icon: "inv_misc_bag_10",
+          },
+          { href: "/guides/how-to-analyze-wow-classic-logs", label: "How to analyze your logs", icon: "inv_scroll_07" },
+          {
+            href: "/guides/improve-dps-wow-classic",
+            label: "How to improve your DPS in WoW Classic",
+            icon: "spell_fire_flamebolt",
+          },
         ]}
       />
 
       <AdSlot id="tbc-audit-end" />
-    </main>
+    </LandingPage>
   );
 }
