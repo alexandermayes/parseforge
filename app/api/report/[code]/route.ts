@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { wclQuery, WCLError } from "@/lib/wcl-client";
-import { REPORT_META_QUERY } from "@/lib/wcl-queries";
+import { REPORT_META_QUERY, reportMetaVariables } from "@/lib/wcl-queries";
 import { errorResponse, isValidReportCode } from "@/lib/api-utils";
 import { checkCallerRateLimit } from "@/lib/rate-limit";
 import { mapReportMeta } from "@/lib/report-meta";
@@ -22,7 +22,7 @@ export async function GET(
   try {
     const data = await wclQuery<{ reportData: { report: WCLReportData } }>(
       REPORT_META_QUERY,
-      { code }
+      reportMetaVariables(code),
     );
 
     const report = data.reportData.report;

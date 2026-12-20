@@ -13,6 +13,7 @@
     "seo-invariants": "node scripts/seo-invariants.mjs",
     "protected-elements": "node scripts/protected-elements.mjs",
     "record-fixtures": "node scripts/record-wcl-fixtures.mjs",
+    "check-wcl-live": "vitest run --config vitest.live.config.ts",
     "regen-game-data": "node scripts/regen-game-data.mjs"
   },
   "dependencies": {

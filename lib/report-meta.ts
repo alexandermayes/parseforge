@@ -2,13 +2,14 @@ import { cache } from "react";
 import { after, connection } from "next/server";
 import { headers } from "next/headers";
 import { wclQuery, WCLError } from "@/lib/wcl-client";
-import { REPORT_META_QUERY } from "@/lib/wcl-queries";
+import { REPORT_META_QUERY, reportMetaVariables } from "@/lib/wcl-queries";
 import { isValidReportCode } from "@/lib/api-utils";
 import { recordRecentReport } from "@/lib/kv-cache";
 import { maybeAnnounceReport } from "@/lib/discord-announce";
 import { classifyUserAgent } from "@/lib/crawler-ua";
 import { logEvent } from "@/lib/observability";
 import { getGameVersion, reportGameVersion } from "@/lib/game-versions";
+import { guildPath, makeGuildRef } from "@/lib/guild-links";
 import type { WCLReportData, ReportMeta } from "@/lib/wcl-types";
 
 /**
@@ -18,12 +19,18 @@ import type { WCLReportData, ReportMeta } from "@/lib/wcl-types";
  */
 export function mapReportMeta(report: WCLReportData): ReportMeta {
   const gameVersion = reportGameVersion(report);
+  const guild = report.guild;
+  const guildRef = guild && makeGuildRef(guild.server.region.compactName, guild.server.slug, guild.name);
   return {
     title: report.title,
     owner: report.owner?.name ?? "Unknown",
     // Dungeon-only logs have no zone; name the game rather than say "Unknown".
     zone: report.zone?.name ?? getGameVersion(gameVersion).label,
     gameVersion,
+    ...(guild &&
+      guildRef && {
+        guild: { name: guild.name, path: guildPath(guildRef, gameVersion === "forever" ? "forever" : null) },
+      }),
     fights: report.fights
       .filter((f) => f.encounterID > 0)
       .map((f) => ({
@@ -83,7 +90,7 @@ export const getReportMeta = cache(
     try {
       const data = await wclQuery<{ reportData: { report: WCLReportData | null } }>(
         REPORT_META_QUERY,
-        { code },
+        reportMetaVariables(code),
       );
       const report = data.reportData.report;
       if (!report) return { status: "not_found" };

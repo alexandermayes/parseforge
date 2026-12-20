@@ -27,6 +27,8 @@ export const ART = {
   weapon: "inv_stone_sharpeningstone_01",
   deaths: "ability_creature_cursed_02",
   kills: "inv_misc_head_dragon_01",
+  /** A guild, by the tabard its raiders wear. */
+  guild: "inv_shirt_guildtabard_01",
 } as const;
 
 const BUFF_ICONS: Record<string, string> = {

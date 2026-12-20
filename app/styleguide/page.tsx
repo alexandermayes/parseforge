@@ -10,6 +10,8 @@ import ExampleStage from "@/app/components/ExampleStage";
 import FindingStage, { RaidFrames } from "@/app/components/FindingStage";
 import GameSlot from "@/app/components/GameSlot";
 import GearSlots from "@/app/components/GearSlots";
+import GuildSearchForm from "@/app/components/GuildSearchForm";
+import { RaidNightList, RaidNightStage } from "@/app/components/RaidNights";
 import ForgeHammer from "@/app/components/ForgeHammer";
 import GradeStamp from "@/app/components/GradeStamp";
 import { TooltipFigure, UptimeFigure } from "@/app/components/GuideFigures";
@@ -25,6 +27,8 @@ import { Button } from "@/components/ui/button";
 import { CLASS_COLORS, classColor, type PerformanceGrade } from "@/lib/constants";
 import { DEMO_AUDIT } from "@/lib/demo-audit";
 import { GAME_PAGES } from "@/lib/games";
+import type { RaidNight } from "@/lib/raid-nights";
+import { DEMO_REPORT } from "@/lib/demo-report";
 import { LOG_GUIDE_ICONS } from "@/lib/guides";
 import { cn, spacedName } from "@/lib/utils";
 import { ControlSpecimens, MotionSpecimens, SectionBar } from "./Specimens";
@@ -106,6 +110,46 @@ const REWRITES = [
   {
     before: "Too many requests — please wait a moment and try again.",
     after: "Too many requests. Wait a moment and try again.",
+  },
+];
+
+// Three nights to draw the parts with: the counts are made up, so no one's name is
+// on them, and every link opens the example report.
+const SSC = { zone: "SSC / TK", title: "SSC / TK", gameVersion: "tbc", owner: "", code: DEMO_REPORT.code } as const;
+const SAMPLE_NIGHTS: RaidNight[] = [
+  {
+    startTime: 1788137880188,
+    endTime: 1788137880188 + 11_520_000,
+    others: [],
+    main: {
+      ...SSC,
+      startTime: 1788137880188,
+      endTime: 1788137880188 + 11_520_000,
+      pulls: 11,
+      kills: 7,
+      bosses: [
+        { encounterID: 100623, name: "Hydross the Unstable", kill: true, pulls: 2, bestPercent: null },
+        { encounterID: 100624, name: "The Lurker Below", kill: true, pulls: 1, bestPercent: null },
+        { encounterID: 100625, name: "Leotheras the Blind", kill: true, pulls: 3, bestPercent: null },
+        { encounterID: 100626, name: "Fathom-Lord Karathress", kill: true, pulls: 1, bestPercent: null },
+        { encounterID: 100730, name: "Al'ar", kill: true, pulls: 1, bestPercent: null },
+        { encounterID: 100731, name: "Void Reaver", kill: true, pulls: 1, bestPercent: null },
+        { encounterID: 100732, name: "High Astromancer Solarian", kill: true, pulls: 1, bestPercent: null },
+        { encounterID: 100627, name: "Morogrim Tidewalker", kill: false, pulls: 1, bestPercent: 38.4 },
+      ],
+    },
+  },
+  {
+    startTime: 1787705257101,
+    endTime: 1787705257101 + 9_900_000,
+    others: [],
+    main: { ...SSC, startTime: 1787705257101, endTime: 1787705257101 + 9_900_000, pulls: 9, kills: 6, bosses: [] },
+  },
+  {
+    startTime: 1787360519960,
+    endTime: 1787360519960 + 5_400_000,
+    others: [],
+    main: { ...SSC, startTime: 1787360519960, endTime: 1787360519960 + 5_400_000, pulls: 6, kills: 0, bosses: [] },
   },
 ];
 
@@ -281,6 +325,16 @@ export default function StyleguidePage() {
         <BentoPanel as="h3" title="Which class is it?">
           <ClassNames />
         </BentoPanel>
+      </Section>
+
+      <Section
+        id="guild"
+        title="A guild, night by night"
+        rule="The newest raid night is the stage, lit in gold once something died. Every night opens its busiest log, with the others beside it."
+      >
+        <GuildSearchForm />
+        <RaidNightStage night={SAMPLE_NIGHTS[0]} />
+        <RaidNightList nights={SAMPLE_NIGHTS.slice(1)} />
       </Section>
 
       <Section

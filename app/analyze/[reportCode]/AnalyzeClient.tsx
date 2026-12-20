@@ -256,6 +256,20 @@ export default function AnalyzeClient({
             <span className="truncate">
               {getGameVersion(report.gameVersion).label} &middot; {report.zone} &middot; by {report.owner}
             </span>
+            {/* An anonymous log hides who raided, so it doesn't say whose guild it was either. */}
+            {report.guild && !reportCode.startsWith("a:") && (
+              <>
+                <span aria-hidden>&middot;</span>
+                <Link
+                  href={report.guild.path}
+                  prefetch={false}
+                  onClick={() => posthog.capture("guild_link_clicked", { place: "report_header", report_code: reportCode })}
+                  className="max-w-[40%] min-w-0 truncate underline underline-offset-2 hover:text-foreground"
+                >
+                  {report.guild.name}
+                </Link>
+              </>
+            )}
             <span aria-hidden>&middot;</span>
             <a
               href={buildLogsUrl(report.gameVersion, reportCode)}

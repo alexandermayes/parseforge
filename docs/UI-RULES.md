@@ -15,6 +15,7 @@ it. Why it looks the way it does is in `REDESIGN-SPEC.md`.
 | Raid | Who do I need to talk to? Awards, then the least prepared, the roster, deaths, healers and buffs. |
 | Buff & gear audit | How many raiders have something to fix, and who, on this pull or across the boss kills? |
 | Home, TBC audit, WoW Forever | Where do I paste my link? |
+| Guild | Which night do I open? The last raid night first, then the ones before it. |
 
 The player result puts the number, the comparison and "Fix this first" in one box: side by side from `lg`,
 stacked below it. The fix comes from `lib/next-action.ts`, which picks from the engine's suggestions and never
@@ -46,6 +47,8 @@ The name of the raider, the boss or the audit is there before the result is, and
 | A list of abilities, buffs or talents against top players | `ComparisonRow` in a `COMPARISON_LIST` | Icon, name, both figures, both bars. Greyed out when the raider doesn't have it. |
 | Change since the last report | `Delta` | Green for better and red for worse, always with its sign. |
 | The sections inside a tab | `TabsList` with `variant="bar"` | An action bar with a word under every slot. They all fit on a phone. |
+| Find a guild | `GuildSearchForm` | A name with its realm, or a link to the guild or any of its logs, so nobody has to spell the realm. The error sits under the field to fix. |
+| A guild's raid nights | `RaidNightStage`, then `RaidNightList` | The newest night on the stage, lit in gold once something died. Every night opens its busiest log, and the other logs of that night sit beside it. Public logs only. |
 | A report link field | `ReportUrlForm` | The label stays, the text survives an error, and the example is one the parser accepts. |
 | An explanation that helps but isn't needed | `Hint` | Hover, focus or tap. Never hides a problem, a fix or an error. |
 | A game icon | `GameSlot` | An action button or a bag slot, gold when pointed at, done or picked out. `hotkey` numbers a step, `count` a stack, `quality` frames an item, `dim` is for what isn't there, `cooldown` for what is loading. Decoration: the words next to it carry the meaning. |
