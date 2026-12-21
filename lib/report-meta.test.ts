@@ -30,6 +30,7 @@ const { serverMock, kvCacheMock, discordMock, wclClientMock, headersMock, observ
       },
       kvCacheMock: {
         recordRecentReport: vi.fn<(code: string, timestamp: number) => Promise<void>>(),
+        forgetRecentReport: vi.fn<(code: string) => Promise<void>>(),
       },
       discordMock: {
         maybeAnnounceReport: vi.fn<(code: string, report: WCLReportData) => Promise<void>>(),
@@ -185,6 +186,20 @@ describe("getReportMeta", () => {
     const rateLimitedResult = await getReportMeta("RATELIMITCODE");
     expect(rateLimitedResult.status).toBe("error");
     expect(serverMock.after).not.toHaveBeenCalled();
+  });
+
+  it("opens a raid without a boss kill, but takes it off the sitemap and the homepage", async () => {
+    const fights = [
+      makeFight({ id: 1, name: "Trash", encounterID: 0, kill: true }),
+      makeFight({ id: 2, name: "Test Boss", encounterID: 100, kill: false }),
+    ];
+    wclClientMock.wclQuery.mockResolvedValueOnce({ reportData: { report: makeReport({ fights }) } });
+
+    const result = await getReportMeta("WIPESONLY0001");
+
+    expect(result.status).toBe("ok");
+    expect(kvCacheMock.recordRecentReport).not.toHaveBeenCalled();
+    expect(kvCacheMock.forgetRecentReport).toHaveBeenCalledExactlyOnceWith("WIPESONLY0001");
   });
 
   it("opens an anonymous report but never lists it in the sitemap or on the homepage", async () => {
