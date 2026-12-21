@@ -4,6 +4,7 @@ import { Check, X } from "lucide-react";
 import BentoPanel from "@/app/components/BentoPanel";
 import { BuffsFigure, PullsFigure, TalentsFigure, WaysFigure } from "@/app/components/CheckFigures";
 import ComparisonBar from "@/app/components/ComparisonBar";
+import ComparisonRow, { COMPARISON_LIST } from "@/app/components/ComparisonRow";
 import DemoReportLink from "@/app/components/DemoReportLink";
 import ExampleStage from "@/app/components/ExampleStage";
 import FindingStage, { RaidFrames } from "@/app/components/FindingStage";
@@ -13,8 +14,10 @@ import ForgeHammer from "@/app/components/ForgeHammer";
 import GradeStamp from "@/app/components/GradeStamp";
 import { TooltipFigure, UptimeFigure } from "@/app/components/GuideFigures";
 import HomePanels from "@/app/components/HomePanels";
+import PlayerStage from "@/app/components/PlayerStage";
 import PosterHeading from "@/app/components/PosterHeading";
 import ProofCapsule from "@/app/components/ProofCapsule";
+import RaidStage from "@/app/components/RaidStage";
 import Stage from "@/app/components/Stage";
 import StatHero from "@/app/components/StatHero";
 import { displayFont } from "@/app/fonts";
@@ -24,7 +27,7 @@ import { DEMO_AUDIT } from "@/lib/demo-audit";
 import { GAME_PAGES } from "@/lib/games";
 import { LOG_GUIDE_ICONS } from "@/lib/guides";
 import { cn, spacedName } from "@/lib/utils";
-import { ControlSpecimens, MotionSpecimens } from "./Specimens";
+import { ControlSpecimens, MotionSpecimens, SectionBar } from "./Specimens";
 
 // A working page for whoever builds the next screen, not one for search: no
 // canonical, no share card, and left out of app/sitemap.ts.
@@ -69,6 +72,19 @@ const COLOURS: { title: string; rule: string; tokens: string[] }[] = [
     rule: "The game's item colors, for Warcraft Logs' ranking only.",
     tokens: ["--tier-artifact", "--tier-legendary", "--tier-epic", "--tier-rare", "--tier-uncommon", "--tier-common"],
   },
+  {
+    title: "Item quality",
+    rule: "The frame around an item, and nothing else.",
+    tokens: ["--quality-legendary", "--quality-epic", "--quality-rare", "--quality-uncommon"],
+  },
+];
+
+// Samkin's damage on the example pull, against the top players'.
+const SHARES = [
+  { icon: "ability_whirlwind", name: "Auto Shot", you: 51.1, them: 28.8 },
+  { icon: "ability_hunter_steadyshot", name: "Steady Shot", you: 47.7, them: 17.1 },
+  { icon: "ability_hunter_quickshot", name: "Serpent Sting", you: 1.2, them: 0.2 },
+  { icon: "ability_meleedamage", name: "Raptor Strike", you: 0, them: 7.1 },
 ];
 
 const PLAIN_TYPE = [
@@ -157,15 +173,13 @@ export default function StyleguidePage() {
         title="The stage"
         rule="One per screen, for the result the screen is about. It stays dark in both themes, lit by the raider's class."
       >
-        <Stage glow={classColor("Hunter")} aria-labelledby="stage-example">
+        <PlayerStage
+          raider={{ name: "Samkin", type: "Hunter", icon: "Hunter-BeastMastery" }}
+          fight={{ id: 23, name: "The Lurker Below", kill: true, bossPercentage: 0, duration: 346_000 }}
+          itemLevel={120}
+        >
           <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <div className="space-y-6">
-              <div className="space-y-2">
-                <PosterHeading as="h3" id="stage-example">
-                  <span style={{ color: classColor("Hunter") }}>Samkin</span>
-                </PosterHeading>
-                <p className="text-stage-muted">Hunter, The Lurker Below, pull 3. Kill in 5:46.</p>
-              </div>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-6 sm:gap-x-10">
                 <StatHero value="439" unit="DPS" />
                 <div className="flex flex-col items-center gap-3 max-sm:w-min">
@@ -190,7 +204,13 @@ export default function StyleguidePage() {
               </div>
             </div>
           </div>
-        </Stage>
+        </PlayerStage>
+        <RaidStage
+          fight={{ name: "Hydross the Unstable", kill: false, bossPercentage: 66.9, duration: 144_000 }}
+          facts="2 tanks, 5 healers"
+        >
+          <p className="text-stage-muted">A wipe has no light. A kill is lit in gold.</p>
+        </RaidStage>
         <Stage aria-label="A long number on the stage">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-6 sm:gap-x-10">
             <StatHero value="12,345" unit="HPS" />
@@ -309,6 +329,45 @@ export default function StyleguidePage() {
             <GearSlots gameVersion="forever" newSlots={[1]} />
           </div>
         </div>
+        <div className="space-y-5">
+          <div className="space-y-1">
+            <h3 className="text-heading">Sections are an action bar</h3>
+            <p className="text-sm text-muted-foreground">
+              TabsList, variant bar. The open one is gold, and every one has its word.
+            </p>
+          </div>
+          <SectionBar />
+        </div>
+        <div className="space-y-5">
+          <div className="space-y-1">
+            <h3 className="text-heading">What a frame says</h3>
+            <p className="text-sm text-muted-foreground">
+              An item wears its quality. Grey is for what a raider doesn&apos;t have.
+            </p>
+          </div>
+          <ul className="flex flex-wrap gap-x-8 gap-y-4 text-sm">
+            {(
+              [
+                { icon: "inv_gauntlets_25", text: "Epic gloves", quality: "epic" },
+                { icon: "inv_helmet_19", text: "Rare helm", quality: "rare" },
+                { icon: "ability_warrior_battleshout", text: "No Battle Shout", dim: true },
+                { icon: "trade_blacksmithing", text: "Loading", cooldown: true },
+              ] as const
+            ).map(({ text, ...slot }) => (
+              <li key={text} className="flex items-center gap-3">
+                <GameSlot {...slot} />
+                {text}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <BentoPanel as="h3" title="Share of damage">
+          <ul className={COMPARISON_LIST}>
+            {SHARES.map(({ name, you, them, icon }) => (
+              <ComparisonRow key={name} icon={icon} name={name} you={you} them={them} dim={you === 0} />
+            ))}
+          </ul>
+        </BentoPanel>
         <div className="grid gap-5 md:grid-cols-2">
           <BentoPanel as="h3" title="What counts">
             <WaysFigure

@@ -47,8 +47,7 @@ export default function ScrollTable({
 }
 
 /** Header cells: stay in view while the rows scroll. */
-export const STICKY_HEAD =
-  "sticky top-0 z-20 bg-surface-2 group-data-[contained]/scroll:top-0 xl:top-(--header-height)";
+export const STICKY_HEAD = "sticky top-0 z-20 bg-surface-2 group-data-[contained]/scroll:top-0 xl:top-(--sticky-top)";
 
 /** The first column, which says whose row it is. Opaque, so cells pass under it. */
 export const STICKY_COLUMN = "sticky left-0 z-10 bg-surface-1 group-hover/row:bg-surface-2";

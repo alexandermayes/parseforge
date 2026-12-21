@@ -13,7 +13,10 @@ import LogGuide from "@/app/guides/how-to-analyze-wow-classic-logs/page";
 import BentoPanel from "./BentoPanel";
 import GameSlot from "./GameSlot";
 import GradeStamp from "./GradeStamp";
+import PlayerStage from "./PlayerStage";
 import PosterHeading from "./PosterHeading";
+import RaidStage from "./RaidStage";
+import RollingStat from "./RollingStat";
 import Stage from "./Stage";
 import StatHero from "./StatHero";
 
@@ -94,12 +97,48 @@ describe("BentoPanel", () => {
   });
 });
 
+describe("RollingStat", () => {
+  it("has the real number in the HTML the first time", () => {
+    const html = renderToStaticMarkup(createElement(RollingStat, { value: 3304, from: null, unit: "DPS" }));
+    expect(html.replace(/<[^>]+>/g, "")).toBe("3,304 DPS");
+  });
+});
+
+describe("a stage before its result", () => {
+  const fight = { id: 23, name: "The Lurker Below", kill: true, bossPercentage: 0, duration: 346_000 };
+
+  it("already says whose it is, in capitals, and which pull", () => {
+    const raider = { name: "Samkin", type: "Hunter", icon: "Hunter-BeastMastery" };
+    const html = renderToStaticMarkup(
+      createElement(PlayerStage, { raider, fight } as ComponentProps<typeof PlayerStage>),
+    );
+    for (const part of ["Samkin", "Beast Mastery Hunter", "The Lurker Below", "5:46"]) expect(html).toContain(part);
+  });
+
+  it("lights a kill and not a wipe", () => {
+    const stage = (kill: boolean) =>
+      renderToStaticMarkup(createElement(RaidStage, { fight: { ...fight, kill, bossPercentage: kill ? 0 : 7.2 } }));
+    expect(stage(true)).toContain("--stage-glow");
+    expect(stage(false)).not.toContain("--stage-glow");
+    expect(stage(false)).toContain("Wipe at 7.2%");
+  });
+});
+
 describe("GameSlot", () => {
   it("is decoration, because an icon's name means nothing out loud", () => {
     const html = renderToStaticMarkup(createElement(GameSlot, { icon: "inv_scroll_07", hotkey: 3 }));
     expect(html).toMatch(/^<span aria-hidden="true"/);
     expect(html).toContain('alt=""');
     expect(html).toContain("/large/inv_scroll_07.jpg");
+  });
+
+  it("carries its state where the stylesheet looks for it, and nothing when it has none", () => {
+    const slot = (props: Partial<ComponentProps<typeof GameSlot>>) =>
+      renderToStaticMarkup(createElement(GameSlot, { icon: "inv_helmet_19", ...props }));
+    expect(slot({ quality: "rare" })).toContain('data-quality="rare"');
+    expect(slot({ dim: true })).toContain("data-dim");
+    expect(slot({ cooldown: true })).toContain("data-cooldown");
+    expect(slot({})).not.toMatch(/data-(quality|dim|cooldown|lit)/);
   });
 });
 

@@ -20,13 +20,14 @@ function Tabs({
 }
 
 // Two levels, so a reader can tell a page's main tabs from the sections inside
-// one: `line` underlines the open tab, `section` fills it and wraps instead of
-// scrolling, so no section is ever off screen on a phone.
+// one: `line` underlines the open tab. `bar` is an action bar, with a `GameSlot`
+// over each name that turns gold when its section is open. Its buttons share the
+// width, so no section is ever off screen on a phone.
 const tabsListVariants = cva("group/tabs-list flex text-sm", {
   variants: {
     variant: {
       line: "gap-1 border-b border-border",
-      section: "flex-wrap gap-1",
+      bar: "grid auto-cols-fr grid-flow-col gap-1",
     },
   },
   defaultVariants: {
@@ -60,7 +61,7 @@ function TabsTrigger({
       className={cn(
         "inline-flex items-center justify-center gap-1.5 font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 data-[state=active]:text-foreground",
         "group-data-[variant=line]/tabs-list:-mb-px group-data-[variant=line]/tabs-list:h-11 group-data-[variant=line]/tabs-list:border-b-2 group-data-[variant=line]/tabs-list:border-transparent group-data-[variant=line]/tabs-list:px-3 group-data-[variant=line]/tabs-list:data-[state=active]:border-primary",
-        "group-data-[variant=section]/tabs-list:h-9 group-data-[variant=section]/tabs-list:rounded-md group-data-[variant=section]/tabs-list:px-3 group-data-[variant=section]/tabs-list:hover:bg-surface-2 group-data-[variant=section]/tabs-list:data-[state=active]:bg-surface-3",
+        "group-data-[variant=bar]/tabs-list:flex-col group-data-[variant=bar]/tabs-list:justify-start group-data-[variant=bar]/tabs-list:rounded-md group-data-[variant=bar]/tabs-list:py-2 group-data-[variant=bar]/tabs-list:text-xs group-data-[variant=bar]/tabs-list:leading-tight group-data-[variant=bar]/tabs-list:whitespace-normal sm:group-data-[variant=bar]/tabs-list:text-sm",
         className
       )}
       {...props}

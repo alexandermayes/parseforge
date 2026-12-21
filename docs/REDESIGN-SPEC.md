@@ -132,7 +132,7 @@ Built in step 2. `docs/UI-RULES.md` and `/styleguide` now hold the rules; where 
 - **Hero number and stamp** are sized to the stage, not the window, so they stay side by side from 320px up.
 - **Four metals:** gold for S and A, silver B, bronze C, iron D. Only the S has a milled edge.
 - **Font cost:** one Archivo file, 16 KB, loaded only on pages that use a display component.
-- **Not built yet:** the tick, switch and wait motions come with the screens that need them.
+- **Tick, switch and wait** came with the report (step 6). The wait is a button on cooldown, not a hammer and a spark.
 
 ### The game layer
 
@@ -144,7 +144,8 @@ Added in step 3, on request: the structure stays, and the site looks more like i
 - **Home (step 5):** the supported games and the three panels carry slots. The live example shows the raider's class icon.
   Built. The raid panel is the pull's own awards, and the audit panel is the raid frames with a count on each.
 - **Report (step 6):** gear rows become slots framed in the item's quality, with Wowhead's tooltip on hover as today. Casts
-  and buffs show their icons. The boss's icon sits beside the pull.
+  and buffs show their icons. The boss's icon sits beside the pull. Built, with the dungeon journal's portrait for the
+  boss, and the report's sections as action bars.
 
 Icons load from Wowhead's server, as they already did. None of Blizzard's art is copied into this repo.
 
@@ -181,10 +182,12 @@ Icons load from Wowhead's server, as they already did. None of Blizzard's art is
 - **Detail tabs: seven become three.** Damage (DPS, Abilities), Setup (Gear, Talents, Buffs),
   Rotation (Casts, Timeline). Check `tab_switched` counts in PostHog before merging; a tab that
   is rarely opened is a candidate for folding in, one that is heavily used keeps its own place.
+  **Built as five:** Damage, Gear, Talents, Buffs, Casts. Gear, Talents and Buffs were each opened by almost as many
+  people as Casts, so they keep their own place. The timeline sits under the casts. Old links still open the right one.
 - **Raid tab:** the awards panel stays at the top (`awards-panel`, `awards-preview`,
   `share-awards` kept), followed by a short "talk to these three" summary, then the full table.
 - **Ad slot:** `analyze-mid` moves below the verdict and collapses when AdSense reports
-  `unfilled`. It never sits between a picker and an answer.
+  `unfilled`. It never sits between a picker and an answer. Not part of step 6: see step 0b.
 - **Feedback line** at the foot of every report: "Looks wrong? Tell us in Discord."
 
 ### Discord entry points
@@ -385,15 +388,15 @@ the order of steps 3 to 6.
 
 | Step | Scope | Depends on |
 | --- | --- | --- |
-| 0a | Discord entry points (section 5). Fits Phase 5. Built, and merged into `feat/forge-home`. | Nothing |
+| 0a | Discord entry points (section 5). Fits Phase 5. Live. | Nothing |
 | 0b | Move and collapse `analyze-mid`. Built on `claude/charming-gagarin-7254ca`, not merged. | Nothing |
 | 1 | Three comps of home and the player stage, one per direction; choose one. Done: Forge poster. | This spec |
-| 2 | Foundations: fonts, tokens, `Stage`, `StatHero`, `GradeStamp`, `BentoPanel`, `/styleguide`, UI-RULES rewrite, the skill. Built on `feat/forge-foundations`, not merged. | Step 1 |
-| 3 | Lowest-traffic routes: privacy, terms, guides chrome. Also the game layer and the writing rules, with a copy pass over the whole site. Built on `feat/forge-guides-legal`. | Step 2 |
-| 4 | Landing pages: WoW Forever, TBC audit. Built on `feat/forge-guides-legal`. | Step 3 |
-| 5 | Home, nav, footer. The name in the new face in the header, the footer and on share images. Built on `feat/forge-home`. | Step 3 |
-| 6 | Report: player stage, then raid, then audit | Step 5 |
-| 7 | The logo's hammer, Discord art. The share images are done, on `feat/forge-home`. | Step 1 for the choice, step 5 to ship |
+| 2 | Foundations: fonts, tokens, `Stage`, `StatHero`, `GradeStamp`, `BentoPanel`, `/styleguide`, UI-RULES rewrite, the skill. Live. | Step 1 |
+| 3 | Lowest-traffic routes: privacy, terms, guides chrome. Also the game layer and the writing rules, with a copy pass over the whole site. Live. | Step 2 |
+| 4 | Landing pages: WoW Forever, TBC audit. Live. | Step 3 |
+| 5 | Home, nav, footer. The name in the new face in the header, the footer and on share images. Live. | Step 3 |
+| 6 | Report: player stage, then raid, then audit. Built on `feat/forge-report`. | Step 5 |
+| 7 | The logo's hammer, Discord art. The share images are live. | Step 1 for the choice, step 5 to ship |
 
 The roadmap lists Phase 7 as depending on Phases 1, 4 and 6. Steps 0a and 0b do not touch the
 redesign and can ship now. Steps 1 and 2 change no public route.
@@ -413,6 +416,6 @@ Capture each of these before step 2, then compare per route after it ships:
 1. **Direction:** decided, Forge poster.
 2. **Light theme:** built as recommended, a dark stage on a light page. Going dark only is still open until step 3 ships.
 3. **Nav:** move the game pages into a Games menu.
-4. **Detail tabs:** merge seven into three, pending the `tab_switched` numbers.
+4. **Detail tabs:** decided by the `tab_switched` numbers: five, not three.
 5. **Logo:** redraw now alongside the comps, or after home ships.
 6. **Sequencing:** start steps 1 and 2 now, or hold the whole redesign until Phase 6 closes.

@@ -6,11 +6,14 @@ export default function ItemLink({
   name,
   gameVersion,
   className = "",
+  icon = true,
 }: {
   id: number;
   name?: string;
   gameVersion: GameVersionId;
   className?: string;
+  /** Off where the row draws its own, larger icon. */
+  icon?: boolean;
 }) {
   const domain = toWowheadDomain(gameVersion);
   return (
@@ -20,6 +23,7 @@ export default function ItemLink({
       rel="noopener noreferrer"
       className={`hover:underline ${className}`}
       data-wowhead={`item=${id}&domain=${domain}`}
+      {...(icon ? {} : { "data-wh-iconize-link": "false" })}
     >
       {name || `Item #${id}`}
     </a>

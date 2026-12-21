@@ -1,20 +1,21 @@
 "use client";
 
 import { Copy, Link2 } from "lucide-react";
+import posthog from "posthog-js";
 import { Button } from "@/components/ui/button";
-import type { AnalysisResult, ImprovementSuggestion, MetricPercentile } from "@/lib/wcl-types";
 import type { AnalysisSnapshot } from "@/lib/analysis-history";
-import { GRADE_COLORS, percentileColor, type PerformanceGrade } from "@/lib/constants";
-import { getGameVersion } from "@/lib/game-versions";
-import { describeFix, isGap, nextAction, type PlayerSection } from "@/lib/next-action";
+import { percentileColor, type PerformanceGrade } from "@/lib/constants";
+import { nextAction, type PlayerSection } from "@/lib/next-action";
 import { buildPlayerShareUrl } from "@/lib/share-links";
-import { formatOrdinal, spacedName } from "@/lib/utils";
-import { cn } from "@/lib/utils";
+import { cn, formatOrdinal, spacedName } from "@/lib/utils";
+import type { AnalysisResult, ImprovementSuggestion } from "@/lib/wcl-types";
 import ComparisonBar from "./ComparisonBar";
 import CopyButton from "./CopyButton";
+import Delta from "./Delta";
+import GameSlot from "./GameSlot";
+import GradeStamp from "./GradeStamp";
 import Hint from "./Hint";
-import StatusMark from "./StatusMark";
-import posthog from "posthog-js";
+import RollingStat from "./RollingStat";
 
 const categoryLabels: Record<string, string> = {
   dps: "DPS",
@@ -25,78 +26,71 @@ const categoryLabels: Record<string, string> = {
   healing: "Healing",
 };
 
-const PRIORITY: Record<ImprovementSuggestion["priority"], { label: string; className: string }> = {
-  high: { label: "High priority", className: "text-status-bad" },
-  medium: { label: "Medium priority", className: "text-status-warn" },
-  low: { label: "Low priority", className: "text-muted-foreground" },
-};
-
 const whole = (n: number) => Math.round(n).toLocaleString("en-US");
-const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "\u2212" : ""}${whole(Math.abs(n))}`;
-
-/** Change since the last report, coloured by whether it is an improvement. */
-function Delta({ value, suffix = "" }: { value: number; suffix?: string }) {
-  if (value === 0) return null;
-  return (
-    <span className={cn("font-medium", value > 0 ? "text-status-good" : "text-status-bad")}>
-      {signed(value)}
-      {suffix}
-    </span>
-  );
-}
-
-/** The raider's number as a bar against the median of the top parses. */
-function Comparison({ data, metric }: { data: AnalysisResult; metric: string }) {
-  const { dps, playerSpec, playerClass, encounterName } = data;
-  const who = `${spacedName(playerSpec)} ${spacedName(playerClass)}`;
-  if (dps.sampleSize === 0) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        No ranked {who} parses on {encounterName} to compare with yet.
-      </p>
-    );
-  }
-  const max = Math.max(dps.playerDps, dps.medianDps, 1);
-  const gap = dps.gapToMedian;
-  const rows = [
-    { label: "You", value: dps.playerDps, kind: "you" as const },
-    { label: `Top ${dps.sampleSize} median`, value: dps.medianDps, kind: "them" as const },
-  ];
-  return (
-    <div className="max-w-md space-y-2 text-sm">
-      <dl className="space-y-2">
-        {rows.map(({ label, value, kind }) => (
-          <div key={label} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
-            <dt className="text-muted-foreground">{label}</dt>
-            <dd className="tabular-nums">
-              {whole(value)} <span className="text-muted-foreground">{metric}</span>
-            </dd>
-            <dd aria-hidden className="col-span-2">
-              <ComparisonBar kind={kind} percent={(value / max) * 100} />
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <p className="flex items-center gap-1">
-        <span className="font-medium">
-          {gap === 0 ? "Level with the median" : `${Math.abs(gap)}% ${gap > 0 ? "below" : "above"} the median`}
-        </span>
-        <Hint label="About this median">
-          The middle of the top {dps.sampleSize} ranked {who} parses on {encounterName}.
-        </Hint>
-      </p>
-    </div>
-  );
-}
 
 function unrankedReason(kill: boolean | null): string {
   if (kill === false) return "No percentile: wipes aren\u2019t ranked.";
   return "No percentile yet. Warcraft Logs ranks kills on public logs, and a new one can take a few minutes.";
 }
 
+/** Where the number stands: the percentile, then the gap to the median as two bars. */
+function Standing({ data, metric, kill }: { data: AnalysisResult; metric: string; kill: boolean | null }) {
+  const { dps, playerSpec, playerClass, encounterName } = data;
+  const who = `${spacedName(playerSpec)} ${spacedName(playerClass)}`;
+  const gap = dps.gapToMedian;
+  const ranked = dps.sampleSize > 0;
+  const max = Math.max(dps.playerDps, dps.medianDps, 1);
+
+  return (
+    <div className="space-y-4">
+      <p className="max-w-measure text-lg">
+        {dps.percentile === null ? (
+          <span className="text-base text-stage-muted">{unrankedReason(kill)} </span>
+        ) : (
+          <span className={cn("font-medium", percentileColor(dps.percentile))}>
+            {formatOrdinal(dps.percentile)} percentile.{" "}
+          </span>
+        )}
+        {ranked ? (
+          <span className="text-stage-muted">
+            {gap === 0
+              ? `Level with the median of the top ${dps.sampleSize}.`
+              : `${Math.abs(gap)}% ${gap > 0 ? "below" : "above"} the median of the top ${dps.sampleSize}.`}{" "}
+            <Hint label="About this median">
+              The middle of the top {dps.sampleSize} ranked {who} parses on {encounterName}.
+            </Hint>
+          </span>
+        ) : (
+          <span className="text-base text-stage-muted">
+            No ranked {who} parses on {encounterName} to compare with yet.
+          </span>
+        )}
+      </p>
+      {ranked && (
+        <dl className="max-w-xl space-y-2.5 text-sm">
+          {[
+            { label: "You", value: dps.playerDps, kind: "you" as const },
+            { label: "Median", value: dps.medianDps, kind: "them" as const },
+          ].map(({ label, value, kind }, i) => (
+            <div key={label} className="grid grid-cols-[3.5rem_minmax(0,1fr)_6rem] items-center gap-2">
+              <dt className="text-stage-muted">{label}</dt>
+              <dd className="order-last text-right font-medium tabular-nums">
+                {whole(value)} <span className="font-normal text-stage-muted">{metric}</span>
+              </dd>
+              <dd aria-hidden>
+                <ComparisonBar kind={kind} percent={(value / max) * 100} strike={i} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
+  );
+}
+
 function HealerFacts({ healer }: { healer: NonNullable<AnalysisResult["healer"]> }) {
   if (!healer.hasHealing) {
-    return <p className="text-sm text-muted-foreground">This log has no healing from you on this pull.</p>;
+    return <p className="text-sm text-stage-muted">This log has no healing from you on this pull.</p>;
   }
   const facts = [
     { label: "Overheal", you: healer.overhealPercent, top: healer.topOverhealPercent },
@@ -106,121 +100,14 @@ function HealerFacts({ healer }: { healer: NonNullable<AnalysisResult["healer"]>
     <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
       {facts.map(({ label, you, top }) => (
         <div key={label} className="flex gap-1.5">
-          <dt className="text-muted-foreground">{label}</dt>
+          <dt className="text-stage-muted">{label}</dt>
           <dd className="tabular-nums">
             <span className="font-medium">{you}%</span>
-            {healer.topSampleCount > 0 && <span className="text-muted-foreground"> (top healers {top}%)</span>}
+            {healer.topSampleCount > 0 && <span className="text-stage-muted"> (top healers {top}%)</span>}
           </dd>
         </div>
       ))}
     </dl>
-  );
-}
-
-const METRIC_LABELS: Record<string, string> = {
-  activeTime: "Casts per minute",
-  consumables: "Consumables",
-  enchants: "Enchants",
-  talents: "Talents",
-  gearMeta: "Popular gear",
-};
-
-function MetricEvidence({ metric, data }: { metric: MetricPercentile; data: AnalysisResult }) {
-  switch (metric.metric) {
-    case "activeTime":
-      return <>{metric.playerValue} vs {metric.topAvgValue} for top players</>;
-    case "enchants":
-      return <>{metric.playerValue} of {metric.topAvgValue} slots</>;
-    case "gearMeta":
-      return <>{metric.playerValue} of {metric.topAvgValue} slots</>;
-    case "consumables": {
-      const { flask, food, weaponEnhancement } = data.consumables;
-      const { splitsElixirs } = getGameVersion(data.gameVersion);
-      return (
-        <span className="flex flex-wrap gap-x-3 gap-y-1">
-          {[
-            { label: splitsElixirs ? "Flask or elixir pair" : "Flask or elixir", value: flask },
-            { label: "Food", value: food },
-            { label: "Weapon buff", value: weaponEnhancement },
-          ]
-            .filter(({ value }) => value !== null)
-            .map(({ label, value }) => (
-              <span key={label} className="inline-flex items-center gap-1">
-                <StatusMark value={value} label={label} className="size-3.5" />
-                <span aria-hidden>{label}</span>
-              </span>
-            ))}
-        </span>
-      );
-    }
-    default:
-      return <>{metric.description}</>;
-  }
-}
-
-/**
- * ParseForge's own score. It says how closely a raider's prep and play match
- * the top players', which is a different question from their percentile, so it
- * sits apart from it and says so.
- */
-function PrepPanel({ data, previous }: { data: AnalysisResult; previous?: AnalysisSnapshot | null }) {
-  const { metrics, overallScore, overallGrade } = data.metricPercentiles;
-  const gradeColor = (grade: string) => GRADE_COLORS[grade as PerformanceGrade] ?? GRADE_COLORS.D;
-  const textColor = (grade: string) => gradeColor(grade).split(" ")[0];
-
-  return (
-    <section aria-labelledby="prep-heading" className="surface-card space-y-4 p-4 sm:p-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <div className="flex items-center gap-1">
-          <h3 id="prep-heading" className="text-heading">
-            Prep and play
-          </h3>
-          <Hint label="About this score">
-            How closely your prep and casts match the top players&apos;. It&apos;s ParseForge&apos;s own score. Your
-            percentile comes from Warcraft Logs.
-          </Hint>
-        </div>
-        <p className="text-sm tabular-nums">
-          <span className={cn("font-semibold", textColor(overallGrade))}>{overallGrade}</span>{" "}
-          <span className="font-medium">{overallScore}%</span>
-          {previous && previous.overallScore > 0 && (
-            <> <Delta value={overallScore - previous.overallScore} suffix="%" /></>
-          )}
-        </p>
-      </div>
-
-      <ul className="space-y-3">
-        {metrics.map((m) => {
-          const before = previous?.metrics.find((p) => p.metric === m.metric);
-          return (
-            <li key={m.metric} className="space-y-1.5">
-              <div className="flex items-baseline justify-between gap-3 text-sm">
-                <div className="flex min-w-0 flex-wrap gap-x-2">
-                  <span className="font-medium">{METRIC_LABELS[m.metric] ?? m.label}</span>
-                  <span className="text-muted-foreground tabular-nums">
-                    <MetricEvidence metric={m} data={data} />
-                  </span>
-                </div>
-                <span className="shrink-0 tabular-nums">
-                  <span className={textColor(m.grade)}>{m.grade}</span> {m.percentile}%
-                  {before && <> <Delta value={m.percentile - before.percentile} suffix="%" /></>}
-                </span>
-              </div>
-              <div aria-hidden className="h-1.5 w-full overflow-hidden rounded-full bg-surface-3">
-                <div className="h-full rounded-full bg-status-info" style={{ width: `${m.percentile}%` }} />
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-
-      {data.gear.playerAvgIlvl > 0 && (
-        <p className="border-t border-border pt-3 text-sm">
-          <span className="text-muted-foreground">Average ilvl</span>{" "}
-          <span className="font-medium tabular-nums">{data.gear.playerAvgIlvl}</span>
-        </p>
-      )}
-    </section>
   );
 }
 
@@ -232,10 +119,7 @@ function formatForDiscord(data: AnalysisResult, shareUrl?: string): string {
   const food = data.consumables.food ? "Yes" : "No";
   const { weaponEnhancement } = data.consumables;
   const wepEnh = weaponEnhancement === null ? "" : `Wep Enh: ${weaponEnhancement ? "Yes" : "No"} | `;
-  const enchants =
-    data.gear.missingEnchants > 0
-      ? `${data.gear.missingEnchants} missing`
-      : "All";
+  const enchants = data.gear.missingEnchants > 0 ? `${data.gear.missingEnchants} missing` : "All";
   const ilvl = data.gear.playerAvgIlvl > 0 ? `${data.gear.playerAvgIlvl}` : "N/A";
 
   const compLabel =
@@ -254,9 +138,7 @@ function formatForDiscord(data: AnalysisResult, shareUrl?: string): string {
   // Add metric scores
   let metricsLine = "";
   if (data.metricPercentiles?.metrics.length > 0) {
-    const scores = data.metricPercentiles.metrics
-      .map((m) => `${m.label}: ${m.grade}(${m.percentile}%)`)
-      .join(" | ");
+    const scores = data.metricPercentiles.metrics.map((m) => `${m.label}: ${m.grade}(${m.percentile}%)`).join(" | ");
     metricsLine = `\n**Performance:** ${data.metricPercentiles.overallGrade}(${data.metricPercentiles.overallScore}%) | ${scores}`;
   }
 
@@ -282,8 +164,13 @@ function formatForDiscord(data: AnalysisResult, shareUrl?: string): string {
   return `${scorecard}${metricsLine}\n\n**Suggestions**\n${lines.join("\n\n")}${linkLine}`;
 }
 
+/**
+ * The result on its raider's stage: the number and its grade, where that stands,
+ * the one thing to fix, and the two ways to share it.
+ */
 export default function ComparisonSummary({
   data,
+  previousNumber,
   previousSnapshot: previous,
   kill,
   reportCode,
@@ -292,6 +179,8 @@ export default function ComparisonSummary({
   onOpenSection,
 }: {
   data: AnalysisResult;
+  /** The number this one replaces on screen, which it rolls from. */
+  previousNumber: number | null;
   previousSnapshot?: AnalysisSnapshot | null;
   /** Whether the pull was a kill; null when that isn't known. */
   kill: boolean | null;
@@ -301,10 +190,10 @@ export default function ComparisonSummary({
   onOpenSection: (section: PlayerSection) => void;
 }) {
   const { dps } = data;
+  const { metrics, overallScore, overallGrade } = data.metricPercentiles;
   const metric = data.playerRole === "healer" ? "HPS" : "DPS";
   const action = nextAction(data);
-  // The first one is the action above.
-  const laterFixes = data.suggestions.filter((s) => !isGap(s)).slice(1);
+  const change = previous ? Math.round(dps.playerDps - previous.dps) : 0;
 
   // The one normalized permalink for this player's parse (D-09), built from
   // explicit props and never the address bar, so no stale param rides along.
@@ -316,131 +205,92 @@ export default function ComparisonSummary({
     posthog.capture("share_action", { kind, report_code: reportCode, fight_id: fightId, tab: "player" });
 
   return (
-    <div className="space-y-5">
-      <section aria-label="Result" className="surface-card grid lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
-        <div className="space-y-4 p-4 sm:p-5">
-          <div className="space-y-2">
-            <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className="text-3xl font-semibold tracking-tight tabular-nums">
-                {whole(dps.playerDps)}
-                <span className="ml-1.5 text-base font-medium tracking-normal text-muted-foreground">{metric}</span>
-              </span>
-              {dps.percentile !== null && (
-                <span className={cn("text-lg font-semibold tabular-nums", percentileColor(dps.percentile))}>
-                  {formatOrdinal(dps.percentile)} percentile
-                </span>
-              )}
-            </p>
-            {dps.percentile === null && (
-              <p className="max-w-measure text-sm text-muted-foreground">{unrankedReason(kill)}</p>
+    <>
+      <div className="grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-6 sm:gap-x-10">
+            <RollingStat value={dps.playerDps} from={previousNumber} unit={metric} className="[--stat-max:10.5rem]" />
+            {metrics.length > 0 && (
+              <div className="flex flex-col items-center gap-3 max-sm:w-min">
+                <GradeStamp grade={overallGrade as PerformanceGrade} size="lg" />
+                <p className="text-center text-sm text-stage-muted">
+                  Prep and play: <span className="tabular-nums">{overallScore}%</span>{" "}
+                  <Hint label="About this score">
+                    How closely your prep and casts match the top players&apos;. It&apos;s ParseForge&apos;s own score.
+                    Your percentile comes from Warcraft Logs.
+                  </Hint>
+                </p>
+              </div>
             )}
           </div>
 
-          <Comparison data={data} metric={metric} />
+          <Standing data={data} metric={metric} kill={kill} />
 
           {data.healer && <HealerFacts healer={data.healer} />}
-
-          {previous && (
-            <p className="text-sm text-muted-foreground">
-              <Delta value={Math.round(dps.playerDps - previous.dps)} suffix={` ${metric}`} />
-              {Math.round(dps.playerDps - previous.dps) === 0 && `Same ${metric}`}
-              {previous.percentile !== null && dps.percentile !== null && dps.percentile !== previous.percentile && (
-                <>
-
-                  , <Delta value={dps.percentile - previous.percentile} suffix=" percentile points" />
-                </>
-              )}{" "}
-              since your last report on this boss,{" "}
-              {new Date(previous.timestamp).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
-            </p>
-          )}
-
-          <div className="flex flex-wrap items-center gap-2">
-            {fightId !== null && sourceId !== null && (
-              <CopyButton
-                icon={<Link2 aria-hidden />}
-                data-protected="share-player"
-                getText={() => playerShareUrl() ?? ""}
-                onCopied={() => captureShare("player_link")}
-              >
-                Share my parse
-              </CopyButton>
-            )}
-            <CopyButton
-              variant="outline"
-              icon={<Copy aria-hidden />}
-              data-protected="share-discord"
-              getText={() => formatForDiscord(data, playerShareUrl())}
-              onCopied={() => {
-                posthog.capture("discord_copied", {
-                  player_name: data.playerName,
-                  player_class: data.playerClass,
-                  encounter: data.encounterName,
-                  percentile: dps.percentile,
-                  overall_grade: data.metricPercentiles?.overallGrade,
-                  has_link: !!playerShareUrl(),
-                });
-                captureShare("discord_text");
-              }}
-            >
-              Copy for Discord
-            </CopyButton>
-          </div>
         </div>
 
-        <div className="space-y-3 border-t border-border p-4 sm:p-5 lg:border-t-0 lg:border-l">
-          <h3 className="text-sm font-medium text-muted-foreground">
-            {action ? "Fix this first" : "Nothing to fix in your prep"}
-          </h3>
-          <div className="space-y-1.5">
-            <p className="text-lg leading-snug font-semibold text-balance">
-              {action?.title ?? "Look at your casts next"}
-            </p>
-            {action?.detail !== "" && (
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                {action?.detail ?? "No missing enchants or consumables on this pull."}
-              </p>
-            )}
+        <div className="flex flex-col items-start gap-4 border-border max-lg:border-t max-lg:pt-8 lg:justify-center lg:border-l lg:pl-10">
+          <div className="flex items-center gap-3">
+            <GameSlot icon={action?.icon ?? "ability_rogue_sprint"} lit />
+            <h3 className="font-semibold text-primary">{action ? "Fix this first" : "Nothing to fix in your prep"}</h3>
           </div>
-          <Button variant="outline" size="sm" onClick={() => onOpenSection(action?.section ?? "casts")}>
+          <p className="text-2xl leading-tight font-semibold tracking-tight text-balance sm:text-3xl sm:leading-tight">
+            {action?.title ?? "Look at your casts next"}
+          </p>
+          {action?.detail && <p className="leading-relaxed text-stage-muted">{action.detail}</p>}
+          <Button variant="outline" onClick={() => onOpenSection(action?.section ?? "casts")}>
             {action?.linkLabel ?? "View casts"}
           </Button>
         </div>
-      </section>
-
-      <div className={cn("grid items-start gap-5", laterFixes.length > 0 && "lg:grid-cols-2")}>
-        {laterFixes.length > 0 && (
-          <section aria-labelledby="fixes-heading" className="surface-card p-4 sm:p-5">
-            <h3 id="fixes-heading" className="text-heading">
-              Then fix
-            </h3>
-            <ol className="divide-y divide-border">
-              {laterFixes.map((s) => {
-                const { title, detail, section, linkLabel } = describeFix(s, data);
-                return (
-                  <li key={s.title} className="space-y-1 py-3 last:pb-0">
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                      <p className="text-sm font-medium">{title}</p>
-                      <p className={cn("text-xs font-medium", PRIORITY[s.priority].className)}>
-                        {PRIORITY[s.priority].label}
-                      </p>
-                    </div>
-                    {detail && <p className="text-sm leading-relaxed text-muted-foreground">{detail}</p>}
-                    <button
-                      type="button"
-                      onClick={() => onOpenSection(section)}
-                      className="link inline-flex min-h-6 items-center text-sm"
-                    >
-                      {linkLabel}
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
-        )}
-        {data.metricPercentiles.metrics.length > 0 && <PrepPanel data={data} previous={previous} />}
       </div>
-    </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-t border-border pt-6">
+        <div className="flex flex-wrap items-center gap-2">
+          {fightId !== null && sourceId !== null && (
+            <CopyButton
+              size="default"
+              icon={<Link2 aria-hidden />}
+              data-protected="share-player"
+              getText={() => playerShareUrl() ?? ""}
+              onCopied={() => captureShare("player_link")}
+            >
+              Share my parse
+            </CopyButton>
+          )}
+          <CopyButton
+            size="default"
+            variant="outline"
+            icon={<Copy aria-hidden />}
+            data-protected="share-discord"
+            getText={() => formatForDiscord(data, playerShareUrl())}
+            onCopied={() => {
+              posthog.capture("discord_copied", {
+                player_name: data.playerName,
+                player_class: data.playerClass,
+                encounter: data.encounterName,
+                percentile: dps.percentile,
+                overall_grade: data.metricPercentiles?.overallGrade,
+                has_link: !!playerShareUrl(),
+              });
+              captureShare("discord_text");
+            }}
+          >
+            Copy for Discord
+          </CopyButton>
+        </div>
+        {previous && (
+          <p className="text-sm text-stage-muted">
+            <Delta value={change} suffix={` ${metric}`} />
+            {change === 0 && `Same ${metric}`}
+            {previous.percentile !== null && dps.percentile !== null && dps.percentile !== previous.percentile && (
+              <>
+                , <Delta value={dps.percentile - previous.percentile} suffix=" percentile points" />
+              </>
+            )}{" "}
+            since {new Date(previous.timestamp).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+          </p>
+        )}
+      </div>
+    </>
   );
 }

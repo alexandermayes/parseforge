@@ -1,141 +1,225 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
+import posthog from "posthog-js";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { auditSummary } from "@/lib/audit-summary";
 import type { CLAResult } from "@/lib/cla-types";
-import { useUrlTabState } from "@/lib/use-url-tab-state";
 import { classColor } from "@/lib/constants";
-import CLABuffTable from "./CLABuffTable";
-import { CLAGearIssuesView, CLAGearListing } from "./CLAGearIssues";
-import CLAClassBuffs from "./CLAClassBuffs";
+import { ART, classIcon } from "@/lib/game-art";
+import type { Pull } from "@/lib/pull-label";
+import { useUrlTabState } from "@/lib/use-url-tab-state";
+import AuditStage, { AuditFinding } from "./AuditStage";
+import BentoPanel from "./BentoPanel";
 import CLABuffComparison from "./CLABuffComparison";
+import CLABuffTable from "./CLABuffTable";
+import CLAClassBuffs from "./CLAClassBuffs";
+import { CLAGearIssuesView, CLAGearListing } from "./CLAGearIssues";
+import GameSlot from "./GameSlot";
 import Hint from "./Hint";
+import LoadingStatus from "./LoadingStatus";
+import StagePull from "./StagePull";
 
 const SECTIONS = ["buffs", "gear-issues", "gear-listing", "class-buffs", "buff-comparison"] as const;
 type Section = (typeof SECTIONS)[number];
 
+const SECTION: Record<Section, { icon: string; label: string }> = {
+  buffs: { icon: ART.flask, label: "Flasks & food" },
+  "gear-issues": { icon: ART.enchants, label: "Gear issues" },
+  "gear-listing": { icon: ART.gear, label: "All gear" },
+  "class-buffs": { icon: ART.buffs, label: "Class buffs" },
+  "buff-comparison": { icon: ART.kills, label: "Kill by kill" },
+};
+
 /** How many kills an average covers, and that it isn't all of them when it isn't. */
 function killsText(killCount: number, totalKills: number): string {
-  return killCount < totalKills ? `the first ${killCount} of ${totalKills} boss kills` : killCount === 2 ? "both boss kills" : `all ${killCount} boss kills`;
-}
-
-export function CLALoading({ children }: { children: ReactNode }) {
-  return (
-    <div className="space-y-5">
-      {children}
-      <Skeleton aria-hidden className="h-[30rem]" />
-    </div>
-  );
+  if (killCount < totalKills) return `the first ${killCount} of ${totalKills} boss kills`;
+  return killCount === 2 ? "both boss kills" : `all ${killCount} boss kills`;
 }
 
 export default function CLAView({
   data,
-  fightId,
-  pullText,
+  fight,
+  showingKills,
   killCount,
   totalKills,
   onShowAllKills,
   onShowPull,
 }: {
-  data: CLAResult;
-  /** "all" when the numbers are averages over every kill. */
-  fightId: number | "all" | null;
-  pullText: string | null;
+  /** Null while it loads. */
+  data: CLAResult | null;
+  fight: Pull | null;
+  /** The numbers are averages over every kill. */
+  showingKills: boolean;
   killCount: number;
   totalKills: number;
   onShowAllKills: () => void;
   onShowPull: () => void;
 }) {
   const [section, setSection] = useUrlTabState<Section>("clatab", "buffs", SECTIONS);
-  const showingKills = fightId === "all";
+  const [openRaider, setOpenRaider] = useState<number | null>(null);
+  const [jump, setJump] = useState<{ to: Section } | null>(null);
+  const lastJump = useRef(jump);
+  const sectionsRef = useRef<HTMLDivElement>(null);
+  const summary = useMemo(() => data && auditSummary(data), [data]);
   const kills = killsText(killCount, totalKills);
+
+  const openSection = (next: Section) => {
+    setSection(next);
+    posthog.capture("report_section_opened", { tab: "cla", section: next });
+  };
+  /** From the stage to a section below it, or to the raider's open row in one. */
+  const goTo = (next: Section) => {
+    openSection(next);
+    setJump({ to: next });
+  };
+  // The address bar decides which section is open, and a section fills itself one
+  // render after it opens, so both have to happen first.
+  useEffect(() => {
+    if (!jump || jump === lastJump.current || jump.to !== section) return;
+    lastJump.current = jump;
+    requestAnimationFrame(() => {
+      const panel = sectionsRef.current?.querySelector<HTMLElement>('[role="tabpanel"][data-state="active"]');
+      const row = panel?.querySelector<HTMLElement>('button[aria-expanded="true"]');
+      (row ?? panel)?.focus({ preventScroll: true });
+      (row ?? sectionsRef.current)?.scrollIntoView({ block: "start" });
+    });
+  }, [jump, section]);
+
+  const stage = (
+    <AuditStage
+      pull={
+        showingKills ? (
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <div className="flex items-center gap-3">
+              <GameSlot icon={ART.kills} />
+              <p className="font-medium first-letter:uppercase">{kills}</p>
+              <Hint label="About these numbers">
+                Uptimes are averages. Each raider counts only the kills they were in, and their gear is from the first.
+              </Hint>
+            </div>
+            <Button variant="outline" onClick={onShowPull}>
+              <ArrowLeft aria-hidden />
+              Back to one pull
+            </Button>
+          </div>
+        ) : (
+          fight && <StagePull fight={fight} />
+        )
+      }
+    >
+      {!data || !summary ? (
+        // About as tall as a result, so little jumps when one arrives.
+        <div className="flex min-h-80 items-start">
+          <LoadingStatus icon={ART.flask}>
+            {showingKills ? `Checking buffs and gear on ${killCount} boss kills.` : "Checking buffs and gear."}
+          </LoadingStatus>
+        </div>
+      ) : summary.raiders.length === 0 ? (
+        <div className="space-y-1">
+          <p className="text-heading-lg">
+            No buffs or gear in the log for {showingKills ? "these kills" : "this pull"}
+          </p>
+          <p className="text-stage-muted">Pick another pull above.</p>
+        </div>
+      ) : (
+        <AuditFinding
+          summary={summary}
+          gameVersion={data.gameVersion}
+          anyKill={showingKills}
+          onShowConsumables={() => goTo("buffs")}
+          onPickRaider={(sourceId) => {
+            setOpenRaider(sourceId);
+            goTo("gear-issues");
+          }}
+        />
+      )}
+    </AuditStage>
+  );
+  if (!data || !summary || summary.raiders.length === 0) return stage;
+
   const unspent = data.players.filter((p) => p.talentIssue);
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="space-y-1">
-          <h2 className="text-xl font-semibold tracking-tight">Buff &amp; gear audit</h2>
-          <p className="flex items-center gap-1 text-sm text-muted-foreground">
-            {showingKills ? `Averaged over ${kills}` : pullText}
-            {showingKills && (
-              <Hint label="About these averages">Each raider counts only the kills they were in.</Hint>
-            )}
-          </p>
-        </div>
-        {showingKills && (
-          <Button variant="outline" size="sm" onClick={onShowPull} className="h-auto min-h-9 max-w-full whitespace-normal">
-            <ArrowLeft aria-hidden />
-            <span className="min-w-0 text-left">Back to {pullText ?? "the pull"}</span>
-          </Button>
-        )}
-      </div>
+      {stage}
 
-      <Tabs value={section} onValueChange={(v) => setSection(v as Section)} activationMode="manual">
-        <TabsList variant="section" aria-label="Audit sections">
-          <TabsTrigger value="buffs">Consumables</TabsTrigger>
-          <TabsTrigger value="gear-issues">Gear issues</TabsTrigger>
-          <TabsTrigger value="gear-listing">All gear</TabsTrigger>
-          <TabsTrigger value="class-buffs">Class buffs</TabsTrigger>
-          <TabsTrigger value="buff-comparison">Buff comparison</TabsTrigger>
+      <Tabs
+        ref={sectionsRef}
+        value={section}
+        onValueChange={(v) => openSection(v as Section)}
+        activationMode="manual"
+        className="gap-5 pt-5"
+      >
+        <TabsList variant="bar" aria-label="Audit sections" className="max-w-2xl">
+          {SECTIONS.map((key) => (
+            <TabsTrigger key={key} value={key}>
+              <GameSlot icon={SECTION[key].icon} />
+              {SECTION[key].label}
+            </TabsTrigger>
+          ))}
         </TabsList>
 
-        {showingKills && (section === "gear-issues" || section === "gear-listing") && (
-          <p className="text-sm text-muted-foreground">
-            Gear from each raider&apos;s first kill.
-          </p>
-        )}
-
-        <TabsContent value="buffs">
-          <CLABuffTable players={data.players} selectedFightId={fightId ?? "all"} gameVersion={data.gameVersion} />
+        <TabsContent value="buffs" className="animate-switch">
+          <CLABuffTable
+            players={data.players}
+            selectedFightId={showingKills || !fight ? "all" : fight.id}
+            gameVersion={data.gameVersion}
+          />
         </TabsContent>
-        <TabsContent value="gear-issues">
-          <CLAGearIssuesView players={data.players} gameVersion={data.gameVersion} />
+        <TabsContent value="gear-issues" className="animate-switch">
+          <CLAGearIssuesView
+            players={data.players}
+            gameVersion={data.gameVersion}
+            openRaider={openRaider}
+            onOpenRaider={setOpenRaider}
+          />
         </TabsContent>
-        <TabsContent value="gear-listing">
+        <TabsContent value="gear-listing" className="animate-switch">
           <CLAGearListing players={data.players} gameVersion={data.gameVersion} />
         </TabsContent>
-        <TabsContent value="class-buffs">
+        <TabsContent value="class-buffs" className="animate-switch">
           <CLAClassBuffs players={data.players} gameVersion={data.gameVersion} />
         </TabsContent>
-        <TabsContent value="buff-comparison">
+        <TabsContent value="buff-comparison" className="animate-switch">
           {showingKills ? (
             <CLABuffComparison players={data.players} fights={data.fights} />
           ) : (
-            <div className="surface-card max-w-2xl space-y-4 p-4 sm:p-5">
-              <div className="space-y-1">
-                <h3 className="text-heading">See who stays buffed all night</h3>
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  {killCount > 1
-                    ? `Everyone's consumables across ${kills}.`
-                    : "This needs at least two boss kills, and this log has fewer."}
-                </p>
-              </div>
-              {killCount > 1 && <Button onClick={onShowAllKills}>Check {kills}</Button>}
-            </div>
+            <BentoPanel
+              as="h3"
+              title="Who stays buffed all night"
+              action={killCount > 1 && <Button onClick={onShowAllKills}>Check {kills}</Button>}
+            >
+              <p className="text-muted-foreground">
+                {killCount > 1
+                  ? "Everyone's flasks and food on every kill."
+                  : "This needs at least two boss kills, and this log has fewer."}
+              </p>
+            </BentoPanel>
           )}
         </TabsContent>
       </Tabs>
 
       {unspent.length > 0 && (
-        <section aria-labelledby="talents-heading" className="surface-card space-y-2 p-4 sm:p-5">
-          <h3 id="talents-heading" className="text-heading">
-            Unspent talent points
-          </h3>
-          <ul className="space-y-1 text-sm">
+        <BentoPanel as="h3" title="Unspent talent points">
+          <ul className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
             {unspent.map((p) => (
-              <li key={p.sourceId}>
-                <span className="font-medium" style={{ color: classColor(p.className) }}>
-                  {p.name}
-                </span>{" "}
-                has {p.talentIssue!.expected - p.talentIssue!.actual} of {p.talentIssue!.expected} points unspent
+              <li key={p.sourceId} className="flex items-center gap-3">
+                <GameSlot icon={classIcon(p.className)} />
+                <div className="min-w-0">
+                  <p className="truncate font-medium" style={{ color: classColor(p.className) }}>
+                    {p.name}
+                  </p>
+                  <p className="text-sm text-muted-foreground tabular-nums">
+                    {p.talentIssue!.expected - p.talentIssue!.actual} of {p.talentIssue!.expected} unspent
+                  </p>
+                </div>
               </li>
             ))}
           </ul>
-        </section>
+        </BentoPanel>
       )}
     </div>
   );

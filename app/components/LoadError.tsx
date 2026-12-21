@@ -33,19 +33,23 @@ export default function LoadError({
     onRetry();
   };
   const retry = (
-    <Button variant={action === "retry" ? "default" : "outline"} onClick={handleRetry} aria-disabled={retrying || undefined}>
+    <Button
+      variant={action === "retry" ? "default" : "outline"}
+      onClick={handleRetry}
+      aria-disabled={retrying || undefined}
+    >
       <RefreshCw aria-hidden className={retrying ? "animate-spin" : undefined} />
       {retrying ? "Trying again…" : "Try again"}
     </Button>
   );
 
   return (
-    <div className="surface-card max-w-2xl space-y-5 p-4 sm:p-5">
+    <div className="panel max-w-2xl space-y-5">
       <div role="alert" className="flex gap-3">
-        <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-status-bad" />
+        <CircleAlert aria-hidden className="mt-1 size-6 shrink-0 text-status-bad" />
         <div className="space-y-1">
-          <h2 className="text-heading">{title}</h2>
-          <p className="text-sm leading-relaxed text-muted-foreground">{body}</p>
+          <h2 className="text-heading-lg">{title}</h2>
+          <p className="text-muted-foreground">{body}</p>
         </div>
       </div>
       {action !== "edit" && (

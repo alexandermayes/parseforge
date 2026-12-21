@@ -336,13 +336,14 @@
   html {
     scrollbar-gutter: stable;
     /* Anything scrolled or focused into view stops below what is pinned to the
-       top: the site header, and the player bar on pages that have one. */
+       top: the site header, and the report's own bar on a report. */
     --header-height: 3.5rem;
     --pinned-height: 0rem;
-    scroll-padding-top: calc(var(--header-height) + var(--pinned-height) + 1rem);
+    --sticky-top: calc(var(--header-height) + var(--pinned-height));
+    scroll-padding-top: calc(var(--sticky-top) + 1rem);
   }
   html:has([data-pinned]) {
-    --pinned-height: 2.75rem;
+    --pinned-height: 3.75rem;
   }
   body {
     @apply bg-background text-foreground;
@@ -518,14 +519,6 @@ a.q5 {
   height: 0.25rem; /* h-1 */
 }
 
-/* ─── Surface Card Classes ─────────────────────────────────────────── */
-
-.surface-card {
-  background: var(--surface-1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-}
-
 @layer components {
   /* ─── Panel and stage ──────────────────────────────────────────────── */
 
@@ -582,13 +575,14 @@ a.q5 {
     align-items: flex-end;
   }
 
-  /* --stat-scale shrinks long numbers; see lib/stat-scale.ts. */
+  /* --stat-scale shrinks long numbers; see lib/stat-scale.ts. --stat-max holds it
+     down on a stage with more to show. */
   .stat-hero-value {
     font-family: var(--font-archivo), var(--font-geist-sans);
     font-style: italic;
     font-weight: 800;
     /* A bigger share of a narrow stage, and still room for the stamp beside it. */
-    font-size: calc(min(max(19.5cqi, min(30cqi, 7rem)), 13rem) * var(--stat-scale, 1));
+    font-size: calc(min(max(19.5cqi, min(30cqi, 7rem)), var(--stat-max, 13rem)) * var(--stat-scale, 1));
     line-height: 0.82;
     /* The slant leans past the end of the box. */
     padding-right: 0.06em;
@@ -721,7 +715,55 @@ a.q5 {
     background: var(--stage);
   }
 
+  /* An item, framed in its quality as it is in a bag. */
+  .game-slot[data-quality] {
+    background: linear-gradient(
+      145deg,
+      color-mix(in oklch, var(--slot-quality) 60%, white),
+      var(--slot-quality) 40%,
+      color-mix(in oklch, var(--slot-quality) 55%, black)
+    );
+  }
+
+  .game-slot[data-quality="poor"] {
+    --slot-quality: var(--quality-poor);
+  }
+
+  .game-slot[data-quality="common"] {
+    --slot-quality: var(--quality-common);
+  }
+
+  .game-slot[data-quality="uncommon"] {
+    --slot-quality: var(--quality-uncommon);
+  }
+
+  .game-slot[data-quality="rare"] {
+    --slot-quality: var(--quality-rare);
+  }
+
+  .game-slot[data-quality="epic"] {
+    --slot-quality: var(--quality-epic);
+  }
+
+  .game-slot[data-quality="legendary"] {
+    --slot-quality: var(--quality-legendary);
+  }
+
+  .game-slot[data-dim] {
+    opacity: 0.45;
+    filter: grayscale(1);
+  }
+
+  /* The dark wedge that sweeps off a button as it comes off cooldown. It rests part
+     of the way round, for someone who asks for less motion. */
+  .game-slot[data-cooldown]::after {
+    --sweep: 240deg;
+    background: conic-gradient(transparent var(--sweep), oklch(from var(--stage) l c h / 75%) 0);
+    animation: cooldown 1.4s linear infinite;
+  }
+
   .game-slot[data-lit]::before,
+  [data-state="active"] > .game-slot::before,
   a:hover .game-slot::before,
   a:focus-visible .game-slot::before,
   button:hover > .game-slot::before,
@@ -825,6 +867,28 @@ a.q5 {
   }
 }
 
+@property --sweep {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes cooldown {
+  from {
+    --sweep: 0deg;
+  }
+  to {
+    --sweep: 360deg;
+  }
+}
+
+@keyframes switch {
+  from {
+    opacity: 0.35;
+    translate: 0 8px;
+  }
+}
+
 /* ─── Animation Classes ─────────────────────────────────────────────── */
 
 /* A grade or a hero number landing, once per result. */
@@ -837,6 +901,11 @@ a.q5 {
 .animate-strike {
   transform-origin: left;
   animation: strike 400ms var(--ease-out-expo) calc(var(--strike-index, 0) * 40ms) backwards;
+}
+
+/* The section of a report somebody just opened. */
+.animate-switch {
+  animation: switch var(--duration-base) var(--ease-standard);
 }
 
 .animate-shimmer {

@@ -1,0 +1,128 @@
+/**
+ * Which of the game's pictures stands for what, by its name on Wowhead. The
+ * pictures load from Wowhead's server; none of them is in this repo.
+ */
+
+/** Logs give an icon as a file, "inv_helmet_19.jpg", and `GameSlot` takes its name. */
+export function iconName(file: string | undefined): string {
+  return (file ?? "").replace(/\.jpg$/, "");
+}
+
+export function classIcon(className: string): string {
+  return `classicon_${className.toLowerCase()}`;
+}
+
+/** One icon for each thing a report talks about, the same on every tab. */
+export const ART = {
+  damage: "ability_dualwield",
+  healing: "spell_holy_flashheal",
+  gear: "inv_chest_plate16",
+  talents: "inv_misc_book_11",
+  buffs: "spell_holy_wordfortitude",
+  casts: "ability_rogue_sprint",
+  enchants: "inv_enchant_formulasuperior_01",
+  gems: "inv_misc_gem_variety_01",
+  flask: "inv_alchemy_endlessflask_06",
+  food: "inv_misc_food_15",
+  weapon: "inv_stone_sharpeningstone_01",
+  deaths: "ability_creature_cursed_02",
+  kills: "inv_misc_head_dragon_01",
+} as const;
+
+const BUFF_ICONS: Record<string, string> = {
+  "Mark of the Wild": "spell_nature_regeneration",
+  "Power Word: Fortitude": "spell_holy_wordfortitude",
+  "Divine Spirit": "spell_holy_divinespirit",
+  "Shadow Protection": "spell_shadow_antishadow",
+  "Arcane Intellect": "spell_holy_magicalsentry",
+  "Blessing of Kings": "spell_magic_magearmor",
+  "Blessing of Might": "spell_holy_fistofjustice",
+  "Blessing of Wisdom": "spell_holy_sealofwisdom",
+  "Blessing of Salvation": "spell_holy_sealofsalvation",
+  "Battle Shout": "ability_warrior_battleshout",
+  "Commanding Shout": "ability_warrior_rallyingcry",
+  "Heroism / Bloodlust": "spell_nature_bloodlust",
+};
+
+/** A raid buff's icon, by the name the engines give it. */
+export function buffIcon(name: string): string {
+  return BUFF_ICONS[name] ?? ART.buffs;
+}
+
+// The empty slots of the character pane, by the slot's number in a log. A cloak
+// slot shows the chest, as it does in the game.
+const SLOT_ICONS: Record<number, string> = {
+  0: "inventoryslot_head",
+  1: "inventoryslot_neck",
+  2: "inventoryslot_shoulder",
+  4: "inventoryslot_chest",
+  5: "inventoryslot_waist",
+  6: "inventoryslot_legs",
+  7: "inventoryslot_feet",
+  8: "inventoryslot_wrists",
+  9: "inventoryslot_hands",
+  10: "inventoryslot_finger",
+  11: "inventoryslot_finger",
+  12: "inventoryslot_trinket",
+  13: "inventoryslot_trinket",
+  14: "inventoryslot_chest",
+  15: "inventoryslot_mainhand",
+  16: "inventoryslot_offhand",
+  17: "inventoryslot_ranged",
+};
+
+export function emptySlotIcon(slot: number): string {
+  return SLOT_ICONS[slot] ?? "inventoryslot_chest";
+}
+
+const TREE_ICONS: Record<string, readonly string[]> = {
+  Warrior: ["ability_rogue_eviscerate", "ability_warrior_innerrage", "ability_warrior_defensivestance"],
+  Paladin: ["spell_holy_holybolt", "spell_holy_devotionaura", "spell_holy_auraoflight"],
+  Hunter: ["ability_hunter_beasttaming", "ability_marksmanship", "ability_hunter_swiftstrike"],
+  Rogue: ["ability_rogue_eviscerate", "ability_backstab", "ability_stealth"],
+  Priest: ["spell_holy_wordfortitude", "spell_holy_holybolt", "spell_shadow_shadowwordpain"],
+  Shaman: ["spell_nature_lightning", "spell_nature_lightningshield", "spell_nature_magicimmunity"],
+  Mage: ["spell_holy_magicalsentry", "spell_fire_firebolt02", "spell_frost_frostbolt02"],
+  Warlock: ["spell_shadow_deathcoil", "spell_shadow_metamorphosis", "spell_shadow_rainoffire"],
+  Druid: ["spell_nature_starfall", "ability_racial_bearform", "spell_nature_healingtouch"],
+  DeathKnight: [
+    "spell_deathknight_bloodpresence",
+    "spell_deathknight_frostpresence",
+    "spell_deathknight_unholypresence",
+  ],
+  Monk: ["monk_stance_drunkenox", "monk_stance_wiseserpent", "monk_stance_whitetiger"],
+};
+
+/** A talent tree's icon, by its place in the talent pane. */
+export function treeIcon(className: string, tree: number): string {
+  return TREE_ICONS[className]?.[tree] ?? ART.talents;
+}
+
+export type ItemQuality = "poor" | "common" | "uncommon" | "rare" | "epic" | "legendary";
+const QUALITIES: readonly ItemQuality[] = ["poor", "common", "uncommon", "rare", "epic", "legendary"];
+
+/** A raider's items say their quality as a number, and ranked players' as a word. */
+export function itemQuality(value: number | string | undefined): ItemQuality | undefined {
+  return typeof value === "number" ? QUALITIES[value] : QUALITIES.find((q) => q === value);
+}
+
+// Warcraft Logs and Wowhead name three fights differently.
+const PORTRAIT_NAMES: Record<string, string> = {
+  "Opera Hall": "opera",
+  "The Illidari Council": "illidari-council",
+};
+
+/**
+ * The boss's portrait from the dungeon journal. Newer and rarer bosses have
+ * none, so whatever shows it has to cope without: see `BossPortrait`.
+ */
+export function bossPortraitUrl(boss: string): string {
+  const slug =
+    PORTRAIT_NAMES[boss] ??
+    boss
+      .toLowerCase()
+      .replace(/['’]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+  return `https://wow.zamimg.com/images/wow/journal/ui-ej-boss-${slug}.png`;
+}

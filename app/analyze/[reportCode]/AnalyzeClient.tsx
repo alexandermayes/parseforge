@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ExternalLink, Link2, RefreshCw } from "lucide-react";
@@ -9,9 +9,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import FightSelector from "@/app/components/FightSelector";
 import PlayerSelector from "@/app/components/PlayerSelector";
-import AnalysisView, { AnalysisLoading } from "@/app/components/AnalysisView";
-import RaidOverview, { DEFAULT_ROSTER_SORT, RaidOverviewLoading } from "@/app/components/RaidOverview";
-import CLAView, { CLALoading } from "@/app/components/CLAView";
+import AnalysisView from "@/app/components/AnalysisView";
+import RaidOverview, { DEFAULT_ROSTER_SORT } from "@/app/components/RaidOverview";
+import RaidStage from "@/app/components/RaidStage";
+import BentoPanel from "@/app/components/BentoPanel";
+import CLAView from "@/app/components/CLAView";
 import PlayerQuickGrid from "@/app/components/PlayerQuickGrid";
 import ReportUrlForm from "@/app/components/ReportUrlForm";
 import CopyButton from "@/app/components/CopyButton";
@@ -26,7 +28,7 @@ import { useRaidOverview } from "./hooks/useRaidOverview";
 import { usePlayerAnalysis } from "./hooks/usePlayerAnalysis";
 import { useCLA } from "./hooks/useCLA";
 import { errorMessage, isArchived, isRaiderAbsent } from "@/lib/api-error";
-import { classColor } from "@/lib/constants";
+import { classIcon } from "@/lib/game-art";
 import { describePull } from "@/lib/pull-label";
 import { defaultFightId, lastFightId, type ReportTab } from "@/lib/report-url";
 import type { ReportMeta } from "@/lib/wcl-types";
@@ -39,13 +41,14 @@ const GUIDES = [
   { href: "/guides/raid-preparation-checklist", label: "Raid prep checklist" },
 ];
 
-/** Where the roster was when a raider was opened from it. */
+/** Said out loud when a tab's result arrives. */
 const LOADED: Record<ReportTab, string> = {
   raid: "Raid loaded",
   player: "Result loaded",
   cla: "Audit loaded",
 };
 
+/** Where the roster was when a raider was opened from it. */
 interface RosterPlace {
   scrollY: number;
   sourceId: number;
@@ -63,14 +66,15 @@ export default function AnalyzeClient({
   const { tab, fight: linkedFight, source } = useReportSelection();
   // The pull the link asked for, before anything below corrects it.
   const [landingFight] = useState(linkedFight);
-  const pullFieldId = useId();
-  const playerFieldId = useId();
 
   // ─── Report, pull and raider ──────────────────────────────────────
-  const { report, error: reportError, loading: reportLoading, retrying, retry } = useReportMeta(
-    reportCode,
-    initialReport,
-  );
+  const {
+    report,
+    error: reportError,
+    loading: reportLoading,
+    retrying,
+    retry,
+  } = useReportMeta(reportCode, initialReport);
 
   // A log of nothing but trash loads fine and then has nothing to show.
   const fights = report?.fights;
@@ -113,8 +117,6 @@ export default function AnalyzeClient({
     if (!heading || !focusPlayer.current) return;
     focusPlayer.current = false;
     heading.focus({ preventScroll: true });
-    // Their bar is sticky, so it can already be in view with the result scrolled
-    // past above it. The panel it sits in isn't.
     heading.closest('[role="tabpanel"]')?.scrollIntoView({ block: "start", behavior: "instant" });
   }, []);
 
@@ -202,31 +204,51 @@ export default function AnalyzeClient({
   const pullText = fight && fights ? `${fight.name} · ${describePull(fights, fight)}` : null;
 
   return (
-    <main className="space-y-4 py-4 sm:space-y-5 sm:py-6">
+    <main className="space-y-3 py-4 sm:space-y-4 sm:py-5">
       <header className="space-y-1">
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-          <h1 className="min-w-0 flex-1 basis-44 text-xl leading-tight font-semibold tracking-tight break-words sm:text-2xl">
+          <h1 className="min-w-0 flex-1 basis-36 text-xl leading-tight font-semibold tracking-tight break-words sm:text-2xl">
             {report ? report.title : reportLoading ? <Skeleton className="h-7 w-64 max-w-full" /> : "Report not loaded"}
           </h1>
-          {report && (
-            <CopyButton
-              variant="outline"
-              icon={<Link2 aria-hidden />}
-              data-protected="share-header"
-              getText={() => buildReportShareUrl(window.location.origin, { reportCode, fightId })}
-              onCopied={(url) => {
-                posthog.capture("share_link_copied", { report_code: reportCode, url });
-                posthog.capture("share_action", {
-                  kind: "report_link",
-                  report_code: reportCode,
-                  fight_id: fightId,
-                  tab,
-                });
-              }}
-            >
-              Share report
-            </CopyButton>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {hasBossFights && (
+              // Every tab loads by itself; this only asks again.
+              <Button
+                variant="outline"
+                size="icon"
+                // Disabling it while it loads would drop the keyboard's place.
+                onClick={active.loading ? undefined : active.run}
+                aria-disabled={active.loading || undefined}
+                disabled={raiderAbsent}
+                aria-label={active.loading ? "Loading" : "Refresh"}
+                title="Load this again"
+              >
+                <RefreshCw aria-hidden className={active.loading ? "animate-spin" : undefined} />
+              </Button>
+            )}
+            {report && (
+              <CopyButton
+                size="default"
+                variant="outline"
+                icon={<Link2 aria-hidden />}
+                data-protected="share-header"
+                getText={() => buildReportShareUrl(window.location.origin, { reportCode, fightId })}
+                onCopied={(url) => {
+                  posthog.capture("share_link_copied", { report_code: reportCode, url });
+                  posthog.capture("share_action", {
+                    kind: "report_link",
+                    report_code: reportCode,
+                    fight_id: fightId,
+                    tab,
+                  });
+                }}
+              >
+                <span>
+                  Share<span className="max-sm:sr-only"> report</span>
+                </span>
+              </CopyButton>
+            )}
+          </div>
         </div>
         {report ? (
           // One line whatever the font, or the page jumps when the font arrives.
@@ -271,15 +293,12 @@ export default function AnalyzeClient({
       )}
 
       {report && !hasBossFights && (
-        <div className="surface-card max-w-2xl space-y-5 p-4 sm:p-5">
-          <div className="space-y-1">
-            <h2 className="text-heading">No boss pulls in this log</h2>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Try a log with at least one boss in it.
-            </p>
+        <BentoPanel title="No boss pulls in this log" className="max-w-2xl">
+          <div className="space-y-5">
+            <p className="text-muted-foreground">Try a log with at least one boss in it.</p>
+            <ReportUrlForm compact />
           </div>
-          <ReportUrlForm compact />
-        </div>
+        </BentoPanel>
       )}
 
       {(hasBossFights || reportLoading) && (
@@ -291,89 +310,82 @@ export default function AnalyzeClient({
           activationMode="manual"
           className="gap-4 sm:gap-5"
         >
-          <TabsList aria-label="Report">
-            <TabsTrigger value="raid">Raid</TabsTrigger>
-            <TabsTrigger value="player">Player</TabsTrigger>
-            <TabsTrigger value="cla">Buff &amp; gear audit</TabsTrigger>
-          </TabsList>
+          {/* The report's own bar. It stays put while the page scrolls: the tabs
+              and the pickers on a wide screen, and only the pickers on a phone. */}
+          <div
+            data-pinned
+            className="max-lg:contents lg:sticky lg:top-(--header-height) lg:z-40 lg:flex lg:h-15 lg:items-stretch lg:justify-between lg:gap-8 lg:border-b lg:border-border lg:bg-background"
+          >
+            <TabsList aria-label="Report" className="shrink-0 lg:border-b-0 lg:[&>button]:h-full!">
+              <TabsTrigger value="raid">Raid</TabsTrigger>
+              <TabsTrigger value="player">Player</TabsTrigger>
+              <TabsTrigger value="cla">Buff &amp; gear audit</TabsTrigger>
+            </TabsList>
 
-          {hasBossFights ? (
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-end gap-3">
-                <div className="min-w-0 flex-1 basis-60 space-y-1.5 sm:max-w-md">
-                  <label htmlFor={pullFieldId} className="block text-sm font-medium">
-                    Pull
-                  </label>
-                  <FightSelector
-                    id={pullFieldId}
-                    fights={report!.fights}
-                    selectedFightId={fightId}
-                    onSelect={(id) => {
-                      cla.showPull();
-                      pushParams({ fight: id, view: null });
-                      const picked = report!.fights.find((f) => f.id === id);
-                      posthog.capture("fight_selected", {
-                        report_code: reportCode,
-                        fight_id: id,
-                        fight_name: picked?.name,
-                      });
-                    }}
-                    allKills={
-                      tab === "cla" && cla.killCount > 1
-                        ? {
-                            label: `${cla.killCount < cla.totalKills ? `First ${cla.killCount}` : cla.killCount === 2 ? "Both" : `All ${cla.killCount}`} boss kills, averaged`,
-                            selected: cla.showingKills,
-                            onSelect: cla.showAllKills,
-                          }
-                        : undefined
-                    }
-                  />
-                </div>
-
-                {tab === "player" && (
-                  <div className="order-last w-full min-w-0 space-y-1.5 sm:order-none sm:w-auto sm:flex-1 sm:basis-48 sm:max-w-xs">
-                    <label htmlFor={playerFieldId} className="block text-sm font-medium">
-                      Raider
-                    </label>
-                    <PlayerSelector
-                      id={playerFieldId}
-                      players={players}
-                      selectedSourceId={source}
+            <div className="flex min-w-0 items-center gap-2 max-lg:sticky max-lg:top-(--header-height) max-lg:z-40 max-lg:-mx-4 max-lg:-mt-3 max-lg:h-15 max-lg:border-b max-lg:border-border max-lg:bg-background max-lg:px-4 max-lg:sm:-mx-6 max-lg:sm:px-6 lg:w-full lg:max-w-3xl lg:justify-end">
+              {hasBossFights ? (
+                <>
+                  {tab === "player" && source !== null && (
+                    <Button variant="ghost" onClick={backToRoster} className="shrink-0 px-3 max-sm:-ml-2">
+                      <ArrowLeft aria-hidden />
+                      <span className="max-sm:sr-only">Roster</span>
+                    </Button>
+                  )}
+                  {tab === "player" && (
+                    <div className="min-w-0 flex-1 lg:max-w-64">
+                      <PlayerSelector
+                        label="Raider"
+                        players={players}
+                        selectedSourceId={source}
+                        onSelect={(id) => {
+                          pushParams({ source: id, tab: "player", view: null });
+                          const picked = players.find((p) => p.id === id);
+                          posthog.capture("player_selected", {
+                            report_code: reportCode,
+                            player_name: picked?.name,
+                            player_class: picked?.type,
+                          });
+                        }}
+                      />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1 lg:max-w-100">
+                    <FightSelector
+                      label="Pull"
+                      fights={report!.fights}
+                      selectedFightId={fightId}
                       onSelect={(id) => {
-                        pushParams({ source: id, tab: "player", view: null });
-                        const picked = players.find((p) => p.id === id);
-                        posthog.capture("player_selected", {
+                        cla.showPull();
+                        pushParams({ fight: id, view: null });
+                        const picked = report!.fights.find((f) => f.id === id);
+                        posthog.capture("fight_selected", {
                           report_code: reportCode,
-                          player_name: picked?.name,
-                          player_class: picked?.type,
+                          fight_id: id,
+                          fight_name: picked?.name,
                         });
                       }}
+                      allKills={
+                        tab === "cla" && cla.killCount > 1
+                          ? {
+                              label: `${cla.killCount < cla.totalKills ? `First ${cla.killCount}` : cla.killCount === 2 ? "Both" : `All ${cla.killCount}`} boss kills, averaged`,
+                              selected: cla.showingKills,
+                              onSelect: cla.showAllKills,
+                            }
+                          : undefined
+                      }
                     />
                   </div>
-                )}
-
-                {/* Every tab loads by itself; this only asks again. */}
-                <Button
-                  variant="outline"
-                  // Disabling it while it loads would drop the keyboard's place.
-                  onClick={active.loading ? undefined : active.run}
-                  aria-disabled={active.loading || undefined}
-                  disabled={raiderAbsent}
-                  title="Load this again"
-                  className="h-11 w-11 px-0 has-[>svg]:px-0 sm:h-10 sm:w-auto sm:px-3 sm:has-[>svg]:px-3"
-                >
-                  <RefreshCw aria-hidden className={active.loading ? "animate-spin" : undefined} />
-                  <span className="sr-only sm:not-sr-only">{active.loading ? "Loading" : "Refresh"}</span>
-                </Button>
-              </div>
-              {linkedFightMissing && (
-                <p role="status" className="text-sm text-muted-foreground">
-                  That link&apos;s pull isn&apos;t in this log. Showing the first {fight?.kill ? "kill" : "pull"} instead.
-                </p>
+                </>
+              ) : (
+                <Skeleton className="h-11 w-full lg:max-w-sm" />
               )}
             </div>
-          ) : (
-            <Skeleton className="h-17 w-full sm:max-w-md" />
+          </div>
+
+          {linkedFightMissing && (
+            <p role="status" className="text-sm text-muted-foreground">
+              That link&apos;s pull isn&apos;t in this log. Showing the first {fight?.kill ? "kill" : "pull"} instead.
+            </p>
           )}
 
           {/* One reserved ad box for all three tabs. It shows as soon as the
@@ -390,7 +402,9 @@ export default function AnalyzeClient({
               still there when someone comes back from a raider. */}
           <TabsContent value="raid" forceMount className="data-[state=inactive]:hidden">
             {raid.error && !raid.loading ? (
-              <LoadError error={raid.error} onRetry={raid.run}>{newerLogForm}</LoadError>
+              <LoadError error={raid.error} onRetry={raid.run}>
+                {newerLogForm}
+              </LoadError>
             ) : raid.data ? (
               <RaidOverview
                 data={raid.data}
@@ -402,112 +416,88 @@ export default function AnalyzeClient({
                 openAwards={searchParams.get("view") === "awards"}
               />
             ) : (
-              raid.loading && (
-                <RaidOverviewLoading>
-                  <LoadingStatus>{`Loading the raid${pullText ? `: ${pullText}` : ""}.`}</LoadingStatus>
-                </RaidOverviewLoading>
-              )
+              raid.loading &&
+              (fight ? (
+                <RaidStage fight={fight}>
+                  <div className="flex min-h-80 items-start">
+                    <LoadingStatus>Loading the raid.</LoadingStatus>
+                  </div>
+                </RaidStage>
+              ) : (
+                <LoadingStatus>Loading the raid.</LoadingStatus>
+              ))
             )}
           </TabsContent>
 
-          {/* The page's scroll padding leaves room for the pinned bar, which this
-              panel brings with it. */}
-          <TabsContent
-            value="player"
-            className="scroll-mt-[calc(var(--pinned-height)*-1-1rem)] space-y-5"
-          >
+          <TabsContent value="player">
             {source === null ? (
               raid.error && !raid.loading ? (
-                <LoadError error={raid.error} onRetry={raid.run}>{newerLogForm}</LoadError>
+                <LoadError error={raid.error} onRetry={raid.run}>
+                  {newerLogForm}
+                </LoadError>
               ) : raid.data ? (
-                <PlayerQuickGrid players={raid.data.players} gameVersion={raid.data.gameVersion} onPlayerClick={openPlayer} />
+                <PlayerQuickGrid
+                  players={raid.data.players}
+                  gameVersion={raid.data.gameVersion}
+                  onPlayerClick={openPlayer}
+                />
               ) : (
                 <LoadingStatus>Loading the roster.</LoadingStatus>
               )
+            ) : player.error && !player.loading && !raiderAbsent ? (
+              <LoadError error={player.error} onRetry={player.run}>
+                {newerLogForm}
+              </LoadError>
             ) : (
-              <>
-                <div
-                  data-pinned
-                  className="sticky top-(--header-height) z-40 -mx-4 flex h-11 items-center gap-2 border-b border-border bg-background px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0"
-                >
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={backToRoster}
-                    className="-ml-2 shrink-0 px-2 text-muted-foreground"
-                  >
-                    <ArrowLeft aria-hidden />
-                    <span className="sr-only sm:not-sr-only">Back to roster</span>
-                  </Button>
-                  <h2
-                    ref={playerHeadingRef}
-                    tabIndex={-1}
-                    className="max-w-[60%] shrink-0 truncate rounded-sm text-base font-semibold"
-                    style={{ color: raider ? classColor(raider.type) : undefined }}
-                  >
-                    {raider?.name ?? "Raider"}
-                  </h2>
-                  {pullText && (
-                    <p className="min-w-0 truncate text-sm text-muted-foreground">{pullText}</p>
-                  )}
-                </div>
-
+              <AnalysisView
+                raider={raider}
+                fight={fight}
+                headingRef={playerHeadingRef}
+                data={raiderAbsent ? null : (player.data?.result ?? null)}
+                previousSnapshot={player.data?.previous}
+                reportCode={reportCode}
+                fightId={fightId}
+                sourceId={source}
+              >
                 {raiderAbsent ? (
-                  <div className="space-y-1">
-                    <p className="text-heading">{raider?.name ?? "This raider"} wasn&apos;t in this pull</p>
-                    <p className="text-sm text-muted-foreground">Pick another pull or another raider above.</p>
+                  <div className="space-y-1 pb-4">
+                    <p className="text-heading-lg">{raider?.name ?? "This raider"} wasn&apos;t in this pull</p>
+                    <p className="text-stage-muted">Pick another pull or another raider above.</p>
                   </div>
-                ) : player.error && !player.loading ? (
-                  <LoadError error={player.error} onRetry={player.run}>{newerLogForm}</LoadError>
-                ) : player.data ? (
-                  <AnalysisView
-                    key={`${fightId}:${source}`}
-                    data={player.data.result}
-                    previousSnapshot={player.data.previous}
-                    kill={fight?.kill ?? null}
-                    reportCode={reportCode}
-                    fightId={fightId}
-                    sourceId={source}
-                  />
                 ) : (
-                  <AnalysisLoading>
-                    <LoadingStatus>
+                  // As tall as a result, so nothing jumps when one arrives.
+                  <div className="flex min-h-96 items-start">
+                    <LoadingStatus icon={raider ? classIcon(raider.type) : undefined}>
                       {`Comparing ${raider?.name ?? "this raider"} with the top-ranked players.`}
                     </LoadingStatus>
-                  </AnalysisLoading>
+                  </div>
                 )}
-              </>
+              </AnalysisView>
             )}
           </TabsContent>
 
           <TabsContent value="cla">
             {cla.error && !cla.loading ? (
-              <LoadError error={cla.error} onRetry={cla.run}>{newerLogForm}</LoadError>
-            ) : cla.data ? (
+              <LoadError error={cla.error} onRetry={cla.run}>
+                {newerLogForm}
+              </LoadError>
+            ) : (
               <CLAView
-                data={cla.data}
-                fightId={cla.showingKills ? "all" : fightId}
-                pullText={pullText}
+                data={cla.data ?? null}
+                fight={fight}
+                showingKills={cla.showingKills}
                 killCount={cla.killCount}
                 totalKills={cla.totalKills}
                 onShowAllKills={cla.showAllKills}
                 onShowPull={cla.showPull}
               />
-            ) : (
-              <CLALoading>
-                <LoadingStatus>
-                  {cla.showingKills
-                    ? `Checking buffs and gear on ${cla.killCount} boss kills.`
-                    : `Checking buffs and gear${pullText ? `: ${pullText}` : ""}.`}
-                </LoadingStatus>
-              </CLALoading>
             )}
           </TabsContent>
         </Tabs>
       )}
 
       {hasBossFights && (
-        <div className="border-t border-border pt-4">
+        <div className="mt-10 border-t border-border pt-4">
           {/* A tab that didn't load already says where to ask. */}
           {!(active.error && !active.loading) && <DiscordCta placement="report" />}
           <nav aria-label="Guides" className="flex flex-wrap gap-x-5 text-sm">

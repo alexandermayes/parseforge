@@ -1,20 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { UIEvent } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useCallback, useEffect, useMemo, useRef, useState, type UIEvent } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import type { CastTimelineResult, TimelineRow } from "@/lib/wcl-types";
 import { formatFightTime } from "@/lib/utils";
+import { iconName } from "@/lib/game-art";
 import { Pause, Skull } from "lucide-react";
+import BentoPanel from "./BentoPanel";
+import GameSlot from "./GameSlot";
 import LoadError from "./LoadError";
 import LoadingStatus from "./LoadingStatus";
 import SpellLink from "./SpellLink";
 import type { GameVersionId } from "@/lib/game-versions";
 import { useWowheadTooltips } from "@/lib/use-wowhead";
-
-const ICON_BASE_URL = "https://wow.zamimg.com/images/wow/icons/medium/";
 
 // Fixed row height every row kind shares (cast, idle, death, truncation
 // notice) — the windowing math below depends on this being uniform.
@@ -26,32 +25,10 @@ const OVERSCAN = 10;
 const CHIP =
   "min-h-8 cursor-pointer rounded-md border px-2.5 py-1 text-sm transition-colors aria-pressed:border-foreground/40 aria-pressed:bg-surface-3 aria-pressed:text-foreground border-border text-muted-foreground hover:text-foreground";
 
-function AbilityIcon({ icon }: { icon?: string }) {
-  const [failed, setFailed] = useState(false);
-
-  if (!icon || failed) {
-    return (
-      <div className="w-6 h-6 shrink-0 rounded-[3px] bg-surface-2" aria-hidden="true" />
-    );
-  }
-  return (
-    <img
-      src={`${ICON_BASE_URL}${icon}`}
-      alt=""
-      loading="lazy"
-      className="w-6 h-6 shrink-0 rounded-[3px] border border-border/50 bg-surface-2 object-cover"
-      onError={() => setFailed(true)}
-    />
-  );
-}
-
 function renderRow(row: TimelineRow, key: string, gameVersion: GameVersionId) {
   if (row.kind === "idle") {
     return (
-      <div
-        key={key}
-        className="h-10 flex items-center justify-center border-t border-dashed border-status-warn/40"
-      >
+      <div key={key} className="h-10 flex items-center justify-center border-t border-dashed border-status-warn/40">
         <span className="flex items-center gap-1.5 text-caption text-status-warn">
           <Pause className="size-3" />
           Idle {((row.idleMs ?? 0) / 1000).toFixed(1)}s
@@ -74,14 +51,9 @@ function renderRow(row: TimelineRow, key: string, gameVersion: GameVersionId) {
       <span className="w-14 shrink-0 text-right font-mono text-xs text-muted-foreground">
         {formatFightTime(row.fightTimeMs)}
       </span>
-      <AbilityIcon icon={row.abilityIcon} />
+      <GameSlot size="sm" icon={iconName(row.abilityIcon)} />
       <span className="flex-1 min-w-0 truncate text-body-sm">
-        <SpellLink
-          name={row.abilityName ?? ""}
-          guid={row.abilityGameID ?? 0}
-          gameVersion={gameVersion}
-          inList
-        />
+        <SpellLink name={row.abilityName ?? ""} guid={row.abilityGameID ?? 0} gameVersion={gameVersion} inList />
       </span>
       <span className="w-24 shrink-0 truncate text-right sm:w-56 text-caption text-muted-foreground">
         {row.targetName ?? "—"}
@@ -91,6 +63,9 @@ function renderRow(row: TimelineRow, key: string, gameVersion: GameVersionId) {
 }
 
 interface CastTimelineProps {
+  /** Whether someone asked for it. Nothing else on the page costs as much to fetch. */
+  open: boolean;
+  onOpen: () => void;
   result: CastTimelineResult | null;
   loading: boolean;
   error: unknown;
@@ -101,6 +76,8 @@ interface CastTimelineProps {
 }
 
 export default function CastTimeline({
+  open,
+  onOpen,
   result,
   loading,
   error,
@@ -183,37 +160,40 @@ export default function CastTimeline({
     if (!result) return [];
     // Idle/death rows are structural markers, not abilities — they are
     // never hidden by the ability filter.
-    return result.rows.filter(
-      (row) => row.kind !== "cast" || picked.size === 0 || picked.has(row.abilityGameID ?? -1)
-    );
+    return result.rows.filter((row) => row.kind !== "cast" || picked.size === 0 || picked.has(row.abilityGameID ?? -1));
   }, [result, picked]);
 
-  const visibleCastCount = useMemo(
-    () => filteredRows.filter((row) => row.kind === "cast").length,
-    [filteredRows]
-  );
+  const visibleCastCount = useMemo(() => filteredRows.filter((row) => row.kind === "cast").length, [filteredRows]);
 
   const totalHeight = filteredRows.length * ROW_HEIGHT;
-  const startIndex =
-    viewportHeight > 0 ? Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN) : 0;
+  const startIndex = viewportHeight > 0 ? Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN) : 0;
   const endIndex =
     viewportHeight > 0
-      ? Math.min(
-          filteredRows.length,
-          Math.ceil((scrollTop + viewportHeight) / ROW_HEIGHT) + OVERSCAN
-        )
+      ? Math.min(filteredRows.length, Math.ceil((scrollTop + viewportHeight) / ROW_HEIGHT) + OVERSCAN)
       : filteredRows.length;
   const visibleRows = filteredRows.slice(startIndex, endIndex);
   const topSpacer = startIndex * ROW_HEIGHT;
   const bottomSpacer = Math.max(0, totalHeight - endIndex * ROW_HEIGHT);
 
+  // The button that opens it goes away, so the keyboard's place moves here.
+  const bodyRef = useRef<HTMLDivElement>(null);
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Cast timeline</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {loading && (
+    <BentoPanel as="h4" title="Every cast in order">
+      <div ref={bodyRef} tabIndex={-1}>
+        {!open && (
+          <Button
+            variant="outline"
+            onClick={() => {
+              bodyRef.current?.focus({ preventScroll: true });
+              onOpen();
+            }}
+          >
+            Show the timeline
+          </Button>
+        )}
+
+        {open && loading && (
           <div className="space-y-3">
             <LoadingStatus>Loading casts.</LoadingStatus>
             <div aria-hidden className="space-y-2">
@@ -224,13 +204,13 @@ export default function CastTimeline({
           </div>
         )}
 
-        {!loading && !!error && <LoadError error={error} onRetry={onRetry} />}
+        {open && !loading && !!error && <LoadError error={error} onRetry={onRetry} />}
 
-        {!loading && !error && result?.castCount === 0 && (
+        {open && !loading && !error && result?.castCount === 0 && (
           <p className="text-sm text-muted-foreground">This log has no casts from this raider on this pull.</p>
         )}
 
-        {!loading && !error && result && result.castCount > 0 && (
+        {open && !loading && !error && result && result.castCount > 0 && (
           <div className="space-y-3">
             {result.abilityCounts.length > 1 && (
               <div className="space-y-2">
@@ -271,7 +251,7 @@ export default function CastTimeline({
             {visibleCastCount === 0 ? (
               <p className="text-sm text-muted-foreground">Your filters hide every cast.</p>
             ) : (
-              // Scrolls inside the card, so a long log doesn't stretch the page.
+              // Scrolls inside the panel, so a long log doesn't stretch the page.
               <div
                 ref={containerRef}
                 onScroll={handleScroll}
@@ -282,14 +262,14 @@ export default function CastTimeline({
               >
                 <div style={{ height: topSpacer }} />
                 {visibleRows.map((row, i) =>
-                  renderRow(row, `${row.kind}-${row.fightTimeMs}-${startIndex + i}`, gameVersion)
+                  renderRow(row, `${row.kind}-${row.fightTimeMs}-${startIndex + i}`, gameVersion),
                 )}
                 <div style={{ height: bottomSpacer }} />
               </div>
             )}
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </BentoPanel>
   );
 }
