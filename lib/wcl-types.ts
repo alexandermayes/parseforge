@@ -12,6 +12,8 @@ export interface WCLFight {
   difficulty: number;
   bossPercentage: number;
   fightPercentage: number;
+  /** Who took part, by actor id. Only REPORT_META_QUERY asks for it. */
+  friendlyPlayers?: (number | null)[] | null;
 }
 
 export interface WCLActor {
@@ -622,6 +624,7 @@ export interface ReportMeta {
     bossPercentage: number;
     duration: number;
   }>;
+  /** Who was in a boss pull, not everyone the log saw. */
   players: Array<{
     id: number;
     name: string;
