@@ -53,12 +53,15 @@ export function realmSlug(realm: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+// WoW Forever names realms for their rules, and those aren't written like words.
+const RULESETS = new Map([["pvp", "PvP"], ["pve", "PvE"], ["rp", "RP"]]);
+
 /** A realm's name from its slug, until Warcraft Logs says how it's written: "old-blanchy" -> "Old Blanchy". */
 export function realmLabel(slug: string): string {
   return slug
     .split("-")
     .filter(Boolean)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .map((word) => RULESETS.get(word) ?? word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
 }
 

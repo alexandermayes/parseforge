@@ -111,4 +111,10 @@ describe("realmLabel", () => {
     expect(realmLabel("dreamscythe")).toBe("Dreamscythe");
     expect(realmLabel("old-blanchy")).toBe("Old Blanchy");
   });
+
+  it("keeps the capitals in a realm named for its rules, as WoW Forever names them", () => {
+    expect(realmLabel("pvp")).toBe("PvP");
+    expect(realmLabel("pve")).toBe("PvE");
+    expect(realmLabel("rp-pvp")).toBe("RP PvP");
+  });
 });
