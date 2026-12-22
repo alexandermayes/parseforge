@@ -131,6 +131,7 @@ describe("getGuildPage", () => {
 
   it("lists only public logs, grouped into nights, and records the budget", async () => {
     const rateLimitData = { limitPerHour: 18000, pointsSpentThisHour: 20, pointsResetIn: 3000 };
+    wcl.wclQuery.mockResolvedValue({ reportData: { reports: { data: [] } } });
     wcl.wclQuery.mockResolvedValueOnce(found(RAW_SAGE)).mockResolvedValueOnce({
       reportData: {
         reports: {
@@ -154,6 +155,62 @@ describe("getGuildPage", () => {
     ]);
     expect(wcl.wclQuery.mock.calls[1][2]).toBe(CLASSIC);
     expect(budget.recordRateLimit).toHaveBeenCalledWith(rateLimitData);
+  });
+
+  const logsPage = (codes: string[], pointsSpentThisHour = 0) => ({
+    reportData: { reports: { data: codes.map((code, i) => report(code, 2_000_000_000_000 - i * 86_400_000)) } },
+    rateLimitData: { limitPerHour: 18000, pointsSpentThisHour, pointsResetIn: 3000 },
+  });
+
+  it("asks for the last 20 logs in small pages, all at once", async () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    wcl.wclQuery.mockResolvedValueOnce(found(RAW_SAGE)).mockImplementation(async () => {
+      await gate;
+      return logsPage([]);
+    });
+
+    const page = getGuildPage(SAGE);
+    // Every page is asked for before the first one answers.
+    await vi.waitFor(() => expect(wcl.wclQuery).toHaveBeenCalledTimes(5));
+    release();
+    await page;
+
+    const asked = wcl.wclQuery.mock.calls.slice(1).map((call) => call[1]);
+    expect(asked.map((v) => v.page)).toEqual([1, 2, 3, 4]);
+    expect(asked.reduce((sum, v) => sum + v.limit, 0)).toBe(20);
+    expect(wcl.wclQuery).toHaveBeenCalledTimes(5);
+  });
+
+  it("lists a log once when a new upload pushes it onto the next page", async () => {
+    wcl.wclQuery
+      .mockResolvedValue(logsPage([]))
+      .mockResolvedValueOnce(found(RAW_SAGE))
+      .mockResolvedValueOnce(logsPage(["aaaaaaaaaaaaaaaa"]))
+      .mockResolvedValueOnce(logsPage(["aaaaaaaaaaaaaaaa"]));
+    const page = await getGuildPage(SAGE);
+    expect(page?.nights).toHaveLength(1);
+    expect(page?.nights[0].others).toEqual([]);
+  });
+
+  it("records the most points any page saw spent, whichever answers last", async () => {
+    wcl.wclQuery
+      .mockResolvedValue(logsPage([], 40))
+      .mockResolvedValueOnce(found(RAW_SAGE))
+      .mockResolvedValueOnce(logsPage([], 55));
+    await getGuildPage(SAGE);
+    expect(budget.recordRateLimit).toHaveBeenCalledTimes(1);
+    expect(budget.recordRateLimit).toHaveBeenCalledWith(expect.objectContaining({ pointsSpentThisHour: 55 }));
+  });
+
+  it("fails, and caches nothing, when one page fails", async () => {
+    wcl.wclQuery
+      .mockResolvedValue(logsPage([]))
+      .mockResolvedValueOnce(found(RAW_SAGE))
+      .mockResolvedValueOnce(logsPage(["aaaaaaaaaaaaaaaa"]))
+      .mockRejectedValueOnce(new wcl.WCLError("timeout"));
+    await expect(getGuildPage(SAGE)).rejects.toMatchObject({ kind: "timeout" });
+    expect([...cache.store.keys()].some((key) => key.includes(":page:"))).toBe(false);
   });
 
   it("is null for a guild no site has", async () => {

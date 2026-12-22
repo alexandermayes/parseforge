@@ -62,13 +62,19 @@ export const GUILD_BY_ID_QUERY = `
   }
 `;
 
-/** How many logs a guild page asks for: about two weeks of a guild with several loggers. */
-export const GUILD_REPORT_LIMIT = 20;
+/**
+ * A guild page shows the last 20 logs: about two weeks of a guild with several
+ * loggers. Warcraft Logs takes about 0.2 seconds for each log's boss pulls, but
+ * answers separate requests side by side. So the 20 are asked for as four small
+ * pages at once, not as one that takes 5 seconds.
+ */
+const LOG_PAGES = [1, 2, 3, 4];
+const LOGS_PER_PAGE = 5;
 
 export const GUILD_REPORTS_QUERY = `
-  query GuildReports($guildID: Int!, $limit: Int!) {
+  query GuildReports($guildID: Int!, $limit: Int!, $page: Int!) {
     reportData {
-      reports(guildID: $guildID, limit: $limit, page: 1) {
+      reports(guildID: $guildID, limit: $limit, page: $page) {
         data {
           code
           title
@@ -222,6 +228,32 @@ export async function findReportGuild(code: string): Promise<{ ref: GuildRef; si
   return ref ? { ref, site } : null;
 }
 
+interface GuildReportsData {
+  reportData: { reports: { data: RawReport[] } | null };
+  rateLimitData?: { pointsSpentThisHour?: number } | null;
+}
+
+/** The guild's last logs. One page that fails fails them all: a gap would look like a night off. */
+async function fetchLogs(guild: GuildIdentity): Promise<RawReport[]> {
+  const pages = await Promise.all(
+    LOG_PAGES.map((page) =>
+      wclQuery<GuildReportsData>(
+        GUILD_REPORTS_QUERY,
+        { guildID: guild.id, limit: LOGS_PER_PAGE, page },
+        siteApi(guild.site),
+      ),
+    ),
+  );
+
+  // Each page reports the points spent when it was answered, so the highest is the latest.
+  const spent = (data: GuildReportsData) => data.rateLimitData?.pointsSpentThisHour ?? -1;
+  await recordRateLimit(pages.reduce((a, b) => (spent(b) > spent(a) ? b : a)).rateLimitData);
+
+  // A log uploaded between two answers pushes another onto the next page, so it can come twice.
+  const byCode = new Map(pages.flatMap((p) => p.reportData.reports?.data ?? []).map((r) => [r.code, r]));
+  return [...byCode.values()];
+}
+
 /** A guild found by name, with its last raid nights. Null when no site has it. */
 export async function getGuildPage(ref: GuildRef, preferred: LogsSite | null = null): Promise<GuildPage | null> {
   const guild = await findGuild(ref, preferred);
@@ -232,13 +264,7 @@ export async function getGuildPage(ref: GuildRef, preferred: LogsSite | null = n
   if (cached) return cached;
 
   await guardBudget();
-  const data = await wclQuery<{
-    reportData: { reports: { data: RawReport[] } | null };
-    rateLimitData?: unknown;
-  }>(GUILD_REPORTS_QUERY, { guildID: guild.id, limit: GUILD_REPORT_LIMIT }, siteApi(guild.site));
-  await recordRateLimit(data.rateLimitData);
-
-  const logs = listableReports(data.reportData.reports?.data ?? []).map((r) => toGuildLog(r, guild.site));
+  const logs = listableReports(await fetchLogs(guild)).map((r) => toGuildLog(r, guild.site));
   const page: GuildPage = {
     guild,
     nights: groupRaidNights(logs),
