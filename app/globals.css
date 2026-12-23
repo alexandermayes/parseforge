@@ -342,12 +342,23 @@
   html:has([data-pinned]) {
     --pinned-height: 3.75rem;
   }
-  /* A menu, select or dialog locks the page and gives body a right margin the
-     width of the scrollbar it hides. The gutter above already keeps that space,
-     so the margin made the page 15px narrower until it closed. Important beats
-     the lock's own because a layered !important wins over an unlayered one. */
+  /* The header is always in view, and so is an open menu, but the padding above counts
+     anything up there as hidden. Focus landing in one scrolled the page up to reach it. */
+  html:has(body > header :focus, body[data-scroll-locked]) {
+    scroll-padding-top: 0;
+  }
+  /* A menu, select or dialog locks the page by hiding its scrollbar, and pads body
+     by the width of it. The page moved, and the bar blinked, every time one opened.
+     Undo both: the bar stays, nothing moves, and the lock still stops the wheel and
+     touch by itself. A layered !important wins over the lock's unlayered one. */
   body[data-scroll-locked] {
+    overflow: visible !important;
     margin-right: 0 !important;
+  }
+  /* With the bar left in, Page Down would go on to the page behind these. */
+  [role="dialog"],
+  [data-radix-select-viewport] {
+    overscroll-behavior: contain;
   }
   body {
     @apply bg-background text-foreground;

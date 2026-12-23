@@ -127,6 +127,8 @@ Requests go through `useLatestRequest`, which drops an answer to a question nobo
 - No surface inside another; use a hairline.
 - Open between sections, 96 to 128px on a wide screen. Close together inside a panel.
 - The edge of a field is `border-field`, 3:1 on its surface. Other hairlines are `border-border` or `border-input`.
+- Nothing moves when a scrollbar comes or goes. The page always keeps its own, even under an open menu or dialog, and a
+  box whose content can shrink or grow sets `scrollbar-gutter: stable`.
 - Links in text use `.link`. Colour alone doesn't mark a link.
 - Anything you can click gets the hand cursor from the base styles, and changes when pointed at: a fill, an underline or
   a brighter colour. On a panel the fill is `hover:bg-surface-2 dark:hover:bg-surface-3`, because the dark panel is

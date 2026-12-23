@@ -251,14 +251,15 @@ export default function CastTimeline({
             {visibleCastCount === 0 ? (
               <p className="text-sm text-muted-foreground">Your filters hide every cast.</p>
             ) : (
-              // Scrolls inside the panel, so a long log doesn't stretch the page.
+              // Scrolls inside the panel, so a long log doesn't stretch the page. The gutter
+              // keeps the rows still when a filter leaves too few to need the scrollbar.
               <div
                 ref={containerRef}
                 onScroll={handleScroll}
                 role="region"
                 aria-label="Casts in order"
                 tabIndex={0}
-                className="max-h-[min(30rem,70svh)] overflow-x-hidden overflow-y-auto rounded-sm border-y border-border"
+                className="max-h-[min(30rem,70svh)] [scrollbar-gutter:stable] overflow-x-hidden overflow-y-auto rounded-sm border-y border-border"
               >
                 <div style={{ height: topSpacer }} />
                 {visibleRows.map((row, i) =>
