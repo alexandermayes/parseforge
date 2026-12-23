@@ -8,9 +8,12 @@ vi.mock("@/app/fonts", () => ({ displayFont: { variable: "font-var" } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 
 import type { PerformanceGrade } from "@/lib/constants";
+import { ART } from "@/lib/game-art";
 import { GUIDES, LOG_GUIDE_ICONS } from "@/lib/guides";
 import LogGuide from "@/app/guides/how-to-analyze-wow-classic-logs/page";
 import BentoPanel from "./BentoPanel";
+import BossIcon from "./BossIcon";
+import BossPortrait from "./BossPortrait";
 import GameSlot from "./GameSlot";
 import GradeStamp from "./GradeStamp";
 import PlayerStage from "./PlayerStage";
@@ -93,7 +96,7 @@ describe("RollingStat", () => {
 });
 
 describe("a stage before its result", () => {
-  const fight = { id: 23, name: "The Lurker Below", kill: true, bossPercentage: 0, duration: 346_000 };
+  const fight = { id: 23, name: "The Lurker Below", encounterID: 100624, kill: true, bossPercentage: 0, duration: 346_000 };
 
   it("already says whose it is, in capitals, and which pull", () => {
     const raider = { name: "Samkin", type: "Hunter", icon: "Hunter-BeastMastery" };
@@ -109,6 +112,20 @@ describe("a stage before its result", () => {
     expect(stage(true)).toContain("--stage-glow");
     expect(stage(false)).not.toContain("--stage-glow");
     expect(stage(false)).toContain("Wipe at 7.2%");
+  });
+});
+
+describe("a boss's picture", () => {
+  const portrait = (name: string, encounterID: number) =>
+    renderToStaticMarkup(createElement(BossPortrait, { boss: { name, encounterID } }));
+
+  it("is the portrait where the journal has one, and the icon where it doesn't", () => {
+    expect(portrait("The Lurker Below", 100624)).toContain("ui-ej-boss-the-lurker-below.png");
+    expect(portrait("Bandalar, Summit Guardian", 3337)).toContain("bosses/3337-icon.jpg");
+  });
+
+  it("is a skull for something that isn't a boss, never an empty slot", () => {
+    expect(renderToStaticMarkup(createElement(BossIcon, { id: 0 }))).toContain(`/large/${ART.boss}.jpg`);
   });
 });
 

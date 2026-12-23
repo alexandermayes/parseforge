@@ -6,7 +6,7 @@ import BossPortrait from "./BossPortrait";
 export default function StagePull({ fight }: { fight: Pull }) {
   return (
     <div className="flex items-center gap-3 sm:flex-row-reverse sm:text-right">
-      <BossPortrait boss={fight.name} className="w-24 sm:w-36" />
+      <BossPortrait boss={fight} className="[--portrait:6rem] sm:[--portrait:9rem]" />
       <div>
         <p className="font-medium">{fight.name}</p>
         <p className="text-sm text-stage-muted tabular-nums">

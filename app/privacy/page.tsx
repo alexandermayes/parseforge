@@ -16,7 +16,13 @@ function Code({ children }: { children: ReactNode }) {
 const THIRD_PARTIES: { name: string; does: ReactNode }[] = [
   {
     name: "Warcraft Logs (RPGLogs)",
-    does: "The source of the report data you paste a link to. We query their API on your behalf.",
+    does: (
+      <>
+        The source of the report data you paste a link to. We query their API on your behalf. Boss icons load from{" "}
+        <Code>assets.rpglogs.com</Code>, so your browser makes requests directly to their servers on pages that show
+        them.
+      </>
+    ),
   },
   {
     name: "Google",
@@ -42,7 +48,7 @@ export default function PrivacyPolicyPage() {
       title="Privacy Policy"
       icon="ability_stealth"
       path="/privacy"
-      updated="2026-12-19"
+      updated="2026-12-23"
       intro="ParseForge is a small, free tool. This page explains in plain language what data we process, why, and what choices you have."
       related={{ href: "/terms", label: "Terms of Service", icon: "inv_scroll_11" }}
     >

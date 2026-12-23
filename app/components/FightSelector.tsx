@@ -3,12 +3,12 @@
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { ReportMeta } from "@/lib/wcl-types";
 import { describePull } from "@/lib/pull-label";
-import BossPortrait from "./BossPortrait";
+import BossIcon from "./BossIcon";
 
 const ALL_KILLS = "kills";
 
 interface Props {
-  /** Read out with the picked pull. Its portrait says it to everyone else. */
+  /** Read out with the picked pull. Its icon says it to everyone else. */
   label: string;
   fights: ReportMeta["fights"];
   selectedFightId: number | null;
@@ -37,10 +37,7 @@ export default function FightSelector({ label, fights, selectedFightId, onSelect
         )}
         {fights.map((f) => (
           <SelectItem key={f.id} value={f.id.toString()} className="min-h-10">
-            {/* A list is long enough without a hole where a portrait would be. */}
-            <span className="flex h-6 w-12 shrink-0 items-center max-sm:in-data-[slot=select-value]:hidden">
-              <BossPortrait boss={f.name} className="w-12" />
-            </span>
+            <BossIcon id={f.encounterID} size="sm" className="max-sm:in-data-[slot=select-value]:hidden" />
             <span className="min-w-0 truncate">
               {f.name}
               <span className={f.kill ? "ml-2 text-status-good" : "ml-2 text-muted-foreground"}>

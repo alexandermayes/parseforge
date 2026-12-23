@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Check, X } from "lucide-react";
 import BentoPanel from "@/app/components/BentoPanel";
+import BossIcon from "@/app/components/BossIcon";
 import { BuffsFigure, PullsFigure, TalentsFigure, WaysFigure } from "@/app/components/CheckFigures";
 import ComparisonBar from "@/app/components/ComparisonBar";
 import ComparisonRow, { COMPARISON_LIST } from "@/app/components/ComparisonRow";
@@ -220,7 +221,7 @@ export default function StyleguidePage() {
       >
         <PlayerStage
           raider={{ name: "Samkin", type: "Hunter", icon: "Hunter-BeastMastery" }}
-          fight={{ id: 23, name: "The Lurker Below", kill: true, bossPercentage: 0, duration: 346_000 }}
+          fight={{ id: 23, name: "The Lurker Below", encounterID: 100624, kill: true, bossPercentage: 0, duration: 346_000 }}
           itemLevel={120}
         >
           <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -251,7 +252,7 @@ export default function StyleguidePage() {
           </div>
         </PlayerStage>
         <RaidStage
-          fight={{ name: "Hydross the Unstable", kill: false, bossPercentage: 66.9, duration: 144_000 }}
+          fight={{ name: "Hydross the Unstable", encounterID: 100623, kill: false, bossPercentage: 66.9, duration: 144_000 }}
           facts="2 tanks, 5 healers"
         >
           <p className="text-stage-muted">A wipe has no light. A kill is lit in gold.</p>
@@ -346,7 +347,7 @@ export default function StyleguidePage() {
       <Section
         id="game"
         title="Straight from the game"
-        rule="Raiders know this interface by heart, so we borrow it. The art loads from Wowhead, and every item is real."
+        rule="Raiders know this interface by heart, so we borrow it. The art loads from Wowhead and Warcraft Logs, and every item is real."
       >
         <div className="grid gap-x-10 gap-y-12 lg:grid-cols-2">
           <div className="space-y-5">
@@ -365,6 +366,13 @@ export default function StyleguidePage() {
               <GameSlot icon="inv_scroll_07" size="sm" />
               <GameSlot icon="classicon_druid" count={2} />
               For a title, a section and a line of text, and a count in the corner.
+            </p>
+            <p className="flex items-center gap-3 text-sm text-muted-foreground">
+              <BossIcon id={3337} />
+              <BossIcon id={251084} />
+              <BossIcon id={100624} />
+              <BossIcon id={0} />
+              BossIcon, for a list of bosses. A skull for one nobody has drawn.
             </p>
           </div>
           <div className="space-y-5">

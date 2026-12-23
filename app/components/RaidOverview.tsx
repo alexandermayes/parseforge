@@ -100,7 +100,13 @@ export default function RaidOverview({
   });
 
   // The report knows the pull before the raid is loaded, and how it ended.
-  const pull = fight ?? { name: data.encounterName, kill: false, bossPercentage: 0, duration: data.fightDuration };
+  const pull = fight ?? {
+    name: data.encounterName,
+    encounterID: 0,
+    kill: false,
+    bossPercentage: 0,
+    duration: data.fightDuration,
+  };
 
   if (data.players.length === 0) {
     return (

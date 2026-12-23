@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import type { ItemQuality } from "@/lib/game-art";
 import { cn } from "@/lib/utils";
 import { gameIconUrl } from "./GameIcon";
@@ -16,6 +17,7 @@ export default function GameSlot({
   dim = false,
   cooldown = false,
   quality,
+  img,
   className,
 }: {
   /** The icon's name on Wowhead. */
@@ -33,6 +35,8 @@ export default function GameSlot({
   cooldown?: boolean;
   /** For an item: its frame takes the colour of its quality, as in a bag. */
   quality?: ItemQuality;
+  /** For a picture from somewhere else, as in `BossIcon`. */
+  img?: ComponentProps<"img">;
   className?: string;
 }) {
   return (
@@ -46,7 +50,7 @@ export default function GameSlot({
       className={cn("game-slot", className)}
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- a 2 KB icon from Wowhead's CDN */}
-      {icon && <img src={gameIconUrl(icon, "large")} alt="" width={56} height={56} loading="lazy" />}
+      {icon && <img src={gameIconUrl(icon, "large")} alt="" width={56} height={56} loading="lazy" {...img} />}
       {hotkey !== undefined && <span className="game-slot-key">{hotkey}</span>}
       {count !== undefined && <span className="game-slot-key game-slot-count">{count}</span>}
     </span>

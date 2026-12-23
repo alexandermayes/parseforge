@@ -38,7 +38,8 @@ The name of the raider, the boss or the audit is there before the result is, and
 | A raider's result | `PlayerStage`, then `PlayerPanels` | Their name, class and boss from the first paint. The panels hold the fixes that didn't fit. |
 | A pull's result | `RaidStage`, then the panels in `RaidPanels.tsx` | Lit in gold on a kill, unlit on a wipe. `TalkToThese` goes by prep only, which a raider can change. |
 | The audit's result | `AuditStage` with `AuditFinding` | The count, and the raid as frames. A frame with something to fix is a button to it. |
-| Which pull a stage is about | `StagePull`, `BossPortrait` | The boss's portrait from the dungeon journal, beside its name. A boss without one leaves no gap. |
+| Which pull a stage is about | `StagePull`, `BossPortrait` | The boss's portrait from the dungeon journal, beside its name. A boss without one, such as all the new ones in WoW Forever, gets its icon. |
+| Bosses in a list | `BossIcon` with the pull's `encounterID` | An icon for every boss, the same size, so the names line up. A skull where Warcraft Logs has none. |
 | The number of that result | `StatHero`, or `RollingStat` where it can change | Full scale, never without its unit. A long number shrinks to fit. |
 | A letter grade | `GradeStamp` | Says the grade aloud. A letter in metal is ParseForge's grade and nothing else. Each coin is better made than the one below it: cracked iron, worn bronze, silver, gold, and gold with a molten S. |
 | Home's headline | `RotatingHeadline` with `ForgeCoin` and `ForgeHammer` | "Paste a log &" stays and the hammer changes the end. The first ending is the headline: search and a screen reader only ever get that one. A new one has to fit on one line at 320px, so keep it to about 15 letters. |
@@ -117,7 +118,8 @@ Requests go through `useLatestRequest`, which drops an answer to a question nobo
   and the name is there for a screen reader.
 - A list of steps is an action bar, numbered like one. A flagged item is a tooltip. Buffs are icons with their bars.
 - Items, spells and their stats are real. Look them up on Wowhead before drawing them.
-- Icons load from Wowhead's server through `gameIconUrl`. Never copy Blizzard's art into this repo, which is public.
+- Icons load from Wowhead's server through `gameIconUrl`, and boss icons from Warcraft Logs' through `bossIconUrl`.
+  Never copy Blizzard's art into this repo, which is public.
 
 **Shape and space**
 
@@ -125,10 +127,10 @@ Requests go through `useLatestRequest`, which drops an answer to a question nobo
 - A panel is set apart by its fill, with no shadow. It is white with a hairline in the light theme, because the class
   and gold text colours drop under 4.5:1 on any grey. Shadows are for menus and dialogs.
 - No surface inside another; use a hairline.
-- Open between sections, 96 to 128px on a wide screen. Close together inside a panel.
-- The edge of a field is `border-field`, 3:1 on its surface. Other hairlines are `border-border` or `border-input`.
 - Nothing moves when a scrollbar comes or goes. The page always keeps its own, even under an open menu or dialog, and a
   box whose content can shrink or grow sets `scrollbar-gutter: stable`.
+- Open between sections, 96 to 128px on a wide screen. Close together inside a panel.
+- The edge of a field is `border-field`, 3:1 on its surface. Other hairlines are `border-border` or `border-input`.
 - Links in text use `.link`. Colour alone doesn't mark a link.
 - Anything you can click gets the hand cursor from the base styles, and changes when pointed at: a fill, an underline or
   a brighter colour. On a panel the fill is `hover:bg-surface-2 dark:hover:bg-surface-3`, because the dark panel is

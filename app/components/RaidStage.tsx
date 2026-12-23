@@ -14,7 +14,7 @@ export default function RaidStage({
   facts,
   children,
 }: {
-  fight: Pick<Pull, "name" | "kill" | "bossPercentage" | "duration">;
+  fight: Omit<Pull, "id">;
   /** What else to say about the pull, after how it went. */
   facts?: string;
   children?: ReactNode;
@@ -27,7 +27,7 @@ export default function RaidStage({
       className="space-y-8 sm:p-8 lg:p-10"
     >
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <BossPortrait boss={fight.name} className="w-32 sm:w-44" />
+        <BossPortrait boss={fight} className="[--portrait:8rem] sm:[--portrait:11rem]" />
         <div className="min-w-0 space-y-2">
           <PosterHeading id={nameId} className="text-[clamp(1.875rem,5cqi,3.5rem)] break-words">
             {fight.name}

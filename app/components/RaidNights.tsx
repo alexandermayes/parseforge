@@ -9,7 +9,7 @@ import { GAME_VERSIONS } from "@/lib/game-versions";
 import { bossOutcome, logFacts, type GuildLog, type RaidNight } from "@/lib/raid-nights";
 import { cn } from "@/lib/utils";
 import BentoPanel from "./BentoPanel";
-import BossPortrait from "./BossPortrait";
+import BossIcon from "./BossIcon";
 import GameSlot from "./GameSlot";
 import PosterHeading from "./PosterHeading";
 import Stage from "./Stage";
@@ -102,7 +102,7 @@ export function RaidNightStage({ night }: { night: RaidNight }) {
         <ul aria-label="Bosses" className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
           {main.bosses.map((boss) => (
             <li key={boss.encounterID} className="flex min-w-0 items-center gap-3">
-              <BossPortrait boss={boss.name} className="w-20 sm:w-24" />
+              <BossIcon id={boss.encounterID} />
               <div className="min-w-0">
                 <p className="font-medium break-words">{boss.name}</p>
                 <p className={cn("text-sm tabular-nums", boss.kill ? "text-status-good" : "text-stage-muted")}>
