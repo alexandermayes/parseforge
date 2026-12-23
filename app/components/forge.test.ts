@@ -39,27 +39,16 @@ describe("Stage", () => {
 });
 
 describe("GradeStamp", () => {
-  it("says its grade, because neither the metal nor the drawn letter can be heard", () => {
+  it("says its grade, because a picture of a letter can't be heard", () => {
     for (const grade of GRADES) {
-      expect(renderToStaticMarkup(createElement(GradeStamp, { grade }))).toContain(`aria-label="Grade ${grade}"`);
+      expect(renderToStaticMarkup(createElement(GradeStamp, { grade }))).toContain(`alt="Grade ${grade}"`);
     }
   });
 
-  it("gives the S an edge the A doesn't have, since both are gold", () => {
-    const [s, a] = (["S", "A"] as const).map((grade) => renderToStaticMarkup(createElement(GradeStamp, { grade })));
-    expect(s).toContain("metal-gold");
-    expect(a).toContain("metal-gold");
-    expect(s).toContain("<path");
-    expect(a).not.toContain("<path");
-  });
-
-  it("gives two stamps on a page their own gradients", () => {
-    const html = renderToStaticMarkup(
-      createElement("div", null, createElement(GradeStamp, { grade: "A" }), createElement(GradeStamp, { grade: "D" })),
-    );
-    const ids = [...html.matchAll(/<linearGradient id="([^"]+)"/g)].map((m) => m[1]);
-    expect(new Set(ids).size).toBe(2);
-    for (const id of ids) expect(html).toContain(`url(#${id})`);
+  it("has a coin of its own for every grade", () => {
+    for (const grade of GRADES) {
+      expect(renderToStaticMarkup(createElement(GradeStamp, { grade }))).toContain(`grade-${grade.toLowerCase()}.png`);
+    }
   });
 });
 
@@ -75,7 +64,6 @@ describe("display type", () => {
     const pieces = [
       createElement(PosterHeading, null, "x"),
       createElement(StatHero, { value: "1", unit: "DPS" }),
-      createElement(GradeStamp, { grade: "B" }),
       createElement(BentoPanel, { title: "x" } as PanelProps, "y"),
     ];
     for (const piece of pieces) expect(renderToStaticMarkup(piece)).toContain("font-var");

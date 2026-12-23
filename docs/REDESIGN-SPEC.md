@@ -130,7 +130,8 @@ Built in step 2. `docs/UI-RULES.md` and `/styleguide` now hold the rules; where 
   not a grey fill: class, tier and gold text only just clears 4.5:1 on the page and fails on anything darker.
 - **Poster line height** is 0.93, not 0.86. Set left-aligned, a "g" touched the "l" under it.
 - **Hero number and stamp** are sized to the stage, not the window, so they stay side by side from 320px up.
-- **Four metals:** gold for S and A, silver B, bronze C, iron D. Only the S has a milled edge.
+- **Four metals:** gold for S and A, silver B, bronze C, iron D. The S has a sunburst rim and a molten letter, so it
+  isn't a second gold A. They were flat SVGs at first, and are painted coins since the headline changed.
 - **Font cost:** one Archivo file, 16 KB, loaded only on pages that use a display component.
 - **Tick, switch and wait** came with the report (step 6). The wait is a button on cooldown, not a hammer and a spark.
 

@@ -106,7 +106,7 @@ describe("home", () => {
 
   it("keeps its headings", () => {
     expect(headings(home).filter((h) => !h.startsWith("h3"))).toEqual([
-      "h1 Paste a log. Fix the pull.",
+      "h1 Paste a log & fix your parse.",
       "h2 A real pull on The Lurker Below",
       "h2 How did I do?",
       "h2 Who do I talk to?",

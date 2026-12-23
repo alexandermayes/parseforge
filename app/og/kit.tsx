@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
@@ -8,7 +9,7 @@ import { GOLD_WORDMARK_SRC, WORDMARK } from "@/lib/wordmark";
 
 // What the share images are drawn with. Their renderer (Satori) has no CSS engine: it
 // can't read a custom property, load a stylesheet or measure text. So the tokens are
-// repeated here as hex, the forged marks are redrawn from GradeStamp and ForgeHammer, and
+// repeated here as hex, the grades and the hammer are read from the site's own files, and
 // type is sized from a table of letter widths. kit.test.ts checks the hex against
 // globals.css.
 
@@ -40,9 +41,6 @@ export const TOKENS_HEX = {
   "silver-hi": "#ffffff",
   "silver-mid": "#b9bcc8",
   "silver-lo": "#555866",
-  "bronze-hi": "#ffe2c4",
-  "bronze-mid": "#c9792f",
-  "bronze-lo": "#5a2f0c",
   "iron-hi": "#b4b4bd",
   "iron-mid": "#6a6a75",
   "iron-lo": "#2c2c33",
@@ -53,7 +51,7 @@ const INK = TOKENS_HEX;
 /** One step up from the stage, and see-through, so the glow behind it still shows. */
 export const PANEL = "rgba(255, 255, 255, 0.055)";
 
-type Metal = "forge" | "silver" | "bronze" | "iron";
+type Metal = "forge" | "silver" | "iron";
 
 // ─── Type ──────────────────────────────────────────────────────────────
 
@@ -112,18 +110,21 @@ export function Poster({
   max,
   width = CONTENT_WIDTH,
   color = INK["stage-foreground"],
+  ours = false,
 }: {
   children: string;
   max: number;
   width?: number;
   color?: string;
+  /** A line we wrote, so we know it fits. Never cut short, which a rounding error is enough to do. */
+  ours?: boolean;
 }) {
   const fontSize = fitSize(children, max, width);
   return (
     <div
       style={{
         ...DISPLAY,
-        ...ONE_LINE,
+        ...(ours ? { whiteSpace: "nowrap" } : ONE_LINE),
         display: "block",
         maxWidth: width,
         // The slant leans out of the box, and what leans out is cut off.
@@ -165,7 +166,7 @@ function metalStops(metal: Metal): string {
   );
 }
 
-/** `color-mix(… , black)`, as --metal-side and --metal-ink are made. */
+/** `color-mix(… , black)`. */
 function darker(hex: string, keep: number): string {
   const channel = (at: number) => Math.round(parseInt(hex.slice(at, at + 2), 16) * keep);
   return `rgb(${channel(1)},${channel(3)},${channel(5)})`;
@@ -180,66 +181,45 @@ function svgSrc(width: number, height: number, body: string): string {
 const gradient = (id: string, metal: Metal) =>
   `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">${metalStops(metal)}</linearGradient>`;
 
-const GRADE_METAL: Record<PerformanceGrade, Metal> = {
-  S: "forge",
-  A: "forge",
-  B: "silver",
-  C: "bronze",
-  D: "iron",
-};
-
-/** The edge only an S has. Same teeth as GradeStamp. */
-function milledEdge(cx: number, cy: number): string {
-  const teeth = 28;
-  const points = Array.from({ length: teeth * 4 }, (_, i) => {
-    const radius = i % 4 < 2 ? 54 : 49;
-    const angle = (i / (teeth * 4)) * Math.PI * 2;
-    return `${(cx + radius * Math.cos(angle)).toFixed(1)} ${(cy + radius * Math.sin(angle)).toFixed(1)}`;
-  });
-  return `<path d="M${points.join("L")}Z"/>`;
+/** The site's own artwork. Read once, and a file that can't be read leaves a gap, never a broken card. */
+function artSrc(file: string): string | undefined {
+  try {
+    return `data:image/png;base64,${readFileSync(join(process.cwd(), "app/art", file)).toString("base64")}`;
+  } catch {
+    return undefined;
+  }
 }
 
-/** GradeStamp. The letter is text on top of the coin, because an SVG image can't use our font. */
-export function Coin({ grade, size, tilt = 8, style }: { grade: PerformanceGrade; size: number; tilt?: number; style?: CSSProperties }) {
-  const metal = GRADE_METAL[grade];
-  const lo = INK[`${metal}-lo`];
-  const coin = (cx: number, cy: number) =>
-    grade === "S" ? milledEdge(cx, cy) : `<circle cx="${cx}" cy="${cy}" r="50"/>`;
-  const src = svgSrc(
-    120,
-    122,
-    `<defs>${gradient("face", metal)}</defs>` +
-      `<g fill="${darker(lo, 0.75)}">${coin(63, 65)}</g>` +
-      `<g fill="url(#face)" stroke="${INK[`${metal}-hi`]}" stroke-width="2">${coin(56, 56)}</g>` +
-      `<circle cx="56" cy="56" r="40" fill="none" stroke="${darker(lo, 0.75)}" stroke-width="2" opacity=".55"/>`,
-  );
-  const unit = size / 120;
+const GRADE_SRC: Record<PerformanceGrade, string | undefined> = {
+  S: artSrc("grade-s.png"),
+  A: artSrc("grade-a.png"),
+  B: artSrc("grade-b.png"),
+  C: artSrc("grade-c.png"),
+  D: artSrc("grade-d.png"),
+};
+
+const FORGE_HAMMER_SRC = artSrc("forge-hammer.png");
+
+function Art({ src, size, tilt, style }: { src: string | undefined; size: number; tilt: number; style?: CSSProperties }) {
   return (
-    <div style={{ display: "flex", position: "relative", width: size, height: unit * 122, transform: `rotate(${tilt}deg)`, ...style }}>
+    <div style={{ display: "flex", flexShrink: 0, width: size, height: size, transform: `rotate(${tilt}deg)`, ...style }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} width={size} height={unit * 122} alt="" />
-      <div
-        style={{
-          ...DISPLAY,
-          position: "absolute",
-          left: 0,
-          top: 0,
-          width: unit * 109,
-          height: unit * 111,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          fontSize: unit * 60,
-          lineHeight: 1,
-          color: darker(lo, 0.5),
-        }}
-      >
-        {grade}
-      </div>
+      {src && <img src={src} width={size} height={size} alt="" />}
     </div>
   );
 }
 
+/** GradeStamp. */
+export function Coin({ grade, size, tilt = 8, style }: { grade: PerformanceGrade; size: number; tilt?: number; style?: CSSProperties }) {
+  return <Art src={GRADE_SRC[grade]} size={size} tilt={tilt} style={style} />;
+}
+
+/** ForgeHammer. */
+export function ForgeHammer({ size, tilt = 0, style }: { size: number; tilt?: number; style?: CSSProperties }) {
+  return <Art src={FORGE_HAMMER_SRC} size={size} tilt={tilt} style={style} />;
+}
+
+// The small flat hammer in the logo.
 const HAMMER_SRC = svgSrc(
   140,
   140,
@@ -252,19 +232,12 @@ const HAMMER_SRC = svgSrc(
     `</g>`,
 );
 
-/** ForgeHammer. */
-export function Hammer({ size, tilt = 0, style }: { size: number; tilt?: number; style?: CSSProperties }) {
-  return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={HAMMER_SRC} width={size} height={size} alt="" style={{ transform: `rotate(${tilt}deg)`, ...style }} />
-  );
-}
-
 /** The hammer and the name. */
 export function Brand({ height = 30 }: { height?: number }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: height * 0.4 }}>
-      <Hammer size={height * 1.5} />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={HAMMER_SRC} width={height * 1.5} height={height * 1.5} alt="" />
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={GOLD_WORDMARK_SRC} width={(height * WORDMARK.width) / WORDMARK.height} height={height} alt="" />
     </div>

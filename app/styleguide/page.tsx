@@ -12,7 +12,7 @@ import GameSlot from "@/app/components/GameSlot";
 import GearSlots from "@/app/components/GearSlots";
 import GuildSearchForm from "@/app/components/GuildSearchForm";
 import { RaidNightList, RaidNightStage } from "@/app/components/RaidNights";
-import ForgeHammer from "@/app/components/ForgeHammer";
+import { ForgeCoin, ForgeHammer } from "@/app/components/ForgeArt";
 import GradeStamp from "@/app/components/GradeStamp";
 import { TooltipFigure, UptimeFigure } from "@/app/components/GuideFigures";
 import HomePanels from "@/app/components/HomePanels";
@@ -20,6 +20,7 @@ import PlayerStage from "@/app/components/PlayerStage";
 import PosterHeading from "@/app/components/PosterHeading";
 import ProofCapsule from "@/app/components/ProofCapsule";
 import RaidStage from "@/app/components/RaidStage";
+import RotatingHeadline from "@/app/components/RotatingHeadline";
 import Stage from "@/app/components/Stage";
 import StatHero from "@/app/components/StatHero";
 import { displayFont } from "@/app/fonts";
@@ -205,7 +206,7 @@ export default function StyleguidePage() {
     <main className="space-y-24 py-10 sm:py-14 lg:space-y-32">
       <header className="space-y-6">
         <PosterHeading as="h1" size="poster">
-          Paste a log. Fix the pull.
+          Paste a log &amp; fix your parse.
         </PosterHeading>
         <p className="max-w-measure text-lg leading-relaxed text-muted-foreground">
           Every token and component, drawn with the real thing. Change the theme in the header to check the other one.
@@ -281,24 +282,29 @@ export default function StyleguidePage() {
       <Section
         id="opening"
         title="How home opens"
-        rule="A capsule over the poster line, the forged marks beside it, and a live result that changes by itself."
+        rule="A capsule, a poster line whose end the hammer keeps changing, and a live result that changes by itself."
       >
         <div className="flex flex-wrap items-center gap-x-10 gap-y-8">
           <ProofCapsule
             label="A proof capsule"
             items={GAME_PAGES.map(({ href, icon, label }) => ({ href, icon, text: label }))}
           />
-          <GradeStamp grade="S" decorative className="w-24 -rotate-14" />
-          <ForgeHammer className="w-24 rotate-18" />
+          <div className="forge-idle w-24">
+            <ForgeCoin />
+          </div>
+          <div className="forge-idle w-24">
+            <ForgeHammer />
+          </div>
           <span className={cn(displayFont.variable, "type-logo text-gold-from")}>ParseForge</span>
         </div>
+        <RotatingHeadline as="p" />
         <ExampleStage />
       </Section>
 
       <Section
         id="grades"
         title="Grades are struck"
-        rule="A letter in metal is ParseForge's own grade. A percentile keeps the game's item colors."
+        rule="A letter in metal is ParseForge's own grade, and each coin is better made than the one below it. A percentile keeps the game's item colors."
       >
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {GRADES.map(({ grade, from }) => (

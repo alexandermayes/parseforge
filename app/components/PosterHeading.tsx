@@ -13,6 +13,7 @@ export default function PosterHeading({
   id,
   ref,
   tabIndex,
+  label,
   className,
   children,
 }: {
@@ -22,6 +23,8 @@ export default function PosterHeading({
   /** With `tabIndex={-1}`, for a heading the keyboard is sent to. */
   ref?: Ref<HTMLHeadingElement>;
   tabIndex?: -1;
+  /** What a screen reader says, for a line whose words change. */
+  label?: string;
   className?: string;
   children: ReactNode;
 }) {
@@ -30,6 +33,7 @@ export default function PosterHeading({
       id={id}
       ref={ref}
       tabIndex={tabIndex}
+      aria-label={label}
       className={cn(displayFont.variable, size === "poster" ? "type-poster" : "type-chapter", className)}
     >
       {children}

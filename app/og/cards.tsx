@@ -12,8 +12,8 @@ import {
   classIcon,
   emWidth,
   fitSize,
+  ForgeHammer,
   Frame,
-  Hammer,
   PANEL,
   Poster,
   Slot,
@@ -473,14 +473,14 @@ export function SiteCard({ icons }: { icons: Icons }) {
         </div>
       </div>
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", flexGrow: 1 }}>
-        <Poster max={164}>Paste a log.</Poster>
-        <div style={{ display: "flex", marginTop: -30 }}>
-          <Poster max={164}>Fix the pull.</Poster>
+        <Poster ours max={138}>Paste a log &</Poster>
+        <div style={{ display: "flex", marginTop: -26 }}>
+          <Poster ours max={138}>fix your parse.</Poster>
         </div>
       </div>
       {/* In the gutters beside the line, so they never cover a letter. */}
-      <Coin grade="S" size={132} tilt={-14} style={{ position: "absolute", left: 26, top: 142 }} />
-      <Hammer size={168} tilt={18} style={{ position: "absolute", right: 10, bottom: 108 }} />
+      <Coin grade="S" size={140} tilt={-6} style={{ position: "absolute", left: 24, top: 132 }} />
+      <ForgeHammer size={136} style={{ position: "absolute", right: 8, bottom: 104 }} />
       <div style={{ display: "flex", justifyContent: "center", fontSize: 32, lineHeight: 1, color: INK["stage-muted"] }}>
         See your raid next to the top players, and what to change.
       </div>
