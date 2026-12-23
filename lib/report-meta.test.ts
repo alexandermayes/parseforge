@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { afterEach, describe, it, expect, beforeEach, vi } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join, sep } from "node:path";
@@ -51,6 +51,16 @@ const { serverMock, kvCacheMock, discordMock, wclClientMock, headersMock, observ
     };
   });
 
+// Stands in for Next's cache: keeps what a loader returned, under its key. A
+// loader that throws saves nothing, which is how Next behaves.
+const saved = vi.hoisted(() => new Map<string, unknown>());
+vi.mock("next/cache", () => ({
+  unstable_cache: (load: () => Promise<unknown>, keyParts: string[]) => async () => {
+    const key = JSON.stringify(keyParts);
+    if (!saved.has(key)) saved.set(key, await load());
+    return saved.get(key);
+  },
+}));
 vi.mock("next/server", () => serverMock);
 vi.mock("@/lib/kv-cache", () => kvCacheMock);
 vi.mock("@/lib/discord-announce", () => discordMock);
@@ -116,6 +126,7 @@ function makeReport(overrides: Partial<WCLReportData> = {}): WCLReportData {
 }
 
 beforeEach(() => {
+  saved.clear();
   vi.clearAllMocks();
   headersMock.headers.mockResolvedValue(makeHeaders(CHROME_DESKTOP_UA));
 });
@@ -207,6 +218,72 @@ describe("getReportMeta", () => {
 
     expect(result.status).toBe("not_found");
     expect(wclClientMock.wclQuery).not.toHaveBeenCalled();
+  });
+});
+
+describe("getReportMeta between requests", () => {
+  const NOW = Date.UTC(2026, 11, 20, 12);
+  const HOUR = 60 * 60 * 1000;
+  const CODE = "CRAWLEDCODE01";
+  const logEnded = (msAgo: number) => makeReport({ endTime: NOW - msAgo });
+  const warcraftLogsHas = (report: WCLReportData | null) =>
+    wclClientMock.wclQuery.mockResolvedValueOnce({ reportData: { report } });
+  const warcraftLogsRefuses = (kind: string) => wclClientMock.wclQuery.mockRejectedValueOnce(new WCLError(kind as never));
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    wclClientMock.wclQuery.mockReset();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** One visitor, then another an hour later. */
+  async function visitTwice() {
+    const first = await getReportMeta(CODE);
+    vi.setSystemTime(NOW + HOUR);
+    return [first.status, (await getReportMeta(CODE)).status];
+  }
+
+  it("asks Warcraft Logs once for a finished log, so a crawl can't spend the quota", async () => {
+    warcraftLogsHas(logEnded(48 * HOUR));
+    expect(await visitTwice()).toEqual(["ok", "ok"]);
+    expect(wclClientMock.wclQuery).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks again for a log that may still be recording, so new pulls show up", async () => {
+    warcraftLogsHas(logEnded(0));
+    await getReportMeta(CODE);
+    vi.setSystemTime(NOW + HOUR);
+    warcraftLogsHas(makeReport({ title: "Two more pulls", endTime: NOW + HOUR }));
+
+    const second = await getReportMeta(CODE);
+    expect(second.status === "ok" && second.meta.title).toBe("Two more pulls");
+  });
+
+  it("shows the saved copy of a recent log when Warcraft Logs is over its limit", async () => {
+    warcraftLogsHas(logEnded(0));
+    warcraftLogsRefuses("rate_limited");
+    expect(await visitTwice()).toEqual(["ok", "ok"]);
+  });
+
+  it("asks again for a log that was private or missing, so fixing it works at once", async () => {
+    warcraftLogsRefuses("private");
+    warcraftLogsHas(logEnded(48 * HOUR));
+    expect(await visitTwice()).toEqual(["private", "ok"]);
+
+    saved.clear();
+    vi.setSystemTime(NOW);
+    warcraftLogsHas(null);
+    warcraftLogsHas(logEnded(48 * HOUR));
+    expect(await visitTwice()).toEqual(["not_found", "ok"]);
+  });
+
+  it("never saves a rate limit as the answer", async () => {
+    warcraftLogsRefuses("rate_limited");
+    warcraftLogsHas(logEnded(48 * HOUR));
+    expect(await visitTwice()).toEqual(["error", "ok"]);
   });
 });
 
