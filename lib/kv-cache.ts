@@ -190,6 +190,16 @@ export async function recordRecentReport(code: string, ts: number): Promise<void
   }
 }
 
+/** Take a report back out of that set. Best-effort; never throws. */
+export async function forgetRecentReport(code: string): Promise<void> {
+  if (!usingSharedCache) return;
+  try {
+    await redisCmd(["ZREM", RECENT_REPORTS_KEY, code]);
+  } catch (err) {
+    console.error(`[kv-cache] forgetRecentReport ${code} failed: ${(err as Error).message}`);
+  }
+}
+
 /**
  * Most-recently-rendered public report codes, newest first. Null when Redis
  * could not answer, which is not the same as having no reports. Static pages

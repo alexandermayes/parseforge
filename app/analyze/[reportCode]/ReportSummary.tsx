@@ -2,21 +2,15 @@ import Link from "next/link";
 import { classColor } from "@/lib/constants";
 import { buildLogsUrl } from "@/lib/game-versions";
 import { describePull } from "@/lib/pull-label";
+import { describeRaid, formatDuration } from "@/lib/report-recap";
 import { reportPageTitle, reportSubject } from "@/lib/report-title";
 import type { ReportMeta } from "@/lib/wcl-types";
 
-function formatDuration(ms: number): string {
-  const totalMin = Math.round(ms / 60_000);
-  if (totalMin < 60) return `${totalMin}m`;
-  const h = Math.floor(totalMin / 60);
-  const m = totalMin % 60;
-  return m > 0 ? `${h}h ${m}m` : `${h}h`;
-}
-
 // Server-rendered summary of a public report. This is the crawlable content
-// that makes analyze pages indexable — real boss/player/zone entities in the
-// HTML rather than a fully client-rendered shell. Rendered below the
-// interactive app (see page.tsx); the client experience is unchanged.
+// that makes analyze pages indexable: what happened in the raid, in sentences
+// written from its own numbers (lib/report-recap.ts), then the pulls and the
+// roster they came from. Rendered below the interactive app (see page.tsx);
+// the client experience is unchanged.
 export default function ReportSummary({
   meta,
   reportCode,
@@ -27,6 +21,7 @@ export default function ReportSummary({
   const pulls = meta.fights;
   const kills = pulls.filter((f) => f.kill).length;
   const combatMs = pulls.reduce((sum, f) => sum + (f.duration || 0), 0);
+  const recap = describeRaid(meta);
 
   const stats = [
     { label: pulls.length === 1 ? "Boss pull" : "Boss pulls", value: pulls.length },
@@ -44,6 +39,12 @@ export default function ReportSummary({
         <p className="text-muted-foreground">
           {reportSubject(meta)}, logged by {meta.owner}
         </p>
+        {recap.bosses.length > 0 && (
+          <div className="max-w-measure space-y-2 pt-2 text-base">
+            <p>{recap.bosses.join(" ")}</p>
+            {recap.roster && <p>{recap.roster}</p>}
+          </div>
+        )}
         <dl className="flex flex-wrap gap-x-8 gap-y-3 pt-2">
           {stats.map(({ label, value }) => (
             <div key={label} className="flex flex-col-reverse">

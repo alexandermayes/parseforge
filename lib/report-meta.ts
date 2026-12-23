@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { wclQuery, WCLError } from "@/lib/wcl-client";
 import { REPORT_META_QUERY } from "@/lib/wcl-queries";
 import { isValidReportCode } from "@/lib/api-utils";
-import { recordRecentReport } from "@/lib/kv-cache";
+import { forgetRecentReport, recordRecentReport } from "@/lib/kv-cache";
 import { maybeAnnounceReport } from "@/lib/discord-announce";
 import { classifyUserAgent } from "@/lib/crawler-ua";
 import { logEvent } from "@/lib/observability";
@@ -47,6 +47,17 @@ export function mapReportMeta(report: WCLReportData): ReportMeta {
         icon: a.icon ?? a.subType,
       })),
   };
+}
+
+/**
+ * The sitemap and the homepage list raids with a boss kill in them. The rest
+ * still open from a link. Reports listed before this was the rule drop out the
+ * next time they are opened, and a raid that is still going gets listed on the
+ * first visit after its first kill.
+ */
+async function listReport(code: string, report: WCLReportData): Promise<void> {
+  const killed = report.fights.some((f) => f.encounterID > 0 && f.kill);
+  await (killed ? recordRecentReport(code, Date.now()) : forgetRecentReport(code));
 }
 
 export type ReportMetaResult =
@@ -144,7 +155,7 @@ export const getReportMeta = cache(
       if (answer.status !== "ok") return answer;
       const { report } = answer;
       // Record this public report so the sitemap can surface it for crawling.
-      if (!isAnonymousReport(code)) await recordRecentReport(code, Date.now());
+      if (!isAnonymousReport(code)) await listReport(code, report);
       return { status: "ok", meta: mapReportMeta(report), report };
     } catch (err) {
       // Transient (rate limit / timeout / upstream) — don't 404 or index, let
