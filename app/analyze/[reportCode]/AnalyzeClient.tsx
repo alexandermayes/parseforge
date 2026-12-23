@@ -256,6 +256,20 @@ export default function AnalyzeClient({
             <span className="truncate">
               {getGameVersion(report.gameVersion).label} &middot; {report.zone} &middot; by {report.owner}
             </span>
+            {/* An anonymous log hides who raided, so it doesn't say whose guild it was either. */}
+            {report.guild && !reportCode.startsWith("a:") && (
+              <>
+                <span aria-hidden>&middot;</span>
+                <Link
+                  href={report.guild.path}
+                  prefetch={false}
+                  onClick={() => posthog.capture("guild_link_clicked", { place: "report_header", report_code: reportCode })}
+                  className="max-w-[40%] min-w-0 truncate underline underline-offset-2 hover:text-foreground"
+                >
+                  {report.guild.name}
+                </Link>
+              </>
+            )}
             <span aria-hidden>&middot;</span>
             <a
               href={buildLogsUrl(report.gameVersion, reportCode)}
@@ -514,8 +528,11 @@ export default function AnalyzeClient({
         </div>
       )}
 
-      {/* Last child of <main>, so nothing below it can move when it collapses. */}
-      <AdSlot id="analyze-end" />
+      {/* Last child of <main>, so nothing below it can move when it collapses
+          or when it arrives after the report does. Only under a report with
+          boss pulls: AdSense doesn't allow ads on error, loading or empty
+          screens, and a site that shows them fails its review. */}
+      {hasBossFights && <AdSlot id="analyze-end" />}
     </main>
   );
 }

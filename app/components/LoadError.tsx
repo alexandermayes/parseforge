@@ -3,7 +3,7 @@
 import type { MouseEvent, ReactNode } from "react";
 import { CircleAlert, ExternalLink, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { describeReportError } from "@/lib/api-error";
+import { describeReportError, type LoadErrorCopy } from "@/lib/api-error";
 import DiscordCta from "./DiscordCta";
 
 /**
@@ -15,6 +15,7 @@ export default function LoadError({
   onRetry,
   retrying = false,
   logUrl,
+  copy,
   children,
 }: {
   error: unknown;
@@ -22,9 +23,11 @@ export default function LoadError({
   retrying?: boolean;
   /** The log on Warcraft Logs, where a private one is opened up. */
   logUrl?: string;
+  /** The words, for something that isn't a report, such as a guild. */
+  copy?: LoadErrorCopy;
   children?: ReactNode;
 }) {
-  const { title, body, action } = describeReportError(error);
+  const { title, body, action } = copy ?? describeReportError(error);
   const handleRetry = (e: MouseEvent<HTMLButtonElement>) => {
     if (retrying) return;
     // On a report tab this message goes away while it loads, so the keyboard's

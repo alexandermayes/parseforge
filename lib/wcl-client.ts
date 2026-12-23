@@ -177,10 +177,12 @@ function isRetryable(status: number): boolean {
 // Query-level cache: deduplicates identical WCL queries across routes
 const queryCache = new Map<string, { data: unknown; expiresAt: number }>();
 
-function queryCacheKey(query: string, variables: Record<string, unknown>): string {
+function queryCacheKey(query: string, variables: Record<string, unknown>, apiUrl: string): string {
   // The full text, not a short hash of it: two queries that collide would hand
-  // one player's data to another.
-  return query + JSON.stringify(variables);
+  // one player's data to another. The same guild query means a different guild
+  // on another site, so a site other than the default is part of the key.
+  const site = apiUrl === WCL_API_URL ? "" : apiUrl;
+  return site + query + JSON.stringify(variables);
 }
 
 function getQueryCache<T>(key: string): T | undefined {
@@ -202,12 +204,18 @@ function setQueryCache(key: string, data: unknown): void {
   queryCache.set(key, { data, expiresAt: Date.now() + QUERY_CACHE_TTL_MS });
 }
 
+/**
+ * `apiUrl` picks the Warcraft Logs site. Reports open on the default one
+ * whatever game they come from, but a guild or a character is found only on
+ * the site its realm belongs to: see `lib/guild.ts`.
+ */
 export async function wclQuery<T>(
   query: string,
-  variables: Record<string, unknown> = {}
+  variables: Record<string, unknown> = {},
+  apiUrl: string = WCL_API_URL,
 ): Promise<T> {
   // Check query-level cache first
-  const cacheKey = queryCacheKey(query, variables);
+  const cacheKey = queryCacheKey(query, variables, apiUrl);
   const cached = getQueryCache<T>(cacheKey);
   if (cached !== undefined) return cached;
 
@@ -219,7 +227,7 @@ export async function wclQuery<T>(
     const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
     try {
-      const res = await fetch(WCL_API_URL, {
+      const res = await fetch(apiUrl, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

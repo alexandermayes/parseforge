@@ -177,9 +177,6 @@
   --silver-hi: oklch(1 0 0);
   --silver-mid: oklch(0.797 0.017 275);
   --silver-lo: oklch(0.463 0.023 276);
-  --bronze-hi: oklch(0.929 0.051 68);
-  --bronze-mid: oklch(0.65 0.132 59);
-  --bronze-lo: oklch(0.355 0.078 55);
   --iron-hi: oklch(0.773 0.013 286);
   --iron-mid: oklch(0.528 0.017 286);
   --iron-lo: oklch(0.296 0.013 286);
@@ -345,6 +342,13 @@
   html:has([data-pinned]) {
     --pinned-height: 3.75rem;
   }
+  /* A menu, select or dialog locks the page and gives body a right margin the
+     width of the scrollbar it hides. The gutter above already keeps that space,
+     so the margin made the page 15px narrower until it closed. Important beats
+     the lock's own because a layered !important wins over an unlayered one. */
+  body[data-scroll-locked] {
+    margin-right: 0 !important;
+  }
   body {
     @apply bg-background text-foreground;
   }
@@ -352,6 +356,13 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
     border-radius: var(--radius-sm);
+  }
+  /* Tailwind leaves the arrow on everything but a link. The menu and select items
+     are divs, so they go by their role. */
+  :where(button, summary, [role="option"], [role^="menuitem"]):where(
+      :not(:disabled, [aria-disabled="true"], [data-disabled])
+    ) {
+    cursor: pointer;
   }
   :where(h1, h2, h3) {
     text-wrap: balance;
@@ -596,38 +607,6 @@ a.q5 {
   }
 
   /* ─── Forged marks ─────────────────────────────────────────────────── */
-
-  .metal-gold {
-    --metal-hi: var(--forge-hi);
-    --metal-mid: var(--forge-mid);
-    --metal-lo: var(--forge-lo);
-  }
-
-  .metal-silver {
-    --metal-hi: var(--silver-hi);
-    --metal-mid: var(--silver-mid);
-    --metal-lo: var(--silver-lo);
-  }
-
-  .metal-bronze {
-    --metal-hi: var(--bronze-hi);
-    --metal-mid: var(--bronze-mid);
-    --metal-lo: var(--bronze-lo);
-  }
-
-  .metal-iron {
-    --metal-hi: var(--iron-hi);
-    --metal-mid: var(--iron-mid);
-    --metal-lo: var(--iron-lo);
-  }
-
-  .metal-gold,
-  .metal-silver,
-  .metal-bronze,
-  .metal-iron {
-    --metal-side: color-mix(in oklch, var(--metal-lo) 75%, black);
-    --metal-ink: color-mix(in oklch, var(--metal-lo) 50%, black);
-  }
 
   .grade-stamp {
     display: block;
@@ -889,6 +868,58 @@ a.q5 {
   }
 }
 
+/* The coin and the hammer beside home's headline, never quite still. */
+@keyframes forge-idle {
+  from {
+    translate: 0 -0.25rem;
+    rotate: -3.5deg;
+  }
+  to {
+    translate: 0 0.25rem;
+    rotate: 3.5deg;
+  }
+}
+
+/* Light crossing the coin, then a long wait. */
+@keyframes forge-glint {
+  0%,
+  72% {
+    translate: -130% 0;
+  }
+  100% {
+    translate: 130% 0;
+  }
+}
+
+/* The wind-up, then the blow at half time, which RotatingHeadline counts on. */
+@keyframes hammer-swing {
+  28% {
+    translate: 6% 0;
+    rotate: 22deg;
+  }
+  50% {
+    translate: -30% -10%;
+    rotate: -30deg;
+  }
+  64% {
+    translate: -20% -8%;
+    rotate: -18deg;
+  }
+}
+
+/* Words that were just hit. */
+@keyframes knock {
+  from {
+    scale: 1.07 0.78;
+    rotate: -1.5deg;
+    translate: 0 0.08em;
+  }
+  45% {
+    scale: 0.98 1.06;
+    rotate: 0.5deg;
+  }
+}
+
 /* ─── Animation Classes ─────────────────────────────────────────────── */
 
 /* A grade or a hero number landing, once per result. */
@@ -906,6 +937,43 @@ a.q5 {
 /* The section of a report somebody just opened. */
 .animate-switch {
   animation: switch var(--duration-base) var(--ease-standard);
+}
+
+.forge-idle {
+  animation: forge-idle 3.4s ease-in-out infinite alternate;
+}
+
+/* On the coin's face, which is a little left of the middle of the picture. */
+.forge-glint {
+  position: absolute;
+  inset: 5% 9% 5% 4%;
+  overflow: hidden;
+  border-radius: 50%;
+  mix-blend-mode: soft-light;
+}
+
+.forge-glint::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  translate: -130% 0;
+  background: linear-gradient(105deg, transparent 32%, white 50%, transparent 68%);
+  animation: forge-glint 6s ease-in-out infinite;
+}
+
+/* Stopped where it is, by the button beside the headline. */
+[data-still] :is(.forge-idle, .forge-glint::before) {
+  animation-play-state: paused;
+}
+
+/* Turns on the end of the handle. */
+.animate-hammer-swing {
+  transform-origin: 88% 92%;
+  animation: hammer-swing 600ms var(--ease-standard);
+}
+
+.animate-knock {
+  animation: knock 400ms var(--ease-out-expo);
 }
 
 .animate-shimmer {

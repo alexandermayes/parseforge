@@ -3,13 +3,14 @@ import { unstable_cache } from "next/cache";
 import { after, connection } from "next/server";
 import { headers } from "next/headers";
 import { wclQuery, WCLError } from "@/lib/wcl-client";
-import { REPORT_META_QUERY } from "@/lib/wcl-queries";
+import { REPORT_META_QUERY, reportMetaVariables } from "@/lib/wcl-queries";
 import { isValidReportCode } from "@/lib/api-utils";
 import { recordRecentReport } from "@/lib/kv-cache";
 import { maybeAnnounceReport } from "@/lib/discord-announce";
 import { classifyUserAgent } from "@/lib/crawler-ua";
 import { logEvent } from "@/lib/observability";
 import { getGameVersion, reportGameVersion } from "@/lib/game-versions";
+import { guildPath, makeGuildRef } from "@/lib/guild-links";
 import type { WCLReportData, ReportMeta } from "@/lib/wcl-types";
 
 /**
@@ -19,6 +20,8 @@ import type { WCLReportData, ReportMeta } from "@/lib/wcl-types";
  */
 export function mapReportMeta(report: WCLReportData): ReportMeta {
   const gameVersion = reportGameVersion(report);
+  const guild = report.guild;
+  const guildRef = guild && makeGuildRef(guild.server.region.compactName, guild.server.slug, guild.name);
   const bossFights = report.fights.filter((f) => f.encounterID > 0);
   // A log names everyone it saw, and a walk through a city adds hundreds.
   const fought = new Set((bossFights.length > 0 ? bossFights : report.fights).flatMap((f) => f.friendlyPlayers ?? []));
@@ -28,6 +31,10 @@ export function mapReportMeta(report: WCLReportData): ReportMeta {
     // Dungeon-only logs have no zone; name the game rather than say "Unknown".
     zone: report.zone?.name ?? getGameVersion(gameVersion).label,
     gameVersion,
+    ...(guild &&
+      guildRef && {
+        guild: { name: guild.name, path: guildPath(guildRef, gameVersion === "forever" ? "forever" : null) },
+      }),
     fights: bossFights.map((f) => ({
       id: f.id,
       name: f.name,
@@ -76,7 +83,7 @@ async function askForReport(code: string): Promise<ReportAnswer> {
   try {
     const data = await wclQuery<{ reportData: { report: WCLReportData | null } }>(
       REPORT_META_QUERY,
-      { code },
+      reportMetaVariables(code),
     );
     const report = data.reportData.report;
     return report ? { status: "ok", report } : { status: "not_found" };

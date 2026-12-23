@@ -23,7 +23,7 @@ const ROW_HEIGHT = 40;
 const OVERSCAN = 10;
 
 const CHIP =
-  "min-h-8 cursor-pointer rounded-md border px-2.5 py-1 text-sm transition-colors aria-pressed:border-foreground/40 aria-pressed:bg-surface-3 aria-pressed:text-foreground border-border text-muted-foreground hover:text-foreground";
+  "min-h-8 cursor-pointer rounded-md border px-2.5 py-1 text-sm transition-colors aria-pressed:border-foreground/40 aria-pressed:bg-surface-3 aria-pressed:text-foreground border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground";
 
 function renderRow(row: TimelineRow, key: string, gameVersion: GameVersionId) {
   if (row.kind === "idle") {

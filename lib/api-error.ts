@@ -145,6 +145,37 @@ export function describeReportError(error: unknown): LoadErrorCopy {
   }
 }
 
+/** What to tell someone whose guild page didn't load. */
+export function describeGuildError(error: unknown): LoadErrorCopy {
+  const kind = error instanceof ApiError ? error.kind : "unknown";
+  switch (kind) {
+    case "not_found":
+      return {
+        title: "No guild by that name",
+        body: "Check the realm and the region, or paste a link to one of the guild's logs.",
+        action: "edit",
+      };
+    case "rate_limited": {
+      const seconds = error instanceof ApiError ? error.retryAfter : null;
+      return {
+        title: "Too many requests right now",
+        body: seconds
+          ? `Wait ${seconds} ${seconds === 1 ? "second" : "seconds"}, then try again.`
+          : "Wait a moment, then try again.",
+        action: "retry",
+      };
+    }
+    case "timeout":
+      return {
+        title: "Warcraft Logs took too long to answer",
+        body: "Trying again often works.",
+        action: "retry",
+      };
+    default:
+      return describeReportError(error);
+  }
+}
+
 /** A short cause for analytics. */
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "unknown";

@@ -10,7 +10,9 @@ import ExampleStage from "@/app/components/ExampleStage";
 import FindingStage, { RaidFrames } from "@/app/components/FindingStage";
 import GameSlot from "@/app/components/GameSlot";
 import GearSlots from "@/app/components/GearSlots";
-import ForgeHammer from "@/app/components/ForgeHammer";
+import GuildSearchForm from "@/app/components/GuildSearchForm";
+import { RaidNightList, RaidNightStage } from "@/app/components/RaidNights";
+import { ForgeCoin, ForgeHammer } from "@/app/components/ForgeArt";
 import GradeStamp from "@/app/components/GradeStamp";
 import { TooltipFigure, UptimeFigure } from "@/app/components/GuideFigures";
 import HomePanels from "@/app/components/HomePanels";
@@ -18,6 +20,7 @@ import PlayerStage from "@/app/components/PlayerStage";
 import PosterHeading from "@/app/components/PosterHeading";
 import ProofCapsule from "@/app/components/ProofCapsule";
 import RaidStage from "@/app/components/RaidStage";
+import RotatingHeadline from "@/app/components/RotatingHeadline";
 import Stage from "@/app/components/Stage";
 import StatHero from "@/app/components/StatHero";
 import { displayFont } from "@/app/fonts";
@@ -25,6 +28,8 @@ import { Button } from "@/components/ui/button";
 import { CLASS_COLORS, classColor, type PerformanceGrade } from "@/lib/constants";
 import { DEMO_AUDIT } from "@/lib/demo-audit";
 import { GAME_PAGES } from "@/lib/games";
+import type { RaidNight } from "@/lib/raid-nights";
+import { DEMO_REPORT } from "@/lib/demo-report";
 import { LOG_GUIDE_ICONS } from "@/lib/guides";
 import { cn, spacedName } from "@/lib/utils";
 import { ControlSpecimens, MotionSpecimens, SectionBar } from "./Specimens";
@@ -109,6 +114,46 @@ const REWRITES = [
   },
 ];
 
+// Three nights to draw the parts with: the counts are made up, so no one's name is
+// on them, and every link opens the example report.
+const SSC = { zone: "SSC / TK", title: "SSC / TK", gameVersion: "tbc", owner: "", code: DEMO_REPORT.code } as const;
+const SAMPLE_NIGHTS: RaidNight[] = [
+  {
+    startTime: 1788137880188,
+    endTime: 1788137880188 + 11_520_000,
+    others: [],
+    main: {
+      ...SSC,
+      startTime: 1788137880188,
+      endTime: 1788137880188 + 11_520_000,
+      pulls: 11,
+      kills: 7,
+      bosses: [
+        { encounterID: 100623, name: "Hydross the Unstable", kill: true, pulls: 2, bestPercent: null },
+        { encounterID: 100624, name: "The Lurker Below", kill: true, pulls: 1, bestPercent: null },
+        { encounterID: 100625, name: "Leotheras the Blind", kill: true, pulls: 3, bestPercent: null },
+        { encounterID: 100626, name: "Fathom-Lord Karathress", kill: true, pulls: 1, bestPercent: null },
+        { encounterID: 100730, name: "Al'ar", kill: true, pulls: 1, bestPercent: null },
+        { encounterID: 100731, name: "Void Reaver", kill: true, pulls: 1, bestPercent: null },
+        { encounterID: 100732, name: "High Astromancer Solarian", kill: true, pulls: 1, bestPercent: null },
+        { encounterID: 100627, name: "Morogrim Tidewalker", kill: false, pulls: 1, bestPercent: 38.4 },
+      ],
+    },
+  },
+  {
+    startTime: 1787705257101,
+    endTime: 1787705257101 + 9_900_000,
+    others: [],
+    main: { ...SSC, startTime: 1787705257101, endTime: 1787705257101 + 9_900_000, pulls: 9, kills: 6, bosses: [] },
+  },
+  {
+    startTime: 1787360519960,
+    endTime: 1787360519960 + 5_400_000,
+    others: [],
+    main: { ...SSC, startTime: 1787360519960, endTime: 1787360519960 + 5_400_000, pulls: 6, kills: 0, bosses: [] },
+  },
+];
+
 function Section({ id, title, rule, children }: { id: string; title: string; rule: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="space-y-8">
@@ -161,7 +206,7 @@ export default function StyleguidePage() {
     <main className="space-y-24 py-10 sm:py-14 lg:space-y-32">
       <header className="space-y-6">
         <PosterHeading as="h1" size="poster">
-          Paste a log. Fix the pull.
+          Paste a log &amp; fix your parse.
         </PosterHeading>
         <p className="max-w-measure text-lg leading-relaxed text-muted-foreground">
           Every token and component, drawn with the real thing. Change the theme in the header to check the other one.
@@ -237,24 +282,29 @@ export default function StyleguidePage() {
       <Section
         id="opening"
         title="How home opens"
-        rule="A capsule over the poster line, the forged marks beside it, and a live result that changes by itself."
+        rule="A capsule, a poster line whose end the hammer keeps changing, and a live result that changes by itself."
       >
         <div className="flex flex-wrap items-center gap-x-10 gap-y-8">
           <ProofCapsule
             label="A proof capsule"
             items={GAME_PAGES.map(({ href, icon, label }) => ({ href, icon, text: label }))}
           />
-          <GradeStamp grade="S" decorative className="w-24 -rotate-14" />
-          <ForgeHammer className="w-24 rotate-18" />
+          <div className="forge-idle w-24">
+            <ForgeCoin />
+          </div>
+          <div className="forge-idle w-24">
+            <ForgeHammer />
+          </div>
           <span className={cn(displayFont.variable, "type-logo text-gold-from")}>ParseForge</span>
         </div>
+        <RotatingHeadline as="p" />
         <ExampleStage />
       </Section>
 
       <Section
         id="grades"
         title="Grades are struck"
-        rule="A letter in metal is ParseForge's own grade. A percentile keeps the game's item colors."
+        rule="A letter in metal is ParseForge's own grade, and each coin is better made than the one below it. A percentile keeps the game's item colors."
       >
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {GRADES.map(({ grade, from }) => (
@@ -281,6 +331,16 @@ export default function StyleguidePage() {
         <BentoPanel as="h3" title="Which class is it?">
           <ClassNames />
         </BentoPanel>
+      </Section>
+
+      <Section
+        id="guild"
+        title="A guild, night by night"
+        rule="The newest raid night is the stage, lit in gold once something died. Every night opens its busiest log, with the others beside it."
+      >
+        <GuildSearchForm />
+        <RaidNightStage night={SAMPLE_NIGHTS[0]} />
+        <RaidNightList nights={SAMPLE_NIGHTS.slice(1)} />
       </Section>
 
       <Section

@@ -15,6 +15,7 @@ it. Why it looks the way it does is in `REDESIGN-SPEC.md`.
 | Raid | Who do I need to talk to? Awards, then the least prepared, the roster, deaths, healers and buffs. |
 | Buff & gear audit | How many raiders have something to fix, and who, on this pull or across the boss kills? |
 | Home, TBC audit, WoW Forever | Where do I paste my link? |
+| Guild | Which night do I open? The last raid night first, then the ones before it. |
 
 The player result puts the number, the comparison and "Fix this first" in one box: side by side from `lg`,
 stacked below it. The fix comes from `lib/next-action.ts`, which picks from the engine's suggestions and never
@@ -39,13 +40,16 @@ The name of the raider, the boss or the audit is there before the result is, and
 | The audit's result | `AuditStage` with `AuditFinding` | The count, and the raid as frames. A frame with something to fix is a button to it. |
 | Which pull a stage is about | `StagePull`, `BossPortrait` | The boss's portrait from the dungeon journal, beside its name. A boss without one leaves no gap. |
 | The number of that result | `StatHero`, or `RollingStat` where it can change | Full scale, never without its unit. A long number shrinks to fit. |
-| A letter grade | `GradeStamp` | Says the grade aloud. A letter in metal is ParseForge's grade and nothing else. |
+| A letter grade | `GradeStamp` | Says the grade aloud. A letter in metal is ParseForge's grade and nothing else. Each coin is better made than the one below it: cracked iron, worn bronze, silver, gold, and gold with a molten S. |
+| Home's headline | `RotatingHeadline` with `ForgeCoin` and `ForgeHammer` | "Paste a log &" stays and the hammer changes the end. The first ending is the headline: search and a screen reader only ever get that one. A new one has to fit on one line at 320px, so keep it to about 15 letters. |
 | A poster line or a section opener | `PosterHeading` | Two to seven words, breaking into balanced lines. Brings its own font. |
 | A piece of the product beside others | `BentoPanel` | One live fragment, set apart by its fill, with one link at most. |
 | You against top players | `ComparisonBar`, `ComparisonLegend` | You are blue, they are grey, everywhere. |
 | A list of abilities, buffs or talents against top players | `ComparisonRow` in a `COMPARISON_LIST` | Icon, name, both figures, both bars. Greyed out when the raider doesn't have it. |
 | Change since the last report | `Delta` | Green for better and red for worse, always with its sign. |
 | The sections inside a tab | `TabsList` with `variant="bar"` | An action bar with a word under every slot. They all fit on a phone. |
+| Find a guild | `GuildSearchForm` | A name with its realm, or a link to the guild or any of its logs, so nobody has to spell the realm. The error sits under the field to fix. |
+| A guild's raid nights | `RaidNightStage`, then `RaidNightList` | The newest night on the stage, lit in gold once something died. Every night opens its busiest log, and the other logs of that night sit beside it. Public logs only. |
 | A report link field | `ReportUrlForm` | The label stays, the text survives an error, and the example is one the parser accepts. |
 | An explanation that helps but isn't needed | `Hint` | Hover, focus or tap. Never hides a problem, a fix or an error. |
 | A game icon | `GameSlot` | An action button or a bag slot, gold when pointed at, done or picked out. `hotkey` numbers a step, `count` a stack, `quality` frames an item, `dim` is for what isn't there, `cooldown` for what is loading. Decoration: the words next to it carry the meaning. |
@@ -86,8 +90,11 @@ Requests go through `useLatestRequest`, which drops an answer to a question nobo
 
 - Gold is the main action, what is active, and forged metal. Never body text, never a page background. One filled
   gold button per box at most.
-- `--forge-*`, `--silver-*`, `--bronze-*` and `--iron-*` are metals. They go on a forged mark as a gradient, never on
-  text and never as a flat fill. The forged marks are the grade stamp, the frame of a game slot, and `ForgeHammer`.
+- `--forge-*`, `--silver-*` and `--iron-*` are metals. They go on the frame of a game slot as a gradient, never on text
+  and never as a flat fill.
+- The coins and the hammer are painted, in `app/art`. They were made for ParseForge with Higgsfield, not taken from the
+  game. The site and the share images read the same files. A new one has the same angle, the same light from the upper
+  left and a dark iron centre, and its letter has to read at 44px in both themes.
 - The name is always set in the display face: live text in the header, and the outline in `lib/wordmark.ts` at the foot
   of the page and on share images.
 - A class colour names a raider, and lights the stage for them. It means nothing else.
@@ -121,6 +128,9 @@ Requests go through `useLatestRequest`, which drops an answer to a question nobo
 - Open between sections, 96 to 128px on a wide screen. Close together inside a panel.
 - The edge of a field is `border-field`, 3:1 on its surface. Other hairlines are `border-border` or `border-input`.
 - Links in text use `.link`. Colour alone doesn't mark a link.
+- Anything you can click gets the hand cursor from the base styles, and changes when pointed at: a fill, an underline or
+  a brighter colour. On a panel the fill is `hover:bg-surface-2 dark:hover:bg-surface-3`, because the dark panel is
+  already the shade of `surface-2`.
 - Focus rings come from the base styles. Don't add `outline-none`: in Tailwind 4 it also cancels
   `focus-visible:outline-*` on the same element.
 
@@ -130,8 +140,8 @@ Requests go through `useLatestRequest`, which drops an answer to a question nobo
 
 - They are read at about 400px wide in a chat, so make it big or leave it out. Nothing is under 20px on the 1200px card
   unless a long name forces it.
-- Same parts as the site, redrawn in `app/og/kit.tsx`, because the renderer loads no CSS: the stage, poster type, game
-  slots, the grade coin and the hammer. Change one on the site and change it there. `kit.test.ts` checks the colours.
+- Same parts as the site, redrawn in `app/og/kit.tsx`, because the renderer loads no CSS: the stage, poster type and game
+  slots. Change one on the site and change it there. `kit.test.ts` checks the colours.
 - They are always dark. A raider's class colour lights their own card, and the tile of an award they won alone.
 - An award has an icon, one number with its unit, and the name of whoever won it. Gold frame for praise, iron for a jab.
 - The image must come back whatever fails. A missing icon leaves an empty slot, and a missing analysis falls back to the
@@ -150,11 +160,15 @@ what just arrived; it never holds it back, starts it hidden, or waits for a scro
 | Switch | The section somebody opens settles into place, readable throughout | `.animate-switch` |
 | Wait | A button comes off cooldown, over and over | `LoadingStatus` |
 | Press | Colour on hover, a little give when pressed | `.press` |
+| Blow | The hammer winds up and hits the end of home's headline, and the new words take the knock. The headline stays six seconds and a joke three. | `RotatingHeadline` |
+| Idle | The coin and the hammer beside that headline sway a little, and light crosses the coin | `.forge-idle`, `.forge-glint` |
 | Example | Home's stage moves to the next raider every five seconds, and the number lands again | `ExampleStage` |
 
 - Anything that changes by itself needs a button to stop it, and stays still for someone who asks for less motion.
-- 400ms at most, and only scale, colour, opacity and a few pixels of travel. The end of an animation is the element at
-  rest, so turning motion off loses nothing. CSS only, except the tick, which checks for reduced motion itself.
+- 400ms at most, except the hammer's 600ms swing, which holds nothing back: the old words stay until it lands. Only
+  scale, colour, opacity and a few pixels of travel, and a few degrees for the hammer and what it hits. The end of an
+  animation is the element at rest, so turning motion off loses nothing. CSS only, except the tick and the headline,
+  which check for reduced motion themselves.
 - `--ease-out-expo` is for something arriving, `--ease-standard` for a change of state, `--ease-spring` for small
   pills.
 - Still allowed as before: menus opening, and a spinner or a shimmer while something loads.

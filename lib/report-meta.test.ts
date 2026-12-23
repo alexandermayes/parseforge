@@ -69,6 +69,7 @@ vi.mock("next/headers", () => headersMock);
 vi.mock("@/lib/observability", () => observabilityMock);
 
 import { getReportMeta, mapReportMeta, announceAnalyzeRender } from "./report-meta";
+import { REPORT_META_QUERY, reportMetaVariables } from "./wcl-queries";
 import { WCLError } from "@/lib/wcl-client";
 
 const CHROME_DESKTOP_UA =
@@ -204,7 +205,11 @@ describe("getReportMeta", () => {
     const result = await getReportMeta("a:VALIDCODE0001");
 
     expect(result.status).toBe("ok");
-    expect(wclClientMock.wclQuery).toHaveBeenLastCalledWith(expect.anything(), { code: "a:VALIDCODE0001" });
+    // It isn't asked whose guild it was: an anonymous log hides who raided.
+    expect(wclClientMock.wclQuery).toHaveBeenLastCalledWith(expect.anything(), {
+      code: "a:VALIDCODE0001",
+      withGuild: false,
+    });
     expect(kvCacheMock.recordRecentReport).not.toHaveBeenCalled();
   });
 
@@ -490,5 +495,26 @@ describe("announce trigger call-site invariants (G-05-16)", () => {
     expect(headersIndex).toBeGreaterThan(connectionIndex);
     expect(classifyIndex).toBeGreaterThanOrEqual(headersIndex);
     expect(afterIndex).toBeGreaterThan(classifyIndex);
+  });
+});
+
+describe("mapReportMeta guild", () => {
+  it("asks a named log for its guild, and an anonymous one not", () => {
+    expect(reportMetaVariables("ZjKgNYxVcAqR8pGJ")).toEqual({ code: "ZjKgNYxVcAqR8pGJ", withGuild: true });
+    expect(reportMetaVariables("a:ZjKgNYxVcAqR8pGJ")).toEqual({ code: "a:ZjKgNYxVcAqR8pGJ", withGuild: false });
+    expect(REPORT_META_QUERY).toMatch(/\$withGuild: Boolean = true/);
+    expect(REPORT_META_QUERY).toMatch(/guild @include\(if: \$withGuild\)/);
+  });
+
+  it("links a guild log to its guild's page on ParseForge", () => {
+    const meta = mapReportMeta(
+      makeReport({ guild: { name: "Sage", server: { slug: "dreamscythe", region: { compactName: "US" } } } }),
+    );
+    expect(meta.guild).toEqual({ name: "Sage", path: "/guild/us/dreamscythe/Sage" });
+  });
+
+  it("says nothing of a guild for a personal log", () => {
+    expect(mapReportMeta(makeReport({ guild: null })).guild).toBeUndefined();
+    expect(mapReportMeta(makeReport()).guild).toBeUndefined();
   });
 });
