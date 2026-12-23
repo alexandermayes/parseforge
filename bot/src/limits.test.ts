@@ -1,6 +1,6 @@
 // D-16 spend guard unit tests (plan 05.1-06 Task 2): cooldown release over
 // time, UTC-day cap keying, the shared analysis/help bucket split, and the
-// fail-closed contract on a null or throwing store.
+// same limits counted in memory when the store is null or throws.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,6 +9,7 @@ vi.mock("./util/log.js", () => ({ logEvent: vi.fn() }));
 import { logEvent } from "./util/log.js";
 import {
   checkCommandAllowed,
+  createMemoryMeter,
   dailyCapFor,
   utcDayKey,
   COMMAND_COOLDOWN_MS,
@@ -229,37 +230,73 @@ describe("checkCommandAllowed — daily cap keyed by UTC day", () => {
   });
 });
 
-describe("checkCommandAllowed — fails closed", () => {
-  it("returns unavailable when the store is null", async () => {
-    const result = await checkCommandAllowed(
-      { command: "analyze", userId: "u1", now: new Date() },
-      { store: null },
-    );
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.reason).toBe("unavailable");
+describe("checkCommandAllowed — counts in memory when Redis can't", () => {
+  const brokenStore = () =>
+    ({
+      setIfAbsent: vi.fn().mockRejectedValue(new Error("max requests limit exceeded")),
+      incrementWithExpiry: vi.fn().mockRejectedValue(new Error("max requests limit exceeded")),
+    }) as unknown as BotStore;
+
+  afterEach(() => {
+    delete process.env.ANALYSIS_DAILY_CAP;
   });
 
-  it("returns unavailable when the store throws mid-check", async () => {
-    const throwingStore = {
-      setIfAbsent: vi.fn().mockRejectedValue(new Error("redis down")),
-      incrementWithExpiry: vi.fn(),
-    } as unknown as BotStore;
-
-    const result = await checkCommandAllowed(
-      { command: "analyze", userId: "u1", now: new Date() },
-      { store: throwingStore },
-    );
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.reason).toBe("unavailable");
+  it("runs the command when Redis is missing or erroring, instead of refusing it", async () => {
+    const now = new Date();
+    for (const store of [null, brokenStore()]) {
+      const memory = createMemoryMeter();
+      const result = await checkCommandAllowed({ command: "analyze", userId: "u1", now }, { store, memory });
+      expect(result.ok).toBe(true);
+    }
   });
 
-  it("logs limit_hit with bucket and scope on every refusal — never a user id", async () => {
-    await checkCommandAllowed({ command: "analyze", userId: "u1", now: new Date() }, { store: null });
-    expect(logEvent).toHaveBeenCalledWith(
-      "limit_hit",
-      expect.objectContaining({ bucket: "analysis", scope: "unavailable" }),
+  it("still holds a member to the cooldown", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-20T12:00:00.000Z"));
+    const deps = { store: brokenStore(), memory: createMemoryMeter() };
+    const run = () => checkCommandAllowed({ command: "analyze", userId: "u1", now: new Date() }, deps);
+
+    expect((await run()).ok).toBe(true);
+    const second = await run();
+    expect(second.ok).toBe(false);
+    if (!second.ok) expect(second.reason).toBe("cooldown");
+
+    vi.advanceTimersByTime(COMMAND_COOLDOWN_MS + 1);
+    expect((await run()).ok).toBe(true);
+  });
+
+  it("still holds the server to the daily cap, and starts again the next UTC day", async () => {
+    vi.useFakeTimers();
+    process.env.ANALYSIS_DAILY_CAP = "2";
+    const deps = { store: null, memory: createMemoryMeter() };
+    const run = (userId: string, iso: string) => {
+      vi.setSystemTime(new Date(iso));
+      return checkCommandAllowed({ command: "raid", userId, now: new Date() }, deps);
+    };
+
+    expect((await run("a", "2026-12-20T10:00:00.000Z")).ok).toBe(true);
+    expect((await run("b", "2026-12-20T11:00:00.000Z")).ok).toBe(true);
+    const third = await run("c", "2026-12-20T12:00:00.000Z");
+    expect(third.ok).toBe(false);
+    if (!third.ok) expect(third.reason).toBe("daily_cap");
+
+    expect((await run("d", "2026-12-21T00:01:00.000Z")).ok).toBe(true);
+  });
+
+  it("logs that it fell back, with the bucket and never a user id", async () => {
+    await checkCommandAllowed(
+      { command: "analyze", userId: "u1", now: new Date() },
+      { store: brokenStore(), memory: createMemoryMeter() },
     );
-    const loggedProps = vi.mocked(logEvent).mock.calls[0][1] as Record<string, unknown>;
-    expect(JSON.stringify(loggedProps)).not.toContain("u1");
+    expect(logEvent).toHaveBeenCalledWith("limit_store_fallback", { bucket: "analysis" });
+    expect(JSON.stringify(vi.mocked(logEvent).mock.calls)).not.toContain("u1");
+  });
+
+  it("uses Redis, not memory, while Redis works", async () => {
+    const memory = createMemoryMeter();
+    const store = freshStore();
+    await checkCommandAllowed({ command: "analyze", userId: "u1", now: new Date() }, { store, memory });
+    expect(logEvent).not.toHaveBeenCalledWith("limit_store_fallback", expect.anything());
+    expect(await memory.setIfAbsent(["cooldown", "command", "u1"], "1", 1000)).toBe(true);
   });
 });
