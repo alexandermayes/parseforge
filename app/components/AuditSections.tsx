@@ -100,11 +100,11 @@ export function FaqSection({ items }: { items: readonly FaqItem[] }) {
       <div className="divide-y divide-border border-y border-border">
         {items.map((f) => (
           <details key={f.q} className="group">
-            <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 py-4 [&::-webkit-details-marker]:hidden">
-              <h3 className="text-lg leading-snug font-medium">{f.q}</h3>
+            <summary className="group/question flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 py-4 [&::-webkit-details-marker]:hidden">
+              <h3 className="text-lg leading-snug font-medium underline-offset-4 group-hover/question:underline">{f.q}</h3>
               <ChevronRight
                 aria-hidden
-                className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-90"
+                className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-90 group-hover/question:text-foreground"
               />
             </summary>
             <p className="max-w-measure pt-1 pb-6 leading-relaxed text-muted-foreground">{f.a}</p>

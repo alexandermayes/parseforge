@@ -360,6 +360,13 @@
     outline-offset: 2px;
     border-radius: var(--radius-sm);
   }
+  /* Tailwind leaves the arrow on everything but a link. The menu and select items
+     are divs, so they go by their role. */
+  :where(button, summary, [role="option"], [role^="menuitem"]):where(
+      :not(:disabled, [aria-disabled="true"], [data-disabled])
+    ) {
+    cursor: pointer;
+  }
   :where(h1, h2, h3) {
     text-wrap: balance;
   }

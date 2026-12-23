@@ -96,7 +96,10 @@ export default function CLABuffComparison({ players, fights }: { players: CLAPla
                         )}
                       />
                       <GameSlot size="sm" icon={classIcon(player.className)} />
-                      <span className="truncate font-medium" style={{ color: classColor(player.className) }}>
+                      <span
+                        className="truncate font-medium underline-offset-2 group-hover/row:underline"
+                        style={{ color: classColor(player.className) }}
+                      >
                         {player.name}
                       </span>
                     </button>
