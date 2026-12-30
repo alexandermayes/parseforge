@@ -23,7 +23,7 @@ const ROW_HEIGHT = 40;
 const OVERSCAN = 10;
 
 const CHIP =
-  "min-h-8 cursor-pointer rounded-md border px-2.5 py-1 text-sm transition-colors aria-pressed:border-foreground/40 aria-pressed:bg-surface-3 aria-pressed:text-foreground border-border text-muted-foreground hover:text-foreground";
+  "min-h-8 cursor-pointer rounded-md border px-2.5 py-1 text-sm transition-colors aria-pressed:border-foreground/40 aria-pressed:bg-surface-3 aria-pressed:text-foreground border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground";
 
 function renderRow(row: TimelineRow, key: string, gameVersion: GameVersionId) {
   if (row.kind === "idle") {
@@ -251,14 +251,15 @@ export default function CastTimeline({
             {visibleCastCount === 0 ? (
               <p className="text-sm text-muted-foreground">Your filters hide every cast.</p>
             ) : (
-              // Scrolls inside the panel, so a long log doesn't stretch the page.
+              // Scrolls inside the panel, so a long log doesn't stretch the page. The gutter
+              // keeps the rows still when a filter leaves too few to need the scrollbar.
               <div
                 ref={containerRef}
                 onScroll={handleScroll}
                 role="region"
                 aria-label="Casts in order"
                 tabIndex={0}
-                className="max-h-[min(30rem,70svh)] overflow-x-hidden overflow-y-auto rounded-sm border-y border-border"
+                className="max-h-[min(30rem,70svh)] [scrollbar-gutter:stable] overflow-x-hidden overflow-y-auto rounded-sm border-y border-border"
               >
                 <div style={{ height: topSpacer }} />
                 {visibleRows.map((row, i) =>

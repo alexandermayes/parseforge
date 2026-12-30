@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { wclQuery } from "@/lib/wcl-client";
 import {
   REPORT_META_QUERY,
+  reportMetaVariables,
   RAID_COMBATANT_INFO_QUERY,
   buildCLABuffUptimeQuery,
 } from "@/lib/wcl-queries";
@@ -80,9 +81,7 @@ export async function POST(request: NextRequest) {
   const cacheFightIds = [...uniqueFightIds].sort((a, b) => a - b);
   return cachedApiHandler(`cla-${reportCode}-${cacheFightIds.join(",")}`, async () => {
     // Step 1: Fetch report metadata (fights + players)
-    const metaData = await wclQuery<ReportMetaResponse>(REPORT_META_QUERY, {
-      code: reportCode,
-    });
+    const metaData = await wclQuery<ReportMetaResponse>(REPORT_META_QUERY, reportMetaVariables(reportCode));
     const report = metaData.reportData.report;
 
     // Filter to requested fights (deduped + capped set)

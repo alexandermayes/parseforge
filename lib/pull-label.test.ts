@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { describePull, outcomeText, pullNumber } from "./pull-label";
 
 const pulls = [
-  { id: 9, name: "Lady Vashj", kill: false, bossPercentage: 61.2, duration: 201_000 },
-  { id: 12, name: "Lady Vashj", kill: false, bossPercentage: 0, duration: 95_000 },
-  { id: 14, name: "Lady Vashj", kill: true, bossPercentage: 0.01, duration: 252_000 },
-  { id: 21, name: "Al'ar", kill: true, bossPercentage: 0, duration: 300_000 },
+  { id: 9, name: "Lady Vashj", encounterID: 100628, kill: false, bossPercentage: 61.2, duration: 201_000 },
+  { id: 12, name: "Lady Vashj", encounterID: 100628, kill: false, bossPercentage: 0, duration: 95_000 },
+  { id: 14, name: "Lady Vashj", encounterID: 100628, kill: true, bossPercentage: 0.01, duration: 252_000 },
+  { id: 21, name: "Al'ar", encounterID: 100730, kill: true, bossPercentage: 0, duration: 300_000 },
 ];
 
 describe("pull labels", () => {

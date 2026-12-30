@@ -37,7 +37,7 @@ export default function PlayerAccordionRow({
         onClick={onToggle}
         aria-expanded={isExpanded}
         aria-controls={panelId}
-        className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left text-sm transition-colors hover:bg-surface-2 focus-visible:-outline-offset-2 sm:px-6"
+        className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left text-sm transition-colors hover:bg-surface-2 dark:hover:bg-surface-3 focus-visible:-outline-offset-2 sm:px-6"
       >
         <GameSlot icon={classIcon(className)} className="self-start" />
         <span className="grid min-w-0 flex-1 gap-x-4 gap-y-1 sm:items-center sm:grid-cols-[14rem_minmax(0,1fr)]">

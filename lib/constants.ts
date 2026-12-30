@@ -98,6 +98,9 @@ export const RATE_LIMITS: Record<string, number> = {
   report: 60,
   "report-players": 60,
   timeline: 20,
+  // A guild page, or the guild behind a pasted link. An uncached one costs two
+  // lookups, so it gets less than a report does.
+  guild: 20,
   // D-16: the ParseForge Discord bot's own authenticated lane (lib/rate-limit.ts
   // checkCallerRateLimit) on /api/analyze, /api/raid-overview and /api/report.
   // Per Discord member, via the bot's authenticated x-parseforge-bot-key header —

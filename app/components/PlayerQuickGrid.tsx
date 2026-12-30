@@ -41,7 +41,7 @@ export default function PlayerQuickGrid({
               <button
                 type="button"
                 onClick={() => onPlayerClick(p.sourceId)}
-                className="press flex h-full w-full cursor-pointer items-center gap-3 rounded-md p-3 text-left hover:bg-surface-2"
+                className="press flex h-full w-full cursor-pointer items-center gap-3 rounded-md p-3 text-left hover:bg-surface-2 dark:hover:bg-surface-3"
               >
                 <GameSlot icon={classIcon(p.className)} />
                 <span className="min-w-0 flex-1">
