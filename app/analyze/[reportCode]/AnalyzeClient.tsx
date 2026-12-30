@@ -500,7 +500,7 @@ export default function AnalyzeClient({
 
           {/* One ad box for all three tabs, after the tab body: nothing sits
               between the pickers and the answer, and when the box closes only
-              the guide links below it move. It can't go right under each tab's
+              the Discord invite and guide links below it move. It can't go right under each tab's
               first block without being mounted again, and asking for another
               ad, on every tab, pull and raider change. */}
           {answered && <AdSlot id="analyze-mid" />}

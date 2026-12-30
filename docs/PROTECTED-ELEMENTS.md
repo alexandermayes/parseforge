@@ -39,7 +39,7 @@ that *mounts* the slot with this id — for `tbc-audit-end` that's the page, not
 |---|---|---|---|---|
 | `tbc-audit-end` | `app/tbc-audit/page.tsx` | Last child of `<main>`, after the final `<section>` | 300×250 | 336×280 |
 | `tbc-audit-mid` | `app/tbc-audit/page.tsx` | Between the "Gear checks" section and the "Consumable, buff & talent checks" section | 300×250 | 728×90 |
-| `analyze-mid` | `app/analyze/[reportCode]/AnalyzeClient.tsx` | Last child of the report's tab block, after the tab-content blocks and above the guide-links block — one mount serves all three tabs; mounted once a tab has shown its first result; closes its box on an unfilled answer | 300×250 | 728×90 |
+| `analyze-mid` | `app/analyze/[reportCode]/AnalyzeClient.tsx` | Last child of the report's tab block, after the tab-content blocks and above the Discord-invite/guide-links block — one mount serves all three tabs; mounted once a tab has shown its first result; closes its box on an unfilled answer | 300×250 | 728×90 |
 | `analyze-end` | `app/analyze/[reportCode]/AnalyzeClient.tsx` | Last child of `<main>`, after the guide-links block | 300×250 | 336×280 |
 
 1. A slot may only appear in the owner file its row names above — `checkAdSlotOwner` fails if that
@@ -63,8 +63,8 @@ that *mounts* the slot with this id — for `tbc-audit-end` that's the page, not
    slot whose `AD_SLOTS` entry sets `collapseUnfilled` closes its box when AdSense answers
    `data-ad-status="unfilled"` — today `analyze-mid` alone. Closing a box moves everything below it
    up, so the flag is only for a slot with no protected element and no content a reader is in the
-   middle of beneath it: under `analyze-mid` there is the guide-links block and `analyze-end`,
-   nothing else. `analyze-mid` is not placed directly under each tab's first block because the three
+   middle of beneath it: under `analyze-mid` there is the Discord invite, the guide-links block
+   and `analyze-end`, nothing else. `analyze-mid` is not placed directly under each tab's first block because the three
    tabs' content lives in three separate components — one mount cannot sit inside all of them, and a
    mount per tab would be torn down and request a new ad on every tab, pull and raider change. This
    is a human review rule, like the second half of rule 2.
