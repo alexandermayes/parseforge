@@ -29,7 +29,10 @@ const THIRD_PARTIES: { name: string; does: ReactNode }[] = [
     does: "Provides our consent management dialog and serves the AdSense display ads on the report-analysis and raid-audit pages.",
   },
   { name: "PostHog", does: "Product analytics, described above." },
-  { name: "Vercel", does: "Hosts the site and provides traffic and performance analytics." },
+  {
+    name: "Vercel",
+    does: "Hosts the site, holds the cached report data, and provides traffic and performance analytics.",
+  },
   { name: "Upstash", does: "Provides the Redis cache that temporarily holds report data." },
   {
     name: "Wowhead",
@@ -48,7 +51,7 @@ export default function PrivacyPolicyPage() {
       title="Privacy Policy"
       icon="ability_stealth"
       path="/privacy"
-      updated="2026-12-23"
+      updated="2026-12-30"
       intro="ParseForge is a small, free tool. This page explains in plain language what data we process, why, and what choices you have."
       related={{ href: "/terms", label: "Terms of Service", icon: "inv_scroll_11" }}
     >
@@ -67,8 +70,14 @@ export default function PrivacyPolicyPage() {
         <p>
           When you paste a Warcraft Logs report URL, ParseForge fetches the public report data from Warcraft Logs&apos;
           API on your behalf and analyzes it. We cache that data, and the analysis we compute from it, on our servers
-          (via Upstash Redis) so that the same report loads quickly the next time. Each cached result typically expires
-          after roughly 5&ndash;10 minutes.
+          (at Vercel and Upstash) so that the same report loads quickly the next time and we don&apos;t ask Warcraft
+          Logs for it twice.
+        </p>
+        <p>
+          While a log may still be recording, we use a cached copy for about 10 minutes, or for up to an hour if Warcraft
+          Logs isn&apos;t answering. Once the log is finished, we keep the copy for about a day, and replace it the next
+          time someone opens the report after that. A log you make private or delete on Warcraft Logs can stay visible
+          here until its copy is replaced.
         </p>
         <p>
           If a report is public, its code is also kept in a short list (internally called <Code>pf:recent_reports</Code>
@@ -82,8 +91,8 @@ export default function PrivacyPolicyPage() {
         <p>
           The report data shown on the site (player names, gear, buffs, parses, and rankings) comes from the public
           Warcraft Logs API and belongs to Warcraft Logs and the report&apos;s uploader. ParseForge only fetches a
-          report when you paste its link. That data is cached briefly, as described above, and shown back to you. It is
-          not resold or repackaged. The report-analysis pages and the raid-audit page, which display it, also carry the
+          report when you paste its link. That data is cached, as described above, and shown back to you. It is not
+          resold or repackaged. The report-analysis pages and the raid-audit page, which display it, also carry the
           advertising described below.
         </p>
       </LegalSection>

@@ -10,6 +10,9 @@ vi.mock("@/lib/wcl-client", async (importOriginal) => ({
   wclQuery: vi.fn(),
 }));
 
+// Next's cache only exists inside Next. Nothing here depends on what it keeps.
+vi.mock("next/cache", () => ({ unstable_cache: (load: () => Promise<unknown>) => load }));
+
 import { wclQuery } from "@/lib/wcl-client";
 import { REPORT_META_QUERY } from "@/lib/wcl-queries";
 import { POST } from "./route";
