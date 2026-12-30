@@ -61,7 +61,7 @@ export function badRequest(message: string): NextResponse {
 // Part of every cached result's key. Raise it whenever a result's shape or
 // meaning changes: cached results outlive a deploy, and a page must never be
 // handed one built by the previous release.
-const RESULT_VERSION = 2;
+const RESULT_VERSION = 3;
 
 /**
  * Wraps an API route handler with cache check and error handling.

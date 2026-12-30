@@ -92,6 +92,8 @@ export interface WCLRankingGearItem {
   quality: string;
   id: number;
   icon: string;
+  /** An enchant id. Not seen in a recorded response, so either type is read. */
+  permanentEnchant?: number | string;
 }
 
 // Rankings talent item
@@ -285,6 +287,20 @@ export interface GearPopularityAnalysis {
   totalSlots: number;
 }
 
+export interface TopEnchant {
+  name: string;
+  /** How many of the players looked at have it. */
+  count: number;
+  isPlayers: boolean;
+}
+
+export interface TopEnchantsAnalysis {
+  /** Most used first. A slot nobody enchants isn't listed. */
+  slots: { slot: number; enchants: TopEnchant[] }[];
+  /** The players looked at. */
+  sampleSize: number;
+}
+
 export interface AbilityPriorityEntry {
   name: string;
   guid: number;
@@ -446,6 +462,7 @@ export interface AnalysisResult {
   topPlayersCount: number;
   talentConsensus: TalentConsensusAnalysis;
   gearPopularity: GearPopularityAnalysis;
+  topEnchants: TopEnchantsAnalysis;
   abilityPriority: AbilityPriorityEntry[];
   metricPercentiles: MetricPercentileAnalysis;
   /** Set only when playerRole is "healer" — effective HPS, overheal and uptime vs top healers. */

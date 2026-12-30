@@ -4,6 +4,7 @@ import {
   analyzeDps,
   analyzeTalentConsensus,
   analyzeTalents,
+  analyzeTopEnchants,
   generateSuggestions,
 } from "./analysis-engine";
 import { getGameData } from "./game-data";
@@ -17,6 +18,7 @@ import type {
   TopPlayerFullData,
   WCLBuffEntry,
   WCLCombatantInfoEvent,
+  WCLGearItem,
 } from "./wcl-types";
 
 // analyzeDps only reads `.amount` off each ranking, so minimal fixtures suffice.
@@ -331,6 +333,64 @@ const topPlayer = (name: string, fields: Partial<TopPlayerFullData> = {}): TopPl
   buffEntries: [],
   castEntries: [],
   ...fields,
+});
+
+describe("analyzeTopEnchants", () => {
+  const CHEST = 4;
+  const FEET = 7;
+  const named = [...getGameData("forever").enchantNames];
+  const [first, second] = [named[0], named.find(([, name]) => name !== named[0][1])!];
+  const gear = (enchants: Record<number, number | string>) =>
+    Array.from({ length: 19 }, (_, slot) => ({
+      id: 1000 + slot,
+      quality: "epic",
+      icon: "",
+      name: `Item ${slot}`,
+      permanentEnchant: enchants[slot],
+    }));
+  const ranked = (enchants: Record<number, number | string>) => ({ gear: gear(enchants) }) as unknown as WCLRanking;
+  const mine = (enchants: Record<number, number>) => gear(enchants) as unknown as WCLGearItem[];
+
+  it("counts each slot's enchants over the ranked players, most used first, and marks the raider's", () => {
+    const { slots, sampleSize } = analyzeTopEnchants(
+      "forever",
+      mine({ [CHEST]: second[0] }),
+      // Rankings send some numbers as text.
+      [ranked({ [CHEST]: String(first[0]) }), ranked({ [CHEST]: first[0], [FEET]: second[0] }), ranked({ [CHEST]: second[0] })],
+      [],
+    );
+    expect(sampleSize).toBe(3);
+    expect(slots).toEqual([
+      {
+        slot: CHEST,
+        enchants: [
+          { name: first[1], count: 2, isPlayers: false },
+          { name: second[1], count: 1, isPlayers: true },
+        ],
+      },
+      { slot: FEET, enchants: [{ name: second[1], count: 1, isPlayers: false }] },
+    ]);
+  });
+
+  it("falls back to the top players' own pulls when the rankings list no enchants", () => {
+    const pull = { gear: gear({ [CHEST]: first[0] }) } as unknown as WCLCombatantInfoEvent;
+    const { slots, sampleSize } = analyzeTopEnchants(
+      "forever",
+      mine({}),
+      Array.from({ length: 50 }, () => ranked({})),
+      [topPlayer("Aru", { combatantInfo: pull }), topPlayer("Bex", { combatantInfo: pull }), topPlayer("Cyd")],
+    );
+    expect(sampleSize).toBe(2);
+    expect(slots).toEqual([{ slot: CHEST, enchants: [{ name: first[1], count: 2, isPlayers: false }] }]);
+  });
+
+  it("leaves out an enchant it can't name, and says nothing when nobody has one", () => {
+    expect(analyzeTopEnchants("forever", mine({}), [ranked({ [CHEST]: 99_999_999 })], [])).toEqual({
+      slots: [],
+      sampleSize: 1,
+    });
+    expect(analyzeTopEnchants("forever", mine({}), [ranked({})], [])).toEqual({ slots: [], sampleSize: 0 });
+  });
 });
 
 describe("analyzeTalents", () => {

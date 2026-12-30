@@ -153,7 +153,12 @@ export default function AnalysisView({
               </TabsContent>
 
               <TabsContent value="gear" className="animate-switch">
-                <GearComparison data={data.gear} popularity={data.gearPopularity} gameVersion={data.gameVersion} />
+                <GearComparison
+                  data={data.gear}
+                  popularity={data.gearPopularity}
+                  enchants={data.topEnchants}
+                  gameVersion={data.gameVersion}
+                />
               </TabsContent>
 
               <TabsContent value="talents" className="animate-switch">

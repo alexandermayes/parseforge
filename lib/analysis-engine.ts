@@ -37,6 +37,7 @@ import {
   GearPopularityItem,
   GearSlotPopularity,
   GearPopularityAnalysis,
+  TopEnchantsAnalysis,
   AbilityPriorityEntry,
   MetricPercentile,
   MetricPercentileAnalysis,
@@ -731,6 +732,63 @@ export function analyzeTalentConsensus(
   };
 }
 
+// ─── Top enchants ────────────────────────────────────────────────────
+
+interface EnchantedGear {
+  id: number;
+  slot?: number;
+  permanentEnchant?: number | string;
+}
+
+/**
+ * What the top players enchant each slot with. Counted over everyone in the
+ * rankings when their gear lists enchants, or else over the few top players
+ * whose pull was fetched, whose gear always does. Enchants are grouped by name,
+ * because the same one can have an id per rank or profession.
+ */
+export function analyzeTopEnchants(
+  gameVersion: GameVersionId,
+  playerGear: WCLGearItem[],
+  rankings: WCLRanking[],
+  topPlayersData: TopPlayerFullData[]
+): TopEnchantsAnalysis {
+  const { enchantNames } = getGameData(gameVersion);
+  const enchantId = (item: EnchantedGear | undefined) => Number(item?.permanentEnchant) || 0;
+  const enchanted = (sets: Array<EnchantedGear[] | undefined>) => {
+    const worn = sets.map((gear) => wornItems(gear)).filter((items) => items.length > 0);
+    return worn.some((items) => items.some(({ item }) => enchantId(item) > 0)) ? worn : [];
+  };
+
+  const ranked = enchanted(rankings.map((r) => r.gear));
+  const sample = ranked.length > 0 ? ranked : enchanted(topPlayersData.map((top) => top.combatantInfo?.gear));
+
+  const counts = new Map<number, Map<string, number>>();
+  for (const items of sample) {
+    for (const { slot, item } of items) {
+      const name = enchantNames.get(enchantId(item));
+      if (!name) continue;
+      const bySlot = counts.get(slot) ?? new Map<string, number>();
+      counts.set(slot, bySlot.set(name, (bySlot.get(name) ?? 0) + 1));
+    }
+  }
+
+  const playerEnchants = new Map(
+    wornItems(playerGear).map(({ slot, item }) => [slot, enchantNames.get(enchantId(item))]),
+  );
+  return {
+    sampleSize: sample.length,
+    slots: [...counts]
+      .sort(([a], [b]) => a - b)
+      .map(([slot, names]) => ({
+        slot,
+        enchants: [...names]
+          .map(([name, count]) => ({ name, count, isPlayers: playerEnchants.get(slot) === name }))
+          .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+          .slice(0, 5),
+      })),
+  };
+}
+
 // ─── Gear Popularity (Feature 3) ────────────────────────────────────
 
 export function analyzeGearPopularity(
@@ -1098,6 +1156,7 @@ export function buildAnalysisResult(params: {
       rankings
     ),
     gearPopularity,
+    topEnchants: analyzeTopEnchants(gameVersion, params.playerGear, rankings, topPlayersData),
     abilityPriority: analyzeAbilityPriority(params.playerDamageTable, topPlayersData),
     metricPercentiles: analyzeMetricPercentiles({
       gameVersion,
