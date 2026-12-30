@@ -6,7 +6,8 @@
 // #changelog stay Zev's manual calls. Ported from LootList+'s
 // discord-bot/closures.js — see 05.1-PATTERNS.md.
 
-import { isFeedbackConfigured } from "./feedback.js";
+import { discordRefFromBody, isFeedbackConfigured, kindFromLabels } from "./feedback.js";
+import { PARSEFORGE_GUILD_ID } from "./util/constants.js";
 import {
   listIssueComments as ghListIssueComments,
   listRecentIssues as ghListRecentIssues,
@@ -180,13 +181,40 @@ async function sendFixNudge(
   logEvent("fix_nudge_sent", { reporter: reporterId ? "known" : "unknown" });
 }
 
+/**
+ * The Discord message an issue came from, or null when the bot didn't file it.
+ * An issue filed while the store was down has no record, so one is rebuilt
+ * from the Discord link in the issue. Its reporter was never saved.
+ */
+async function resolveMessageId(store: BotStore, issue: RecentIssue): Promise<string | null> {
+  const saved = await store.getMessageIdForIssue(issue.number);
+  if (saved) return saved;
+
+  const ref = discordRefFromBody(issue.body ?? "");
+  if (!ref || ref.guildId !== PARSEFORGE_GUILD_ID) return null;
+  if (await store.getFeedback(ref.messageId)) return null; // tracked by another issue
+
+  const kind = kindFromLabels(issue.labels);
+  await store.recordFeedback(ref.messageId, {
+    issue_number: issue.number,
+    channel_id: ref.channelId,
+    guild_id: ref.guildId,
+    source: "recovered",
+    kind,
+    filed_at: new Date().toISOString(),
+    closure_announced_at: null,
+  });
+  logEvent("feedback_recovered", { kind });
+  return ref.messageId;
+}
+
 async function processClosedIssue(
   client: ClosureClient,
   store: BotStore,
   issue: RecentIssue,
   deps: ClosureDeps,
 ): Promise<void> {
-  const messageId = await store.getMessageIdForIssue(issue.number);
+  const messageId = await resolveMessageId(store, issue);
   if (!messageId) return; // not filed by this bot
 
   const record = await store.getFeedback(messageId);
@@ -245,7 +273,7 @@ async function processReopenedIssue(
   store: BotStore,
   issue: RecentIssue,
 ): Promise<void> {
-  const messageId = await store.getMessageIdForIssue(issue.number);
+  const messageId = await resolveMessageId(store, issue);
   if (!messageId) return; // not filed by this bot
 
   const record = await store.getFeedback(messageId);
