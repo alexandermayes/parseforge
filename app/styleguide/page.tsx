@@ -33,7 +33,7 @@ import type { RaidNight } from "@/lib/raid-nights";
 import { DEMO_REPORT } from "@/lib/demo-report";
 import { LOG_GUIDE_ICONS } from "@/lib/guides";
 import { cn, spacedName } from "@/lib/utils";
-import { ControlSpecimens, MotionSpecimens, SectionBar } from "./Specimens";
+import { ConsumablesSpecimen, ControlSpecimens, MotionSpecimens, SectionBar } from "./Specimens";
 
 // A working page for whoever builds the next screen, not one for search: no
 // canonical, no share card, and left out of app/sitemap.ts.
@@ -428,6 +428,15 @@ export default function StyleguidePage() {
               </li>
             ))}
           </ul>
+        </div>
+        <div className="space-y-5">
+          <div className="space-y-1">
+            <h3 className="text-heading">Consumables go by what they do</h3>
+            <p className="text-sm text-muted-foreground">
+              CLAConsumables. Red is for what nobody should raid without. A stat left out is grey.
+            </p>
+          </div>
+          <ConsumablesSpecimen />
         </div>
         <BentoPanel as="h3" title="Share of damage">
           <ul className={COMPARISON_LIST}>

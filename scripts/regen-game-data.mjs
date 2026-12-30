@@ -180,7 +180,7 @@ const ROW_FLOORS = {
   cata: { enchantNames: 70, gemNames: 100, gemStats: 100 },
   // Set from the 1.60.1.71427 release build at roughly three quarters of what
   // it resolved, so a truncated download fails but routine patches do not.
-  forever: { enchantNames: 1650, consumables: 108, temporaryEnchants: 40, talents: 350 },
+  forever: { enchantNames: 1650, consumables: 130, temporaryEnchants: 40, talents: 350 },
 };
 
 // Consumable categories a CONSUMABLE_CURATION row may carry — kept in sync
@@ -548,7 +548,7 @@ function deriveConsumableNames(tables, curatedIds) {
 // patch that adds an elixir only needs this script re-run.
 
 const CONSUMABLE_ITEM_CLASS = "0";
-const CONSUMABLE_SUBCLASS_CATEGORY = { 2: "elixir", 3: "flask", 4: "scroll" };
+const CONSUMABLE_SUBCLASS_CATEGORY = { 1: "potion", 2: "elixir", 3: "flask", 4: "scroll" };
 const FOOD_ITEM_SUBCLASS = "5";
 const APPLY_AURA = "6";
 const TRIGGER_SPELL_EFFECTS = new Set(["64"]);
@@ -565,6 +565,85 @@ const THROUGHPUT_AURAS = new Set([
   "13", "22", "29", "34", "54", "55", "65", "79", "80", "85", "99", "110",
   "135", "136", "161", "193", "240", "290", "342", "418", "674",
 ]);
+
+// Stat buffs from items the client files under quests or "other", beside
+// holiday gifts, retired drinks and debuffs. Nothing in the data tells those
+// apart, so the ones raiders use are listed by buff spell id. The names and
+// amounts still come from the client.
+const FOREVER_OTHER_CONSUMABLES = [
+  10667, // R.O.I.D.S.
+  10668, // Lung Juice Cocktail
+  10669, // Ground Scorpok Assay
+  10692, // Cerebral Cortex Compound
+  10693, // Gizzard Gum
+  16323, // Juju Power
+  16327, // Juju Guile
+  16329, // Juju Might
+  20875, // Rumsey Rum
+  22789, // Gordok Green Grog
+  22790, // Kreeg's Stout Beatdown
+  24382, // Spirit of Zanza
+].map(String);
+
+// A protection potion absorbs damage (aura 69), which is no use in an elixir.
+const ABSORB_AURA = "69";
+
+const ATTRIBUTES = ["strength", "agility", "stamina", "intellect", "spirit"];
+const SCHOOL_DAMAGE = {
+  126: "spellPower",
+  2: "holyDamage",
+  4: "fireDamage",
+  8: "natureDamage",
+  16: "frostDamage",
+  32: "shadowDamage",
+  64: "arcaneDamage",
+};
+const AURA_EFFECT = {
+  22: "resistance",
+  34: "health",
+  54: "hit",
+  55: "hit",
+  65: "haste",
+  69: "absorb",
+  79: "damagePercent",
+  85: "manaRegen",
+  99: "attackPower",
+  110: "manaRegenPercent",
+  135: "healing",
+  136: "healingPercent",
+  161: "healthRegen",
+  193: "haste",
+  240: "expertise",
+  290: "crit",
+  342: "haste",
+  418: "mana",
+  674: "armor",
+};
+const FOREVER_CONSUMABLE_EFFECTS = [
+  ...ATTRIBUTES,
+  ...Object.values(SCHOOL_DAMAGE),
+  ...new Set(Object.values(AURA_EFFECT)),
+];
+
+/** What a buff gives and how much of it: { agility: 25, crit: 2 }. */
+function buffEffects(spellEffects) {
+  const given = {};
+  for (const e of spellEffects) {
+    const amount = Number(e.EffectBasePointsF);
+    if (e.Effect !== APPLY_AURA || !(amount > 0)) continue;
+    const effect =
+      e.EffectAura === "29"
+        ? ATTRIBUTES[Number(e.EffectMiscValue_0)]
+        : e.EffectAura === "13"
+          ? SCHOOL_DAMAGE[e.EffectMiscValue_0]
+          : AURA_EFFECT[e.EffectAura];
+    // Melee and spell hit, or haste, are two auras of the same amount.
+    if (effect) given[effect] = Math.max(given[effect] ?? 0, amount);
+  }
+  return Object.fromEntries(
+    FOREVER_CONSUMABLE_EFFECTS.filter((effect) => given[effect]).map((effect) => [effect, given[effect]]),
+  );
+}
 
 function groupBy(rows, key) {
   const map = new Map();
@@ -604,7 +683,7 @@ function deriveForeverConsumables(tables) {
     );
   }
 
-  const consumables = new Map(); // buff spell id -> { name, category }
+  const consumables = new Map(); // buff spell id -> { name, category, effects }
   const temporaryEnchants = new Map(); // SpellItemEnchantment id -> item/spell name
   // Effect 54 also applies engravings with no time limit; an oil, stone, poison
   // or imbue always runs out.
@@ -615,7 +694,8 @@ function deriveForeverConsumables(tables) {
     const id = Number(spellId);
     // Two items can apply the same buff; the lowest item id (visited first) is
     // the original one and names it.
-    if (name && !consumables.has(id)) consumables.set(id, { name, category });
+    if (!name || consumables.has(id)) return;
+    consumables.set(id, { name, category, effects: buffEffects(effectsBySpell.get(String(spellId)) || []) });
   };
 
   const items = [...Item].sort((a, b) => Number(a.ID) - Number(b.ID));
@@ -634,10 +714,15 @@ function deriveForeverConsumables(tables) {
         }
       }
 
+      if (FOREVER_OTHER_CONSUMABLES.includes(spellId)) add(spellId, itemName, "other");
       if (item.ClassID !== CONSUMABLE_ITEM_CLASS) continue;
 
       const category = CONSUMABLE_SUBCLASS_CATEGORY[item.SubclassID];
-      if (category && hasThroughputAura(spellId)) add(spellId, itemName, category);
+      const absorbs = effects.some((e) => e.Effect === APPLY_AURA && e.EffectAura === ABSORB_AURA);
+      const retired = /^\[|^deprecated/i.test(itemName);
+      if (category && !retired && (hasThroughputAura(spellId) || (category === "potion" && absorbs))) {
+        add(spellId, itemName, category);
+      }
 
       if (item.SubclassID === FOOD_ITEM_SUBCLASS) {
         // Food never buffs directly: the eating aura triggers the buff. The
@@ -655,6 +740,11 @@ function deriveForeverConsumables(tables) {
         }
       }
     }
+  }
+
+  const lost = FOREVER_OTHER_CONSUMABLES.filter((id) => !consumables.has(Number(id)));
+  if (lost.length > 0) {
+    throw new Error(`No WoW Forever item gives these buffs any more: ${lost.join(", ")} (FOREVER_OTHER_CONSUMABLES)`);
   }
 
   // Drinks, feasts and seasonal food reach the same "Well Fed" aura by other
@@ -752,7 +842,19 @@ function emitForeverModule(era, buildInfo, data) {
     "// silently overwritten on the next run.",
     "// ─────────────────────────────────────────────────────────────────────────",
     "",
-    "export type ForeverConsumableCategory = \"flask\" | \"elixir\" | \"food\" | \"scroll\";",
+    "export type ForeverConsumableCategory = \"flask\" | \"elixir\" | \"food\" | \"scroll\" | \"potion\" | \"other\";",
+    "",
+    "/** What a consumable gives. Crit, hit, haste and the `Percent` ones are in percent. */",
+    "export type ForeverConsumableEffect =",
+    ...FOREVER_CONSUMABLE_EFFECTS.map(
+      (effect, i) => `  | ${JSON.stringify(effect)}${i === FOREVER_CONSUMABLE_EFFECTS.length - 1 ? ";" : ""}`,
+    ),
+    "",
+    "export interface ForeverConsumable {",
+    "  name: string;",
+    "  category: ForeverConsumableCategory;",
+    "  effects: Partial<Record<ForeverConsumableEffect, number>>;",
+    "}",
     "",
   ];
   const emitMap = (title, declaration, map, render) => {
@@ -765,9 +867,15 @@ function emitForeverModule(era, buildInfo, data) {
   emitMap("Temporary weapon enchants (oils, stones, poisons, imbues), by SpellItemEnchantment id", "TEMPORARY_ENCHANT_FOREVER = new Map<number, string>", data.temporaryEnchants, (v) => JSON.stringify(v));
   emitMap(
     "Consumable buffs, by buff spell id",
-    "CONSUMABLE_FOREVER = new Map<number, { name: string; category: ForeverConsumableCategory }>",
+    "CONSUMABLE_FOREVER = new Map<number, ForeverConsumable>",
     data.consumables,
-    (v) => `{ name: ${JSON.stringify(v.name)}, category: ${JSON.stringify(v.category)} }`,
+    ({ name, category, effects }) => {
+      const given = Object.entries(effects).map(([effect, amount]) => `${effect}: ${amount}`);
+      return (
+        `{ name: ${JSON.stringify(name)}, category: ${JSON.stringify(category)}, ` +
+        `effects: {${given.length > 0 ? ` ${given.join(", ")} ` : ""}} }`
+      );
+    },
   );
   emitMap(
     "Talents, by TraitNodeEntry id; `tree` is the 0-based tree, left to right",

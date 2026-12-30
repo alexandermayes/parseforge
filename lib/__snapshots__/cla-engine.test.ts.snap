@@ -71,6 +71,50 @@ exports[`buildCLAResult snapshot > matches the full recorded-fixture output 1`] 
         },
       ],
       "className": "Shaman",
+      "consumableCheck": {
+        "needs": [
+          {
+            "example": null,
+            "expected": true,
+            "key": "battle",
+            "label": "Battle elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "guardian",
+            "label": "Guardian elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "food",
+            "label": "Food",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "weapon",
+            "label": "Weapon buff",
+          },
+        ],
+        "used": [
+          {
+            "category": "weapon_enhancement",
+            "covers": [
+              "weapon",
+            ],
+            "fightIds": [
+              23,
+            ],
+            "gives": "",
+            "icon": "inv_stone_sharpeningstone_01",
+            "name": "Oil, stone or poison",
+            "outdoneBy": null,
+            "spellId": 0,
+          },
+        ],
+      },
       "fightData": [
         {
           "consumables": {
@@ -442,6 +486,50 @@ exports[`buildCLAResult snapshot > matches the full recorded-fixture output 1`] 
         },
       ],
       "className": "Priest",
+      "consumableCheck": {
+        "needs": [
+          {
+            "example": null,
+            "expected": true,
+            "key": "battle",
+            "label": "Battle elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "guardian",
+            "label": "Guardian elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "food",
+            "label": "Food",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "weapon",
+            "label": "Weapon buff",
+          },
+        ],
+        "used": [
+          {
+            "category": "weapon_enhancement",
+            "covers": [
+              "weapon",
+            ],
+            "fightIds": [
+              23,
+            ],
+            "gives": "",
+            "icon": "inv_stone_sharpeningstone_01",
+            "name": "Oil, stone or poison",
+            "outdoneBy": null,
+            "spellId": 0,
+          },
+        ],
+      },
       "fightData": [
         {
           "consumables": {
@@ -817,6 +905,50 @@ exports[`buildCLAResult snapshot > matches the full recorded-fixture output 1`] 
         },
       ],
       "className": "Shaman",
+      "consumableCheck": {
+        "needs": [
+          {
+            "example": null,
+            "expected": true,
+            "key": "battle",
+            "label": "Battle elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "guardian",
+            "label": "Guardian elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "food",
+            "label": "Food",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "weapon",
+            "label": "Weapon buff",
+          },
+        ],
+        "used": [
+          {
+            "category": "weapon_enhancement",
+            "covers": [
+              "weapon",
+            ],
+            "fightIds": [
+              23,
+            ],
+            "gives": "",
+            "icon": "inv_stone_sharpeningstone_01",
+            "name": "Oil, stone or poison",
+            "outdoneBy": null,
+            "spellId": 0,
+          },
+        ],
+      },
       "fightData": [
         {
           "consumables": {
@@ -1186,6 +1318,50 @@ exports[`buildCLAResult snapshot > matches the full recorded-fixture output 1`] 
         },
       ],
       "className": "Priest",
+      "consumableCheck": {
+        "needs": [
+          {
+            "example": null,
+            "expected": true,
+            "key": "battle",
+            "label": "Battle elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "guardian",
+            "label": "Guardian elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "food",
+            "label": "Food",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "weapon",
+            "label": "Weapon buff",
+          },
+        ],
+        "used": [
+          {
+            "category": "weapon_enhancement",
+            "covers": [
+              "weapon",
+            ],
+            "fightIds": [
+              23,
+            ],
+            "gives": "",
+            "icon": "inv_stone_sharpeningstone_01",
+            "name": "Oil, stone or poison",
+            "outdoneBy": null,
+            "spellId": 0,
+          },
+        ],
+      },
       "fightData": [
         {
           "consumables": {
@@ -1540,6 +1716,50 @@ exports[`buildCLAResult snapshot > matches the full recorded-fixture output 1`] 
         },
       ],
       "className": "Shaman",
+      "consumableCheck": {
+        "needs": [
+          {
+            "example": null,
+            "expected": true,
+            "key": "battle",
+            "label": "Battle elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "guardian",
+            "label": "Guardian elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "food",
+            "label": "Food",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "weapon",
+            "label": "Weapon buff",
+          },
+        ],
+        "used": [
+          {
+            "category": "weapon_enhancement",
+            "covers": [
+              "weapon",
+            ],
+            "fightIds": [
+              23,
+            ],
+            "gives": "",
+            "icon": "inv_stone_sharpeningstone_01",
+            "name": "Oil, stone or poison",
+            "outdoneBy": null,
+            "spellId": 0,
+          },
+        ],
+      },
       "fightData": [
         {
           "consumables": {
@@ -1922,6 +2142,50 @@ exports[`buildCLAResult snapshot > matches the full recorded-fixture output 1`] 
         },
       ],
       "className": "Paladin",
+      "consumableCheck": {
+        "needs": [
+          {
+            "example": null,
+            "expected": true,
+            "key": "battle",
+            "label": "Battle elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "guardian",
+            "label": "Guardian elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "food",
+            "label": "Food",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "weapon",
+            "label": "Weapon buff",
+          },
+        ],
+        "used": [
+          {
+            "category": "weapon_enhancement",
+            "covers": [
+              "weapon",
+            ],
+            "fightIds": [
+              23,
+            ],
+            "gives": "",
+            "icon": "inv_stone_sharpeningstone_01",
+            "name": "Oil, stone or poison",
+            "outdoneBy": null,
+            "spellId": 0,
+          },
+        ],
+      },
       "fightData": [
         {
           "consumables": {
@@ -2288,6 +2552,35 @@ exports[`buildCLAResult snapshot > matches the full recorded-fixture output 1`] 
         },
       ],
       "className": "Warrior",
+      "consumableCheck": {
+        "needs": [
+          {
+            "example": null,
+            "expected": true,
+            "key": "battle",
+            "label": "Battle elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "guardian",
+            "label": "Guardian elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "food",
+            "label": "Food",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "weapon",
+            "label": "Weapon buff",
+          },
+        ],
+        "used": [],
+      },
       "fightData": [
         {
           "consumables": {
@@ -2691,6 +2984,50 @@ exports[`buildCLAResult snapshot > matches the full recorded-fixture output 1`] 
         },
       ],
       "className": "Warlock",
+      "consumableCheck": {
+        "needs": [
+          {
+            "example": null,
+            "expected": true,
+            "key": "battle",
+            "label": "Battle elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "guardian",
+            "label": "Guardian elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "food",
+            "label": "Food",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "weapon",
+            "label": "Weapon buff",
+          },
+        ],
+        "used": [
+          {
+            "category": "weapon_enhancement",
+            "covers": [
+              "weapon",
+            ],
+            "fightIds": [
+              23,
+            ],
+            "gives": "",
+            "icon": "inv_stone_sharpeningstone_01",
+            "name": "Oil, stone or poison",
+            "outdoneBy": null,
+            "spellId": 0,
+          },
+        ],
+      },
       "fightData": [
         {
           "consumables": {
@@ -3072,6 +3409,35 @@ exports[`buildCLAResult snapshot > matches the full recorded-fixture output 1`] 
         },
       ],
       "className": "Hunter",
+      "consumableCheck": {
+        "needs": [
+          {
+            "example": null,
+            "expected": true,
+            "key": "battle",
+            "label": "Battle elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "guardian",
+            "label": "Guardian elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "food",
+            "label": "Food",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "weapon",
+            "label": "Weapon buff",
+          },
+        ],
+        "used": [],
+      },
       "fightData": [
         {
           "consumables": {
@@ -3501,6 +3867,50 @@ exports[`buildCLAResult snapshot > matches the full recorded-fixture output 1`] 
         },
       ],
       "className": "Priest",
+      "consumableCheck": {
+        "needs": [
+          {
+            "example": null,
+            "expected": true,
+            "key": "battle",
+            "label": "Battle elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "guardian",
+            "label": "Guardian elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "food",
+            "label": "Food",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "weapon",
+            "label": "Weapon buff",
+          },
+        ],
+        "used": [
+          {
+            "category": "weapon_enhancement",
+            "covers": [
+              "weapon",
+            ],
+            "fightIds": [
+              23,
+            ],
+            "gives": "",
+            "icon": "inv_stone_sharpeningstone_01",
+            "name": "Oil, stone or poison",
+            "outdoneBy": null,
+            "spellId": 0,
+          },
+        ],
+      },
       "fightData": [
         {
           "consumables": {
@@ -3864,6 +4274,50 @@ exports[`buildCLAResult snapshot > matches the full recorded-fixture output 1`] 
         },
       ],
       "className": "Shaman",
+      "consumableCheck": {
+        "needs": [
+          {
+            "example": null,
+            "expected": true,
+            "key": "battle",
+            "label": "Battle elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "guardian",
+            "label": "Guardian elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "food",
+            "label": "Food",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "weapon",
+            "label": "Weapon buff",
+          },
+        ],
+        "used": [
+          {
+            "category": "weapon_enhancement",
+            "covers": [
+              "weapon",
+            ],
+            "fightIds": [
+              23,
+            ],
+            "gives": "",
+            "icon": "inv_stone_sharpeningstone_01",
+            "name": "Oil, stone or poison",
+            "outdoneBy": null,
+            "spellId": 0,
+          },
+        ],
+      },
       "fightData": [
         {
           "consumables": {
@@ -4299,6 +4753,50 @@ exports[`buildCLAResult snapshot > matches the full recorded-fixture output 1`] 
         },
       ],
       "className": "Warrior",
+      "consumableCheck": {
+        "needs": [
+          {
+            "example": null,
+            "expected": true,
+            "key": "battle",
+            "label": "Battle elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "guardian",
+            "label": "Guardian elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "food",
+            "label": "Food",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "weapon",
+            "label": "Weapon buff",
+          },
+        ],
+        "used": [
+          {
+            "category": "weapon_enhancement",
+            "covers": [
+              "weapon",
+            ],
+            "fightIds": [
+              23,
+            ],
+            "gives": "",
+            "icon": "inv_stone_sharpeningstone_01",
+            "name": "Oil, stone or poison",
+            "outdoneBy": null,
+            "spellId": 0,
+          },
+        ],
+      },
       "fightData": [
         {
           "consumables": {
@@ -4675,6 +5173,50 @@ exports[`buildCLAResult snapshot > matches the full recorded-fixture output 1`] 
         },
       ],
       "className": "Warlock",
+      "consumableCheck": {
+        "needs": [
+          {
+            "example": null,
+            "expected": true,
+            "key": "battle",
+            "label": "Battle elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "guardian",
+            "label": "Guardian elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "food",
+            "label": "Food",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "weapon",
+            "label": "Weapon buff",
+          },
+        ],
+        "used": [
+          {
+            "category": "weapon_enhancement",
+            "covers": [
+              "weapon",
+            ],
+            "fightIds": [
+              23,
+            ],
+            "gives": "",
+            "icon": "inv_stone_sharpeningstone_01",
+            "name": "Oil, stone or poison",
+            "outdoneBy": null,
+            "spellId": 0,
+          },
+        ],
+      },
       "fightData": [
         {
           "consumables": {
@@ -5082,6 +5624,50 @@ exports[`buildCLAResult snapshot > matches the full recorded-fixture output 1`] 
         },
       ],
       "className": "Mage",
+      "consumableCheck": {
+        "needs": [
+          {
+            "example": null,
+            "expected": true,
+            "key": "battle",
+            "label": "Battle elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "guardian",
+            "label": "Guardian elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "food",
+            "label": "Food",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "weapon",
+            "label": "Weapon buff",
+          },
+        ],
+        "used": [
+          {
+            "category": "weapon_enhancement",
+            "covers": [
+              "weapon",
+            ],
+            "fightIds": [
+              23,
+            ],
+            "gives": "",
+            "icon": "inv_stone_sharpeningstone_01",
+            "name": "Oil, stone or poison",
+            "outdoneBy": null,
+            "spellId": 0,
+          },
+        ],
+      },
       "fightData": [
         {
           "consumables": {
@@ -5435,6 +6021,50 @@ exports[`buildCLAResult snapshot > matches the full recorded-fixture output 1`] 
         },
       ],
       "className": "Paladin",
+      "consumableCheck": {
+        "needs": [
+          {
+            "example": null,
+            "expected": true,
+            "key": "battle",
+            "label": "Battle elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "guardian",
+            "label": "Guardian elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "food",
+            "label": "Food",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "weapon",
+            "label": "Weapon buff",
+          },
+        ],
+        "used": [
+          {
+            "category": "weapon_enhancement",
+            "covers": [
+              "weapon",
+            ],
+            "fightIds": [
+              23,
+            ],
+            "gives": "",
+            "icon": "inv_stone_sharpeningstone_01",
+            "name": "Oil, stone or poison",
+            "outdoneBy": null,
+            "spellId": 0,
+          },
+        ],
+      },
       "fightData": [
         {
           "consumables": {
@@ -5809,6 +6439,50 @@ exports[`buildCLAResult snapshot > matches the full recorded-fixture output 1`] 
         },
       ],
       "className": "Rogue",
+      "consumableCheck": {
+        "needs": [
+          {
+            "example": null,
+            "expected": true,
+            "key": "battle",
+            "label": "Battle elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "guardian",
+            "label": "Guardian elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "food",
+            "label": "Food",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "weapon",
+            "label": "Weapon buff",
+          },
+        ],
+        "used": [
+          {
+            "category": "weapon_enhancement",
+            "covers": [
+              "weapon",
+            ],
+            "fightIds": [
+              23,
+            ],
+            "gives": "",
+            "icon": "inv_stone_sharpeningstone_01",
+            "name": "Oil, stone or poison",
+            "outdoneBy": null,
+            "spellId": 0,
+          },
+        ],
+      },
       "fightData": [
         {
           "consumables": {
@@ -6175,6 +6849,35 @@ exports[`buildCLAResult snapshot > matches the full recorded-fixture output 1`] 
         },
       ],
       "className": "Warrior",
+      "consumableCheck": {
+        "needs": [
+          {
+            "example": null,
+            "expected": true,
+            "key": "battle",
+            "label": "Battle elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "guardian",
+            "label": "Guardian elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "food",
+            "label": "Food",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "weapon",
+            "label": "Weapon buff",
+          },
+        ],
+        "used": [],
+      },
       "fightData": [
         {
           "consumables": {
@@ -6647,6 +7350,50 @@ exports[`buildCLAResult snapshot > matches the full recorded-fixture output 1`] 
         },
       ],
       "className": "Shaman",
+      "consumableCheck": {
+        "needs": [
+          {
+            "example": null,
+            "expected": true,
+            "key": "battle",
+            "label": "Battle elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "guardian",
+            "label": "Guardian elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "food",
+            "label": "Food",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "weapon",
+            "label": "Weapon buff",
+          },
+        ],
+        "used": [
+          {
+            "category": "weapon_enhancement",
+            "covers": [
+              "weapon",
+            ],
+            "fightIds": [
+              23,
+            ],
+            "gives": "",
+            "icon": "inv_stone_sharpeningstone_01",
+            "name": "Oil, stone or poison",
+            "outdoneBy": null,
+            "spellId": 0,
+          },
+        ],
+      },
       "fightData": [
         {
           "consumables": {
@@ -6980,6 +7727,50 @@ exports[`buildCLAResult snapshot > matches the full recorded-fixture output 1`] 
         },
       ],
       "className": "Mage",
+      "consumableCheck": {
+        "needs": [
+          {
+            "example": null,
+            "expected": true,
+            "key": "battle",
+            "label": "Battle elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "guardian",
+            "label": "Guardian elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "food",
+            "label": "Food",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "weapon",
+            "label": "Weapon buff",
+          },
+        ],
+        "used": [
+          {
+            "category": "weapon_enhancement",
+            "covers": [
+              "weapon",
+            ],
+            "fightIds": [
+              23,
+            ],
+            "gives": "",
+            "icon": "inv_stone_sharpeningstone_01",
+            "name": "Oil, stone or poison",
+            "outdoneBy": null,
+            "spellId": 0,
+          },
+        ],
+      },
       "fightData": [
         {
           "consumables": {
@@ -7355,6 +8146,35 @@ exports[`buildCLAResult snapshot > matches the full recorded-fixture output 1`] 
         },
       ],
       "className": "Hunter",
+      "consumableCheck": {
+        "needs": [
+          {
+            "example": null,
+            "expected": true,
+            "key": "battle",
+            "label": "Battle elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "guardian",
+            "label": "Guardian elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "food",
+            "label": "Food",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "weapon",
+            "label": "Weapon buff",
+          },
+        ],
+        "used": [],
+      },
       "fightData": [
         {
           "consumables": {
@@ -7747,6 +8567,50 @@ exports[`buildCLAResult snapshot > matches the full recorded-fixture output 1`] 
         },
       ],
       "className": "Mage",
+      "consumableCheck": {
+        "needs": [
+          {
+            "example": null,
+            "expected": true,
+            "key": "battle",
+            "label": "Battle elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "guardian",
+            "label": "Guardian elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "food",
+            "label": "Food",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "weapon",
+            "label": "Weapon buff",
+          },
+        ],
+        "used": [
+          {
+            "category": "weapon_enhancement",
+            "covers": [
+              "weapon",
+            ],
+            "fightIds": [
+              23,
+            ],
+            "gives": "",
+            "icon": "inv_stone_sharpeningstone_01",
+            "name": "Oil, stone or poison",
+            "outdoneBy": null,
+            "spellId": 0,
+          },
+        ],
+      },
       "fightData": [
         {
           "consumables": {
@@ -8132,6 +8996,50 @@ exports[`buildCLAResult snapshot > matches the full recorded-fixture output 1`] 
         },
       ],
       "className": "Druid",
+      "consumableCheck": {
+        "needs": [
+          {
+            "example": null,
+            "expected": true,
+            "key": "battle",
+            "label": "Battle elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "guardian",
+            "label": "Guardian elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "food",
+            "label": "Food",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "weapon",
+            "label": "Weapon buff",
+          },
+        ],
+        "used": [
+          {
+            "category": "weapon_enhancement",
+            "covers": [
+              "weapon",
+            ],
+            "fightIds": [
+              23,
+            ],
+            "gives": "",
+            "icon": "inv_stone_sharpeningstone_01",
+            "name": "Oil, stone or poison",
+            "outdoneBy": null,
+            "spellId": 0,
+          },
+        ],
+      },
       "fightData": [
         {
           "consumables": {
@@ -8492,6 +9400,50 @@ exports[`buildCLAResult snapshot > matches the full recorded-fixture output 1`] 
         },
       ],
       "className": "Rogue",
+      "consumableCheck": {
+        "needs": [
+          {
+            "example": null,
+            "expected": true,
+            "key": "battle",
+            "label": "Battle elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "guardian",
+            "label": "Guardian elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "food",
+            "label": "Food",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "weapon",
+            "label": "Weapon buff",
+          },
+        ],
+        "used": [
+          {
+            "category": "weapon_enhancement",
+            "covers": [
+              "weapon",
+            ],
+            "fightIds": [
+              23,
+            ],
+            "gives": "",
+            "icon": "inv_stone_sharpeningstone_01",
+            "name": "Oil, stone or poison",
+            "outdoneBy": null,
+            "spellId": 0,
+          },
+        ],
+      },
       "fightData": [
         {
           "consumables": {
@@ -8906,6 +9858,50 @@ exports[`buildCLAResult snapshot > matches the full recorded-fixture output 1`] 
         },
       ],
       "className": "Druid",
+      "consumableCheck": {
+        "needs": [
+          {
+            "example": null,
+            "expected": true,
+            "key": "battle",
+            "label": "Battle elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "guardian",
+            "label": "Guardian elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "food",
+            "label": "Food",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "weapon",
+            "label": "Weapon buff",
+          },
+        ],
+        "used": [
+          {
+            "category": "weapon_enhancement",
+            "covers": [
+              "weapon",
+            ],
+            "fightIds": [
+              23,
+            ],
+            "gives": "",
+            "icon": "inv_stone_sharpeningstone_01",
+            "name": "Oil, stone or poison",
+            "outdoneBy": null,
+            "spellId": 0,
+          },
+        ],
+      },
       "fightData": [
         {
           "consumables": {
@@ -9272,6 +10268,50 @@ exports[`buildCLAResult snapshot > matches the full recorded-fixture output 1`] 
         },
       ],
       "className": "Druid",
+      "consumableCheck": {
+        "needs": [
+          {
+            "example": null,
+            "expected": true,
+            "key": "battle",
+            "label": "Battle elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "guardian",
+            "label": "Guardian elixir or flask",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "food",
+            "label": "Food",
+          },
+          {
+            "example": null,
+            "expected": true,
+            "key": "weapon",
+            "label": "Weapon buff",
+          },
+        ],
+        "used": [
+          {
+            "category": "weapon_enhancement",
+            "covers": [
+              "weapon",
+            ],
+            "fightIds": [
+              23,
+            ],
+            "gives": "",
+            "icon": "inv_stone_sharpeningstone_01",
+            "name": "Oil, stone or poison",
+            "outdoneBy": null,
+            "spellId": 0,
+          },
+        ],
+      },
       "fightData": [
         {
           "consumables": {

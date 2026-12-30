@@ -16,6 +16,7 @@ import BentoPanel from "./BentoPanel";
 import CLABuffComparison from "./CLABuffComparison";
 import CLABuffTable from "./CLABuffTable";
 import CLAClassBuffs from "./CLAClassBuffs";
+import CLAConsumables from "./CLAConsumables";
 import { CLAGearIssuesView, CLAGearListing } from "./CLAGearIssues";
 import GameSlot from "./GameSlot";
 import Hint from "./Hint";
@@ -26,7 +27,8 @@ const SECTIONS = ["buffs", "gear-issues", "gear-listing", "class-buffs", "buff-c
 type Section = (typeof SECTIONS)[number];
 
 const SECTION: Record<Section, { icon: string; label: string }> = {
-  buffs: { icon: ART.flask, label: "Flasks & food" },
+  // "buffs" is in links people have shared, so the key stays.
+  buffs: { icon: ART.flask, label: "Consumables" },
   "gear-issues": { icon: ART.enchants, label: "Gear issues" },
   "gear-listing": { icon: ART.gear, label: "All gear" },
   "class-buffs": { icon: ART.buffs, label: "Class buffs" },
@@ -162,7 +164,12 @@ export default function CLAView({
           ))}
         </TabsList>
 
-        <TabsContent value="buffs" className="animate-switch">
+        <TabsContent value="buffs" className="animate-switch space-y-5">
+          <CLAConsumables
+            players={data.players}
+            selectedFightId={showingKills || !fight ? "all" : fight.id}
+            gameVersion={data.gameVersion}
+          />
           <CLABuffTable
             players={data.players}
             selectedFightId={showingKills || !fight ? "all" : fight.id}

@@ -53,6 +53,7 @@ The name of the raider, the boss or the audit is there before the result is, and
 | A guild's raid nights | `RaidNightStage`, then `RaidNightList` | The newest night on the stage, lit in gold once something died. Every night opens its busiest log, and the other logs of that night sit beside it. Public logs only. |
 | A report link field | `ReportUrlForm` | The label stays, the text survives an error, and the example is one the parser accepts. |
 | An explanation that helps but isn't needed | `Hint` | Hover, focus or tap. Never hides a problem, a fix or an error. |
+| What each raider ate, drank or put on their weapon | `CLAConsumables` | Sorted by what it does for their spec, not by item. Only no flask or elixir, no food and no weapon buff are red. An effect nobody used is grey, because it's a choice. |
 | A game icon | `GameSlot` | An action button or a bag slot, gold when pointed at, done or picked out. `hotkey` numbers a step, `count` a stack, `quality` frames an item, `dim` is for what isn't there, `cooldown` for what is loading. Decoration: the words next to it carry the meaning. |
 | Which icon stands for what | `lib/game-art.ts` | One picture for each thing a report talks about, the same on every tab. |
 | An item as the game shows it | `.game-tooltip`, as in `TooltipFigure` | Dark in both themes. A real item with its real stats. |

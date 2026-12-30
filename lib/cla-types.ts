@@ -1,3 +1,4 @@
+import type { ConsumableCategory } from "./cla-constants";
 import type { GameVersionId } from "./game-versions";
 import type { RaidRole } from "./wcl-types";
 
@@ -24,6 +25,7 @@ export interface CLAPlayerResult {
   spec: string;
   role: RaidRole;
   fightData: CLAPlayerFightData[];
+  consumableCheck: CLAConsumableCheck;
   gearIssues: CLAGearIssue[];
   gearSnapshot: CLAGearSlot[];
   classBuffs: CLAClassBuff[];
@@ -68,6 +70,56 @@ export interface CLAConsumableDetail {
   spellName: string;
   isSuboptimal: boolean;
   suboptimalReason: string;
+}
+
+// ─── Consumable Tracker ─────────────────────────────────────────────
+
+export type ConsumableNeedKey =
+  | "flask"
+  | "elixirs"
+  | "battle"
+  | "guardian"
+  | "strength"
+  | "agility"
+  | "strengthOrAgility"
+  | "attackPower"
+  | "spellPower"
+  | "healing"
+  | "manaRegen"
+  | "crit"
+  | "health"
+  | "armor"
+  | "food"
+  | "weapon";
+
+/** Something this raider's spec can get from a consumable. */
+export interface CLAConsumableNeed {
+  key: ConsumableNeedKey;
+  label: string;
+  /** Going without is a gap, as on the audit's stage. The rest is up to them. */
+  expected: boolean;
+  /** What most others in this log used for it. Null when nobody used anything that suits the spec. */
+  example: string | null;
+}
+
+export interface CLAUsedConsumable {
+  name: string;
+  /** 0 for an oil, stone or poison, which is an enchant on the weapon. */
+  spellId: number;
+  icon: string;
+  category: ConsumableCategory;
+  /** "25 agility, 2% crit". Empty where the game's data doesn't say. */
+  gives: string;
+  covers: ConsumableNeedKey[];
+  fightIds: number[];
+  /** The elixir that gives as much of everything this one does, on every pull they had both. */
+  outdoneBy: string | null;
+}
+
+export interface CLAConsumableCheck {
+  needs: CLAConsumableNeed[];
+  /** Everything they had up, most pulls first. */
+  used: CLAUsedConsumable[];
 }
 
 // ─── Gear Issues ────────────────────────────────────────────────────
