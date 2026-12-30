@@ -7,7 +7,7 @@ import {
   isTerminalRefusal,
   adsConfigured,
   normalizeRoute,
-  nextMidAdShown,
+  nextReportAdsShown,
   type ReportTabShowing,
 } from "./ads";
 
@@ -197,11 +197,11 @@ describe("AD_SLOTS", () => {
   });
 });
 
-describe("nextMidAdShown", () => {
+describe("nextReportAdsShown", () => {
   // Walks a visit through a list of tab states and returns where the ad was.
   const walk = (states: ReportTabShowing[]) => {
     let shown = false;
-    return states.map((s) => (shown = nextMidAdShown(shown, s)));
+    return states.map((s) => (shown = nextReportAdsShown(shown, s)));
   };
 
   it("stays out until the first result, then comes in", () => {

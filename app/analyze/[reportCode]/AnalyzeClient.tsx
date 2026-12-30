@@ -34,7 +34,7 @@ import { defaultFightId, lastFightId, type ReportTab } from "@/lib/report-url";
 import type { ReportMeta } from "@/lib/wcl-types";
 import { buildReportShareUrl, parseShareRef } from "@/lib/share-links";
 import { buildLogsUrl, getGameVersion } from "@/lib/game-versions";
-import { nextMidAdShown, type ReportTabShowing } from "@/lib/ads";
+import { nextReportAdsShown, type ReportTabShowing } from "@/lib/ads";
 
 const GUIDES = [
   { href: "/guides/how-to-analyze-wow-classic-logs", label: "How to analyze logs" },
@@ -105,11 +105,11 @@ export default function AnalyzeClient({
   const cla = useCLA(reportCode, report, fightId, tab === "cla");
   const active = tab === "raid" ? raid : tab === "cla" ? cla : source === null ? raid : player;
 
-  // The ad under the tab body (analyze-mid) waits for a result: before one the
-  // tab body can be one line tall, which would put the box straight under the
-  // pickers. It stays while later pulls load, so it isn't asked for again on
-  // every pull, and goes while the tab shows an error or an empty pull, where
-  // AdSense allows no ads (see nextMidAdShown).
+  // Both report ads (analyze-mid and analyze-end) wait for a result: before one
+  // the tab body can be one line tall, which would put analyze-mid straight
+  // under the pickers. They stay while later pulls load, so they aren't asked
+  // for again on every pull, and go while the tab shows an error or an empty
+  // pull, where AdSense allows no ads (see nextReportAdsShown).
   const tabShowing: ReportTabShowing =
     (!!active.error && !active.loading) || (tab === "player" && source !== null && raiderAbsent)
       ? "nothing"
@@ -118,9 +118,9 @@ export default function AnalyzeClient({
           ? "nothing"
           : "result"
         : "loading";
-  const [midAd, setMidAd] = useState(false);
-  const midAdNext = nextMidAdShown(midAd, tabShowing);
-  if (midAdNext !== midAd) setMidAd(midAdNext);
+  const [reportAds, setReportAds] = useState(false);
+  const reportAdsNext = nextReportAdsShown(reportAds, tabShowing);
+  if (reportAdsNext !== reportAds) setReportAds(reportAdsNext);
 
   // Kept here so the roster stays sorted the same way from pull to pull.
   const [rosterSort, setRosterSort] = useState(DEFAULT_ROSTER_SORT);
@@ -527,7 +527,7 @@ export default function AnalyzeClient({
               the Discord invite and guide links below it move. It can't go
               right under each tab's first block without being mounted again,
               and asking for another ad, on every tab, pull and raider change. */}
-          {midAd && <AdSlot id="analyze-mid" />}
+          {reportAds && <AdSlot id="analyze-mid" />}
         </Tabs>
       )}
 
@@ -550,10 +550,11 @@ export default function AnalyzeClient({
       )}
 
       {/* Last child of <main>, so nothing below it can move when it collapses
-          or when it arrives after the report does. Only under a report with
-          boss pulls: AdSense doesn't allow ads on error, loading or empty
-          screens, and a site that shows them fails its review. */}
-      {hasBossFights && <AdSlot id="analyze-end" />}
+          or when it arrives after the result does. Only under a report with
+          boss pulls whose open tab shows a result: AdSense doesn't allow ads on
+          error, loading or empty screens, and a site that shows them fails its
+          review. */}
+      {hasBossFights && reportAds && <AdSlot id="analyze-end" />}
     </main>
   );
 }

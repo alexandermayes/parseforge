@@ -149,21 +149,21 @@ export function adsConfigured(slotId: AdSlotId): boolean {
 }
 
 /**
- * What the report's open tab is showing, as far as `analyze-mid` cares: a
- * result, nothing (the load failed, the raider wasn't in the pull, or the pull
- * has no players), or a load still on its way.
+ * What the report's open tab is showing, as far as its ads care: a result,
+ * nothing (the load failed, the raider wasn't in the pull, or the pull has no
+ * players), or a load still on its way.
  */
 export type ReportTabShowing = "result" | "nothing" | "loading";
 
 /**
- * Whether `analyze-mid` should be on the page, given whether it was a render
- * ago. It comes in with a result and goes whenever the tab shows nothing:
- * AdSense allows no ads on error or empty screens. While a load is on its way
- * it stays as it was, so moving between pulls that all load doesn't take the
- * box out and ask for a new ad each time, and a pull that failed keeps it out
- * until a result arrives.
+ * Whether the report page's ads (`analyze-mid` and `analyze-end`) should be
+ * on the page, given whether they were a render ago. They come in with a result
+ * and go whenever the tab shows nothing: AdSense allows no ads on error or
+ * empty screens. While a load is on its way they stay as they were, so moving
+ * between pulls that all load doesn't take the boxes out and ask for new ads
+ * each time, and a pull that failed keeps them out until a result arrives.
  */
-export function nextMidAdShown(wasShown: boolean, showing: ReportTabShowing): boolean {
+export function nextReportAdsShown(wasShown: boolean, showing: ReportTabShowing): boolean {
   if (showing === "result") return true;
   if (showing === "nothing") return false;
   return wasShown;
