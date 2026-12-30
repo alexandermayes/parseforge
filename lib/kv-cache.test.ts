@@ -88,6 +88,19 @@ describe("getRecentReports", () => {
   });
 });
 
+describe("forgetRecentReport", () => {
+  it("takes one report off the list, and never throws", async () => {
+    const { forgetRecentReport } = await load({ redis: true });
+
+    fetchMock.mockResolvedValueOnce(Response.json({ result: 1 }));
+    await forgetRecentReport("abc");
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual(["ZREM", "pf:recent_reports", "abc"]);
+
+    fetchMock.mockRejectedValueOnce(new Error("network down"));
+    await expect(forgetRecentReport("abc")).resolves.toBeUndefined();
+  });
+});
+
 describe("Redis commands", () => {
   it("are never cached, since locks and the Discord marker need the live answer", async () => {
     const { cacheGet, cacheLock, markAnnouncedOnce } = await load({ redis: true });

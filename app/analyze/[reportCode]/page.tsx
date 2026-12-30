@@ -19,7 +19,8 @@ async function readReportCode(params: Params): Promise<string> {
 
 // generateMetadata fetches report meta via the request-cached getReportMeta, so
 // it shares a single WCL call with the page render below. Indexing is enabled
-// only when the report loads publicly; private/errored/missing reports stay
+// only when the report loads publicly and has a boss pull in it. Without one the
+// page has nothing to say about the raid. Private/errored/missing reports stay
 // noindex (and missing ones 404 in the page component).
 export async function generateMetadata({
   params,
@@ -77,7 +78,7 @@ export async function generateMetadata({
     // Canonical without query params folds every ?fight=&source= permutation
     // into one indexable URL.
     alternates: { canonical },
-    robots: { index: !isAnonymousReport(reportCode), follow: true },
+    robots: { index: !isAnonymousReport(reportCode) && meta.fights.length > 0, follow: true },
     openGraph: {
       type: "website",
       siteName: "ParseForge",
