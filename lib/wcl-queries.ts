@@ -1,5 +1,14 @@
+/**
+ * The report query's variables. An anonymous log (an `a:` code) hides who raided,
+ * so it isn't asked whose guild it was either: that keeps a field that only
+ * links to the guild page from ever failing a report.
+ */
+export function reportMetaVariables(code: string): { code: string; withGuild: boolean } {
+  return { code, withGuild: !code.startsWith("a:") };
+}
+
 export const REPORT_META_QUERY = `
-  query ReportMeta($code: String!) {
+  query ReportMeta($code: String!, $withGuild: Boolean = true) {
     reportData {
       report(code: $code) {
         title
@@ -7,6 +16,7 @@ export const REPORT_META_QUERY = `
         startTime
         endTime
         zone { id name expansion { id } }
+        guild @include(if: $withGuild) { name server { slug region { compactName } } }
         fights(translate: true) {
           id
           name

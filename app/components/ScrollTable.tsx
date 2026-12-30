@@ -24,7 +24,7 @@ export default function ScrollTable({
   children,
 }: {
   label: string;
-  /** For a table that can outgrow even a wide screen. */
+  /** For a table that can outgrow even a wide screen. Opening a row can bring its scrollbar, so there is room for one. */
   contained?: boolean;
   children: ReactNode;
 }) {
@@ -36,7 +36,7 @@ export default function ScrollTable({
       data-contained={contained || undefined}
       onFocus={uncoverFocused}
       className={`group/scroll scroll-x relative max-h-[80svh] overflow-y-auto scroll-pt-11 rounded-lg border border-border ${
-        contained ? "" : "xl:max-h-none xl:overflow-visible"
+        contained ? "[scrollbar-gutter:stable]" : "xl:max-h-none xl:overflow-visible"
       }`}
     >
       <table className="w-full border-separate border-spacing-0 text-sm [&_tbody>tr:last-child>*]:border-b-0 [&_td]:border-b [&_td]:border-border [&_th]:border-b [&_th]:border-border">
@@ -47,8 +47,7 @@ export default function ScrollTable({
 }
 
 /** Header cells: stay in view while the rows scroll. */
-export const STICKY_HEAD =
-  "sticky top-0 z-20 bg-surface-2 group-data-[contained]/scroll:top-0 xl:top-(--header-height)";
+export const STICKY_HEAD = "sticky top-0 z-20 bg-surface-2 group-data-[contained]/scroll:top-0 xl:top-(--sticky-top)";
 
 /** The first column, which says whose row it is. Opaque, so cells pass under it. */
 export const STICKY_COLUMN = "sticky left-0 z-10 bg-surface-1 group-hover/row:bg-surface-2";

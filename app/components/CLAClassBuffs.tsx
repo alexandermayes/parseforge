@@ -1,19 +1,22 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, CircleHelp, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import type { CLAPlayerResult, CLAClassBuff } from "@/lib/cla-types";
+import { buffIcon } from "@/lib/game-art";
 import { getGameVersion, type GameVersionId } from "@/lib/game-versions";
+import BentoPanel from "./BentoPanel";
+import ComparisonBar from "./ComparisonBar";
+import GameSlot from "./GameSlot";
 import Hint from "./Hint";
 import PlayerAccordionRow, { AccordionList } from "./PlayerAccordionRow";
 
 type Severity = CLAClassBuff["severity"];
 
-const SEVERITY: Record<Severity, { icon: LucideIcon; text: string; label: string }> = {
-  missing: { icon: X, text: "text-status-bad", label: "Missing" },
-  warning: { icon: TriangleAlert, text: "text-status-warn", label: "Check this one" },
-  unknown: { icon: CircleHelp, text: "text-muted-foreground", label: "Not recorded" },
-  ok: { icon: Check, text: "text-muted-foreground", label: "Had it" },
+const SEVERITY: Record<Severity, { text: string; label: string }> = {
+  missing: { text: "text-status-bad", label: "Missing" },
+  warning: { text: "text-status-warn", label: "Check this one" },
+  unknown: { text: "text-muted-foreground", label: "Not recorded" },
+  ok: { text: "text-muted-foreground", label: "Had it" },
 };
 const ORDER: Severity[] = ["missing", "warning", "unknown", "ok"];
 
@@ -29,16 +32,16 @@ function Summary({ buffs }: { buffs: CLAClassBuff[] }) {
   const names = (list: CLAClassBuff[]) => list.map((b) => b.buffFamily).join(", ");
   return (
     <>
-      {missing.length > 0 &&
+      {missing.length > 0 && (
         <span className="block">
           <span className="font-medium text-status-bad">Missing</span> {names(missing)}
         </span>
-      }
-      {warning.length > 0 &&
+      )}
+      {warning.length > 0 && (
         <span className="block">
           <span className="font-medium text-status-warn">Check</span> {names(warning)}
         </span>
-      }
+      )}
       {unknown.length > 0 && (
         <span className="block text-muted-foreground">
           {unknown.length} {unknown.length === 1 ? "buff" : "buffs"} not recorded
@@ -91,7 +94,7 @@ export default function CLAClassBuffs({
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-5">
       {!recordsPrePullBuffs && (
         <p className="flex items-center gap-1 text-sm text-muted-foreground">
           {label} logs leave out most buffs cast before the pull.
@@ -99,21 +102,24 @@ export default function CLAClassBuffs({
         </p>
       )}
       {raidWide.length > 0 && (
-        <section aria-labelledby="raid-wide-heading" className="surface-card space-y-2 p-4 sm:p-5">
-          <h3 id="raid-wide-heading" className="text-heading">
-            Missing on more than one raider
-          </h3>
-          <ul className="divide-y divide-border text-sm">
+        <BentoPanel as="h3" title="Missing across the raid">
+          <ul className="grid grid-cols-1 gap-x-12 gap-y-4 sm:grid-cols-2">
             {raidWide.map(({ name, missing, of }) => (
-              <li key={name} className="flex justify-between gap-3 py-2 last:pb-0">
-                <span className="font-medium">{name}</span>
-                <span className="shrink-0 text-muted-foreground tabular-nums">
-                  {missing} of {of} raiders
-                </span>
+              <li key={name} className="flex items-center gap-3">
+                <GameSlot icon={buffIcon(name)} />
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <p className="flex justify-between gap-3">
+                    <span className="min-w-0 font-medium">{name}</span>
+                    <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
+                      {missing} of {of}
+                    </span>
+                  </p>
+                  <ComparisonBar kind="missing" percent={(missing / of) * 100} className="h-1.5" />
+                </div>
               </li>
             ))}
           </ul>
-        </section>
+        </BentoPanel>
       )}
       <AccordionList>
         {withBuffs.map((player) => {
@@ -129,14 +135,18 @@ export default function CLAClassBuffs({
               onToggle={() => setExpandedPlayer(expanded ? null : player.sourceId)}
               summary={<Summary buffs={player.classBuffs} />}
             >
-              <ul className="divide-y divide-border text-sm">
+              <ul className="grid grid-cols-1 gap-x-8 gap-y-3 py-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
                 {buffs.map((buff, i) => {
-                  const { icon: Icon, text, label: status } = SEVERITY[buff.severity];
+                  const { text, label: status } = SEVERITY[buff.severity];
                   return (
-                    <li key={`${buff.buffFamily}-${i}`} className="flex items-start gap-2 py-2">
-                      <Icon aria-hidden className={`mt-0.5 size-4 shrink-0 ${text}`} />
-                      <span>
-                        {buff.buffFamily}{" "}
+                    <li key={`${buff.buffFamily}-${i}`} className="flex items-center gap-3">
+                      <GameSlot
+                        icon={buffIcon(buff.buffFamily)}
+                        lit={buff.severity === "ok"}
+                        dim={buff.severity === "missing" || buff.severity === "unknown"}
+                      />
+                      <span className="min-w-0">
+                        <span className="block font-medium">{buff.buffFamily}</span>
                         <span className={text}>{(buff.severity === "warning" && buff.reason) || status}</span>
                       </span>
                     </li>

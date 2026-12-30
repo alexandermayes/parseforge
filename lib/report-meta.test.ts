@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { afterEach, describe, it, expect, beforeEach, vi } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join, sep } from "node:path";
@@ -52,6 +52,16 @@ const { serverMock, kvCacheMock, discordMock, wclClientMock, headersMock, observ
     };
   });
 
+// Stands in for Next's cache: keeps what a loader returned, under its key. A
+// loader that throws saves nothing, which is how Next behaves.
+const saved = vi.hoisted(() => new Map<string, unknown>());
+vi.mock("next/cache", () => ({
+  unstable_cache: (load: () => Promise<unknown>, keyParts: string[]) => async () => {
+    const key = JSON.stringify(keyParts);
+    if (!saved.has(key)) saved.set(key, await load());
+    return saved.get(key);
+  },
+}));
 vi.mock("next/server", () => serverMock);
 vi.mock("@/lib/kv-cache", () => kvCacheMock);
 vi.mock("@/lib/discord-announce", () => discordMock);
@@ -60,6 +70,7 @@ vi.mock("next/headers", () => headersMock);
 vi.mock("@/lib/observability", () => observabilityMock);
 
 import { getReportMeta, mapReportMeta, announceAnalyzeRender } from "./report-meta";
+import { REPORT_META_QUERY, reportMetaVariables } from "./wcl-queries";
 import { WCLError } from "@/lib/wcl-client";
 
 const CHROME_DESKTOP_UA =
@@ -116,6 +127,7 @@ function makeReport(overrides: Partial<WCLReportData> = {}): WCLReportData {
 }
 
 beforeEach(() => {
+  saved.clear();
   vi.clearAllMocks();
   headersMock.headers.mockResolvedValue(makeHeaders(CHROME_DESKTOP_UA));
 });
@@ -208,7 +220,11 @@ describe("getReportMeta", () => {
     const result = await getReportMeta("a:VALIDCODE0001");
 
     expect(result.status).toBe("ok");
-    expect(wclClientMock.wclQuery).toHaveBeenLastCalledWith(expect.anything(), { code: "a:VALIDCODE0001" });
+    // It isn't asked whose guild it was: an anonymous log hides who raided.
+    expect(wclClientMock.wclQuery).toHaveBeenLastCalledWith(expect.anything(), {
+      code: "a:VALIDCODE0001",
+      withGuild: false,
+    });
     expect(kvCacheMock.recordRecentReport).not.toHaveBeenCalled();
   });
 
@@ -217,6 +233,72 @@ describe("getReportMeta", () => {
 
     expect(result.status).toBe("not_found");
     expect(wclClientMock.wclQuery).not.toHaveBeenCalled();
+  });
+});
+
+describe("getReportMeta between requests", () => {
+  const NOW = Date.UTC(2026, 11, 20, 12);
+  const HOUR = 60 * 60 * 1000;
+  const CODE = "CRAWLEDCODE01";
+  const logEnded = (msAgo: number) => makeReport({ endTime: NOW - msAgo });
+  const warcraftLogsHas = (report: WCLReportData | null) =>
+    wclClientMock.wclQuery.mockResolvedValueOnce({ reportData: { report } });
+  const warcraftLogsRefuses = (kind: string) => wclClientMock.wclQuery.mockRejectedValueOnce(new WCLError(kind as never));
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    wclClientMock.wclQuery.mockReset();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** One visitor, then another an hour later. */
+  async function visitTwice() {
+    const first = await getReportMeta(CODE);
+    vi.setSystemTime(NOW + HOUR);
+    return [first.status, (await getReportMeta(CODE)).status];
+  }
+
+  it("asks Warcraft Logs once for a finished log, so a crawl can't spend the quota", async () => {
+    warcraftLogsHas(logEnded(48 * HOUR));
+    expect(await visitTwice()).toEqual(["ok", "ok"]);
+    expect(wclClientMock.wclQuery).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks again for a log that may still be recording, so new pulls show up", async () => {
+    warcraftLogsHas(logEnded(0));
+    await getReportMeta(CODE);
+    vi.setSystemTime(NOW + HOUR);
+    warcraftLogsHas(makeReport({ title: "Two more pulls", endTime: NOW + HOUR }));
+
+    const second = await getReportMeta(CODE);
+    expect(second.status === "ok" && second.meta.title).toBe("Two more pulls");
+  });
+
+  it("shows the saved copy of a recent log when Warcraft Logs is over its limit", async () => {
+    warcraftLogsHas(logEnded(0));
+    warcraftLogsRefuses("rate_limited");
+    expect(await visitTwice()).toEqual(["ok", "ok"]);
+  });
+
+  it("asks again for a log that was private or missing, so fixing it works at once", async () => {
+    warcraftLogsRefuses("private");
+    warcraftLogsHas(logEnded(48 * HOUR));
+    expect(await visitTwice()).toEqual(["private", "ok"]);
+
+    saved.clear();
+    vi.setSystemTime(NOW);
+    warcraftLogsHas(null);
+    warcraftLogsHas(logEnded(48 * HOUR));
+    expect(await visitTwice()).toEqual(["not_found", "ok"]);
+  });
+
+  it("never saves a rate limit as the answer", async () => {
+    warcraftLogsRefuses("rate_limited");
+    warcraftLogsHas(logEnded(48 * HOUR));
+    expect(await visitTwice()).toEqual(["error", "ok"]);
   });
 });
 
@@ -428,5 +510,26 @@ describe("announce trigger call-site invariants (G-05-16)", () => {
     expect(headersIndex).toBeGreaterThan(connectionIndex);
     expect(classifyIndex).toBeGreaterThanOrEqual(headersIndex);
     expect(afterIndex).toBeGreaterThan(classifyIndex);
+  });
+});
+
+describe("mapReportMeta guild", () => {
+  it("asks a named log for its guild, and an anonymous one not", () => {
+    expect(reportMetaVariables("ZjKgNYxVcAqR8pGJ")).toEqual({ code: "ZjKgNYxVcAqR8pGJ", withGuild: true });
+    expect(reportMetaVariables("a:ZjKgNYxVcAqR8pGJ")).toEqual({ code: "a:ZjKgNYxVcAqR8pGJ", withGuild: false });
+    expect(REPORT_META_QUERY).toMatch(/\$withGuild: Boolean = true/);
+    expect(REPORT_META_QUERY).toMatch(/guild @include\(if: \$withGuild\)/);
+  });
+
+  it("links a guild log to its guild's page on ParseForge", () => {
+    const meta = mapReportMeta(
+      makeReport({ guild: { name: "Sage", server: { slug: "dreamscythe", region: { compactName: "US" } } } }),
+    );
+    expect(meta.guild).toEqual({ name: "Sage", path: "/guild/us/dreamscythe/Sage" });
+  });
+
+  it("says nothing of a guild for a personal log", () => {
+    expect(mapReportMeta(makeReport({ guild: null })).guild).toBeUndefined();
+    expect(mapReportMeta(makeReport()).guild).toBeUndefined();
   });
 });
