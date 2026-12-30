@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { ART, bossPortraitUrl, buffIcon, classIcon, emptySlotIcon, iconName, itemQuality, treeIcon } from "./game-art";
+import {
+  ART,
+  bossIconUrl,
+  bossPortraitUrl,
+  buffIcon,
+  classIcon,
+  emptySlotIcon,
+  iconName,
+  itemQuality,
+  mayHavePortrait,
+  treeIcon,
+} from "./game-art";
 
 describe("bossPortraitUrl", () => {
   const slug = (boss: string) => bossPortraitUrl(boss).match(/ui-ej-boss-(.+)\.png$/)?.[1];
@@ -13,6 +24,29 @@ describe("bossPortraitUrl", () => {
   it("knows the fights Wowhead calls something else", () => {
     expect(slug("Opera Hall")).toBe("opera");
     expect(slug("The Illidari Council")).toBe("illidari-council");
+  });
+});
+
+describe("bossIconUrl", () => {
+  const file = (id: number) => bossIconUrl(id).split("/").at(-1);
+
+  it("goes by the boss's own number, whichever game the log is from", () => {
+    expect(file(3337)).toBe("3337-icon.jpg"); // Bandalar, only in WoW Forever
+    expect(file(100624)).toBe("624-icon.jpg"); // The Lurker Below, in TBC Classic
+    expect(file(251084)).toBe("1084-icon.jpg"); // Onyxia, in WoW Forever
+    expect(file(1084)).toBe("1084-icon.jpg"); // Onyxia, in Classic
+  });
+});
+
+describe("mayHavePortrait", () => {
+  it("doesn't ask for a boss WoW Forever added", () => {
+    expect(mayHavePortrait(3337)).toBe(false);
+    expect(mayHavePortrait(3347)).toBe(false);
+  });
+
+  it("asks for the older bosses, Onyxia in WoW Forever included", () => {
+    expect(mayHavePortrait(251084)).toBe(true);
+    expect(mayHavePortrait(100624)).toBe(true);
   });
 });
 

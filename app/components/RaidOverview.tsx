@@ -100,7 +100,13 @@ export default function RaidOverview({
   });
 
   // The report knows the pull before the raid is loaded, and how it ended.
-  const pull = fight ?? { name: data.encounterName, kill: false, bossPercentage: 0, duration: data.fightDuration };
+  const pull = fight ?? {
+    name: data.encounterName,
+    encounterID: 0,
+    kill: false,
+    bossPercentage: 0,
+    duration: data.fightDuration,
+  };
 
   if (data.players.length === 0) {
     return (
@@ -351,7 +357,7 @@ function AwardsPanel({
           href={ogPath}
           target="_blank"
           rel="noopener noreferrer"
-          className="block w-full max-w-md space-y-2 text-sm text-stage-muted hover:text-foreground"
+          className="group block w-full max-w-md space-y-2 text-sm text-stage-muted hover:text-foreground"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -360,10 +366,10 @@ function AwardsPanel({
             height={630}
             alt={`Raid awards card for ${fight.name}`}
             loading="lazy"
-            className="h-auto w-full rounded-md border border-border"
+            className="h-auto w-full rounded-md border border-border transition-colors group-hover:border-foreground/40"
             data-protected="awards-preview"
           />
-          <span className="block">Discord preview</span>
+          <span className="block underline-offset-4 group-hover:underline">Discord preview</span>
         </a>
         <CopyButton
           size="default"

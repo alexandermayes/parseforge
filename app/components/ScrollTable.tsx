@@ -24,7 +24,7 @@ export default function ScrollTable({
   children,
 }: {
   label: string;
-  /** For a table that can outgrow even a wide screen. */
+  /** For a table that can outgrow even a wide screen. Opening a row can bring its scrollbar, so there is room for one. */
   contained?: boolean;
   children: ReactNode;
 }) {
@@ -36,7 +36,7 @@ export default function ScrollTable({
       data-contained={contained || undefined}
       onFocus={uncoverFocused}
       className={`group/scroll scroll-x relative max-h-[80svh] overflow-y-auto scroll-pt-11 rounded-lg border border-border ${
-        contained ? "" : "xl:max-h-none xl:overflow-visible"
+        contained ? "[scrollbar-gutter:stable]" : "xl:max-h-none xl:overflow-visible"
       }`}
     >
       <table className="w-full border-separate border-spacing-0 text-sm [&_tbody>tr:last-child>*]:border-b-0 [&_td]:border-b [&_td]:border-border [&_th]:border-b [&_th]:border-border">

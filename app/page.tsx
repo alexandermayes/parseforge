@@ -3,15 +3,14 @@ import BentoPanel from "./components/BentoPanel";
 import DiscordCta from "./components/DiscordCta";
 import ExampleStage from "./components/ExampleStage";
 import FeaturedReports from "./components/FeaturedReports";
-import ForgeHammer from "./components/ForgeHammer";
 import GameSlot from "./components/GameSlot";
-import GradeStamp from "./components/GradeStamp";
 import HomePanels from "./components/HomePanels";
 import HowItWorksDialog from "./components/HowItWorksDialog";
 import PosterHeading from "./components/PosterHeading";
 import ProofCapsule from "./components/ProofCapsule";
 import RecentReports from "./components/RecentReports";
 import ReportUrlForm from "./components/ReportUrlForm";
+import RotatingHeadline from "./components/RotatingHeadline";
 import { GAME_PAGES } from "@/lib/games";
 import { GUIDES, guidePath } from "@/lib/guides";
 
@@ -63,20 +62,7 @@ export default function Home() {
         <header className="flex flex-col items-center gap-7 sm:gap-9 lg:gap-11">
           <ProofCapsule label="Supported games" items={GAMES} />
 
-          {/* The coin and the hammer hang off the corners of the line. On a phone there is no
-              room beside it, so they sit above and below and never cover a letter. */}
-          <div className="relative w-full max-w-[75rem] max-sm:pt-13 max-sm:pb-15">
-            <GradeStamp
-              grade="S"
-              decorative
-              className="absolute top-0 left-0 w-[clamp(3.25rem,10vw,8.5rem)] -rotate-14 sm:-top-[14%]"
-            />
-            <PosterHeading as="h1" size="poster" className="relative text-center">
-              <span className="block">Paste a log.</span>
-              <span className="block">Fix the pull.</span>
-            </PosterHeading>
-            <ForgeHammer className="absolute right-0 bottom-0 w-[clamp(3.5rem,10vw,9rem)] rotate-18 sm:-bottom-[16%]" />
-          </div>
+          <RotatingHeadline />
 
           <div className="w-full max-w-3xl space-y-4">
             <ReportUrlForm compact poster />

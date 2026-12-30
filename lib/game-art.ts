@@ -1,7 +1,10 @@
 /**
  * Which of the game's pictures stands for what, by its name on Wowhead. The
- * pictures load from Wowhead's server; none of them is in this repo.
+ * pictures load from Wowhead's server, and a boss's icon from Warcraft Logs';
+ * none of them is in this repo.
  */
+
+import { FOREVER_RAIDS } from "./game-versions";
 
 /** Logs give an icon as a file, "inv_helmet_19.jpg", and `GameSlot` takes its name. */
 export function iconName(file: string | undefined): string {
@@ -27,6 +30,10 @@ export const ART = {
   weapon: "inv_stone_sharpeningstone_01",
   deaths: "ability_creature_cursed_02",
   kills: "inv_misc_head_dragon_01",
+  /** A boss nobody has drawn an icon for. */
+  boss: "inv_misc_bone_humanskull_01",
+  /** A guild, by the tabard its raiders wear. */
+  guild: "inv_shirt_guildtabard_01",
 } as const;
 
 const BUFF_ICONS: Record<string, string> = {
@@ -111,6 +118,25 @@ const PORTRAIT_NAMES: Record<string, string> = {
   "Opera Hall": "opera",
   "The Illidari Council": "illidari-council",
 };
+
+// Warcraft Logs adds a multiple of this to a boss's id for each game that has the
+// boss again: The Lurker Below is 624, and 100624 in TBC Classic.
+const GAME_ID_STEP = 50_000;
+
+/** The boss's icon on Warcraft Logs, which has one for the bosses of every game we read. */
+export function bossIconUrl(encounterID: number): string {
+  return `https://assets.rpglogs.com/img/warcraft/bosses/${encounterID % GAME_ID_STEP}-icon.jpg`;
+}
+
+// The bosses WoW Forever added. They aren't in the dungeon journal, so don't ask.
+const NOT_IN_JOURNAL = new Set(
+  FOREVER_RAIDS.flatMap((raid) => raid.bosses.map((boss) => boss.encounterId)).filter((id) => id < GAME_ID_STEP),
+);
+
+/** Whether to look for the boss's portrait. A yes can still turn out to have none. */
+export function mayHavePortrait(encounterID: number): boolean {
+  return !NOT_IN_JOURNAL.has(encounterID);
+}
 
 /**
  * The boss's portrait from the dungeon journal. Newer and rarer bosses have
