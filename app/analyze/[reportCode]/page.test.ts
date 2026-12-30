@@ -1,0 +1,74 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// What a report page tells search engines, by how the log loaded.
+
+const getReportMeta = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/report-meta", () => ({
+  getReportMeta,
+  announceAnalyzeRender: vi.fn(),
+  isAnonymousReport: (code: string) => code.startsWith("a:"),
+}));
+vi.mock("./AnalyzeClient", () => ({ default: () => null }));
+vi.mock("./ReportSummary", () => ({ default: () => null }));
+
+const userAgent = vi.hoisted(() => ({ current: "" }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ "user-agent": userAgent.current }) }));
+
+import AnalyzePage, { generateMetadata } from "./page";
+
+const CODE = "ZjKgNYxVcAqR8pGJ";
+const GOOGLE = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
+const DISCORD = "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)";
+const CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/128.0.0.0 Safari/537.36";
+
+const params = (reportCode: string) => Promise.resolve({ reportCode });
+const metadata = (code = CODE) => generateMetadata({ params: params(code), searchParams: Promise.resolve({}) });
+const openAs = (ua: string) => {
+  userAgent.current = ua;
+  return AnalyzePage({ params: params(CODE) });
+};
+const loaded = (fights: object[]) => ({
+  status: "ok",
+  meta: { title: "Tuesday", owner: "Ninthjin", zone: "SSC / TK", gameVersion: "tbc", fights, players: [] },
+  report: {},
+});
+
+beforeEach(() => getReportMeta.mockReset());
+
+describe("a report page in search", () => {
+  it("doesn't ask to be dropped when Warcraft Logs gave no answer this time", async () => {
+    getReportMeta.mockResolvedValue({ status: "error" });
+    const { robots, alternates } = await metadata();
+    expect(robots).toBeUndefined();
+    expect(alternates?.canonical).toBe(`https://parseforge.gg/analyze/${CODE}`);
+  });
+
+  it("gives a search engine a server error then, and everyone else the page", async () => {
+    getReportMeta.mockResolvedValue({ status: "error" });
+    await expect(openAs(GOOGLE)).rejects.toThrow("unavailable for now");
+    await expect(openAs(CHROME)).resolves.toBeTruthy();
+    await expect(openAs(DISCORD)).resolves.toBeTruthy();
+  });
+
+  it.each(["private", "archived"])("keeps a report out when it is %s, under its own address", async (status) => {
+    getReportMeta.mockResolvedValue({ status });
+    const { robots, alternates } = await metadata();
+    expect(robots).toEqual({ index: false });
+    expect(alternates?.canonical).toBe(`https://parseforge.gg/analyze/${CODE}`);
+    await expect(openAs(GOOGLE)).resolves.toBeTruthy();
+  });
+
+  it("never lists an anonymous report, whether it loads or not", async () => {
+    getReportMeta.mockResolvedValue({ status: "error" });
+    expect((await metadata(`a:${CODE}`)).robots).toEqual({ index: false });
+    getReportMeta.mockResolvedValue(loaded([{ id: 1 }]));
+    expect((await metadata(`a:${CODE}`)).robots).toEqual({ index: false, follow: true });
+  });
+
+  it("lists a report with a boss pull, and not one without", async () => {
+    getReportMeta.mockResolvedValue(loaded([{ id: 1 }]));
+    expect((await metadata()).robots).toEqual({ index: true, follow: true });
+    getReportMeta.mockResolvedValue(loaded([]));
+    expect((await metadata()).robots).toEqual({ index: false, follow: true });
+  });
+});

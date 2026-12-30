@@ -71,6 +71,8 @@ export type ReportMetaResult =
   | { status: "ok"; meta: ReportMeta; report: WCLReportData }
   | { status: "not_found" }
   | { status: "private" }
+  | { status: "archived" }
+  /** No answer this time, such as over the rate limit. It may work on the next try. */
   | { status: "error" };
 // `report` is the raw server-only WCL payload, kept alongside `meta` because
 // `mapReportMeta` drops each fight's `startTime` — the announce trigger's
@@ -87,7 +89,8 @@ export function isAnonymousReport(code: string): boolean {
 type ReportAnswer =
   | { status: "ok"; report: WCLReportData }
   | { status: "not_found" }
-  | { status: "private" };
+  | { status: "private" }
+  | { status: "archived" };
 
 /** Asks Warcraft Logs. Throws when it gives no answer, such as over its rate limit. */
 async function askForReport(code: string): Promise<ReportAnswer> {
@@ -99,7 +102,7 @@ async function askForReport(code: string): Promise<ReportAnswer> {
     const report = data.reportData.report;
     return report ? { status: "ok", report } : { status: "not_found" };
   } catch (err) {
-    if (err instanceof WCLError && (err.kind === "not_found" || err.kind === "private")) {
+    if (err instanceof WCLError && (err.kind === "not_found" || err.kind === "private" || err.kind === "archived")) {
       return { status: err.kind };
     }
     throw err;
@@ -165,8 +168,8 @@ export const getReportMeta = cache(
       if (!isAnonymousReport(code)) await listReport(code, report);
       return { status: "ok", meta: mapReportMeta(report), report };
     } catch (err) {
-      // Transient (rate limit / timeout / upstream) — don't 404 or index, let
-      // the client retry.
+      // Transient (rate limit / timeout / upstream). Don't 404: let the client
+      // retry, and let the page ask search engines to come back.
       console.error(`[report-meta] ${code} lookup failed: ${(err as Error).message}`);
       return { status: "error" };
     }
