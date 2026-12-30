@@ -21,7 +21,7 @@ import DiscordCta from "@/app/components/DiscordCta";
 import LoadError from "@/app/components/LoadError";
 import LoadingStatus from "@/app/components/LoadingStatus";
 import AdSlot from "@/app/components/AdSlot";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 import { useReportMeta, useFightPlayers } from "./hooks/useReportMeta";
 import { pushParams, replaceParams, useReportSelection } from "./hooks/useReportUrl";
 import { useRaidOverview } from "./hooks/useRaidOverview";

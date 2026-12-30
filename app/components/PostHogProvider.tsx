@@ -1,7 +1,6 @@
 "use client";
 
-import posthog from "posthog-js";
-import { PostHogProvider as PHProvider, usePostHog } from "posthog-js/react";
+import type { PostHog } from "posthog-js";
 import { useEffect, useRef, useState, Suspense } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
@@ -10,26 +9,23 @@ import {
   publishConsentGatePath,
 } from "@/lib/consent";
 import type { ConsentAction } from "@/lib/consent";
+import { connectAnalytics, discardWaitingEvents } from "@/lib/analytics";
 
 const POSTHOG_KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY ?? "";
 
-// `posthog.init` is called at MODULE scope, not inside PostHogProvider's own
-// `useEffect`, and guarded by `typeof window !== "undefined"` so it never
-// evaluates during server-side module evaluation. Why: `capture()` is a bare
-// early return until `init()` has set the SDK's loaded flag — a call that
-// races ahead of `init()` is silently dropped, not queued (read directly from
-// node_modules/posthog-js/dist/module.js this session). React runs child
-// effects before parent effects on mount, so `PostHogPageView`'s effect (a
-// child of this provider) was firing its `$pageview` capture BEFORE this
-// provider's own effect had called `init()` — losing the very first page
-// view on every load, for every visitor, regardless of consent region. Module
-// scope removes the race entirely: by the time any component effect runs,
-// `init()` has already executed. This is chosen over a root
-// `instrumentation-client.ts` deliberately — it keeps the init config, the
-// consent wiring and the readiness gate in one file, which is what this
-// hotfix's six-source-file budget allows, and the `typeof window` guard
-// already prevents the call from evaluating during SSR.
-if (typeof window !== "undefined" && POSTHOG_KEY) {
+// The library is a quarter of the site's JavaScript and nothing on screen needs
+// it, so it is fetched once the page is up rather than with the page. That must
+// not cost events: `capture()` is a bare early return until `init()` has set the
+// SDK's loaded flag, so a call that races ahead of it is silently dropped, not
+// queued. Two things rule the race out. The rest of the app captures through
+// `lib/analytics.ts`, which holds events until this provider connects it, and
+// `PostHogPageView` is handed the client only once it is initialised and the
+// consent gate has been applied to it, so the first page view can't come early
+// (02.1-DIAGNOSIS.md is what happened when it did).
+let loading: Promise<PostHog> | undefined;
+
+async function loadPostHog(): Promise<PostHog> {
+  const { default: posthog } = await import("posthog-js");
   posthog.init(POSTHOG_KEY, {
     api_host: "/ingest",
     ui_host: "https://us.i.posthog.com",
@@ -69,26 +65,32 @@ if (typeof window !== "undefined" && POSTHOG_KEY) {
       if (process.env.NODE_ENV === "development") ph.debug();
     },
   });
+  return posthog;
 }
 
-function PostHogPageView({ ready }: { ready: boolean }) {
+/** `client` is null until the consent gate has been applied to it. */
+function PostHogPageView({ client }: { client: PostHog | null }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const ph = usePostHog();
 
   useEffect(() => {
-    if (!ready || !pathname || !ph) return;
+    if (!client || !pathname) return;
+    // A report strips `ref` from its address as it opens, and React hears of that a moment
+    // later. This runs again when it does, so wait, or one visit counts as two.
+    if (new URLSearchParams(window.location.search).toString() !== searchParams.toString()) return;
     const url = searchParams.toString()
       ? `${pathname}?${searchParams.toString()}`
       : pathname;
-    ph.capture("$pageview", { $current_url: url });
-  }, [ready, pathname, searchParams, ph]);
+    client.capture("$pageview", { $current_url: url });
+    // After the page view, so what happened on the page follows it.
+    connectAnalytics(client);
+  }, [client, pathname, searchParams]);
 
   return null;
 }
 
 export default function PostHogProvider({ children }: { children: React.ReactNode }) {
-  const [consentReady, setConsentReady] = useState(false);
+  const [client, setClient] = useState<PostHog | null>(null);
   const appliedRef = useRef(false);
   // Dedupes outbound consent_resolved/consent_unavailable events by gate
   // path: some CMPs (e.g. Google Funding Choices' "manage consent"
@@ -105,8 +107,12 @@ export default function PostHogProvider({ children }: { children: React.ReactNod
     let disposeConsentListener: (() => void) | undefined;
     let mounted = true;
 
+    // Alongside the geo lookup, not after it. No key (previews, for one) or a
+    // failed load leaves the site without analytics, and nothing to hold for it.
+    const posthog = POSTHOG_KEY ? (loading ??= loadPostHog()).catch(() => null) : Promise.resolve(null);
+
     // Bound with a timeout so a hung request (dropped connection, stalled
-    // edge function) can't leave `consentReady` stuck false forever — the
+    // edge function) can't leave the page view waiting forever — the
     // exact class of bug this hotfix exists to eliminate, just via a
     // stalled request instead of a stuck consent state. AbortSignal.timeout
     // rejects the fetch promise, which the existing `.catch` fail-closed
@@ -139,21 +145,23 @@ export default function PostHogProvider({ children }: { children: React.ReactNod
     // props bag by the time the first $pageview (or any other event) is
     // captured (D-07); then opt in when the outcome says to; then start
     // replay when the outcome says to; then fire the outcome's event, if any.
-    function applyOutcome(outcome: ReturnType<typeof deriveConsentGateOutcome>) {
+    async function applyOutcome(outcome: ReturnType<typeof deriveConsentGateOutcome>) {
       if (!outcome) return;
-      // Each posthog.* call below is individually guarded so the SDK is
-      // never touched on a deployment with no PostHog key (previews, for
-      // one) — but the gate path is still published unconditionally right
-      // after the register call, because Phase 4's ad gate (lib/ads.ts)
-      // needs the decision regardless of whether PostHog itself is active.
-      if (POSTHOG_KEY) posthog.register({ consent_gate_path: outcome.gatePath });
+      // Published first and unconditionally: Phase 4's ad gate (lib/ads.ts)
+      // needs the decision whether or not PostHog is active, and has no reason
+      // to wait for it to load.
       publishConsentGatePath(outcome.gatePath);
-      if (POSTHOG_KEY && outcome.optIn) posthog.opt_in_capturing({ captureEventName: false });
-      if (POSTHOG_KEY && outcome.startReplay) posthog.startSessionRecording();
-      if (POSTHOG_KEY && outcome.event && !capturedGatePathRef.current.has(outcome.gatePath)) {
+
+      const ph = await posthog;
+      if (!ph) return discardWaitingEvents();
+      ph.register({ consent_gate_path: outcome.gatePath });
+      if (outcome.optIn) ph.opt_in_capturing({ captureEventName: false });
+      if (outcome.startReplay) ph.startSessionRecording();
+      if (outcome.event && !capturedGatePathRef.current.has(outcome.gatePath)) {
         capturedGatePathRef.current.add(outcome.gatePath);
-        posthog.capture(outcome.event, outcome.eventProps);
+        ph.capture(outcome.event, outcome.eventProps);
       }
+      if (mounted) setClient(ph);
     }
 
     function applyDecision(isConsentRegion: boolean) {
@@ -162,23 +170,25 @@ export default function PostHogProvider({ children }: { children: React.ReactNod
       if (!isConsentRegion) {
         // Non-consent-region visitor (D-04): opt in with NO CMP dependency
         // and no __tcfapi involvement whatsoever.
-        applyOutcome(deriveConsentGateOutcome(false, null));
-        setConsentReady(true);
+        void applyOutcome(deriveConsentGateOutcome(false, null));
         return;
       }
+
+      // What this visitor did before choosing is not ours to send, whatever
+      // they choose.
+      discardWaitingEvents();
 
       // Consent-region visitor (D-05): keep the existing TCF flow exactly as
       // it is today. deriveConsentGateOutcome (lib/consent.ts) now decides
       // which SDK calls fire; this callback only executes the result via the
       // single executor above.
       disposeConsentListener = startConsentListener((action: ConsentAction) => {
-        applyOutcome(deriveConsentGateOutcome(true, action));
+        void applyOutcome(deriveConsentGateOutcome(true, action));
         // consent_resolved / consent_unavailable on the reject and timeout
         // paths are dropped by the SDK while the visitor is opted out — that
         // is accepted (D-07); the observability for that gap is the
         // server-side geo_header_missing log plus the Vercel-Analytics-
         // versus-PostHog ratio recorded in the OPS-01 gate.
-        setConsentReady(true);
       });
     }
 
@@ -189,11 +199,11 @@ export default function PostHogProvider({ children }: { children: React.ReactNod
   }, []);
 
   return (
-    <PHProvider client={posthog}>
+    <>
       <Suspense fallback={null}>
-        <PostHogPageView ready={consentReady} />
+        <PostHogPageView client={client} />
       </Suspense>
       {children}
-    </PHProvider>
+    </>
   );
 }

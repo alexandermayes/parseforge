@@ -1,7 +1,7 @@
 "use client";
 
 import { Copy, Link2 } from "lucide-react";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 import { Button } from "@/components/ui/button";
 import type { AnalysisSnapshot } from "@/lib/analysis-history";
 import { percentileColor, type PerformanceGrade } from "@/lib/constants";

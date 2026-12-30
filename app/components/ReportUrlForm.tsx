@@ -10,7 +10,7 @@ import { DEMO_REPORT } from "@/lib/demo-report";
 import { buildLogsUrl } from "@/lib/game-versions";
 import { withParams } from "@/lib/report-url";
 import { cn } from "@/lib/utils";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 import DemoReportLink from "./DemoReportLink";
 
 // Shows in the empty field. A public report, so it really opens if someone types it.

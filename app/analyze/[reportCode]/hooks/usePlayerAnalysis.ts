@@ -1,7 +1,7 @@
 import type { AnalysisResult } from "@/lib/wcl-types";
 import { errorMessage, postJson } from "@/lib/api-error";
 import { buildSnapshot, getHistory, saveSnapshot, type AnalysisSnapshot } from "@/lib/analysis-history";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 import { useLatestRequest } from "./useLatestRequest";
 
 export interface PlayerAnalysis {

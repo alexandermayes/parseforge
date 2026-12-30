@@ -4,7 +4,7 @@ import type { CLAResult } from "@/lib/cla-types";
 import { errorMessage, postJson } from "@/lib/api-error";
 import type { Outcome } from "@/lib/latest-request";
 import { MAX_CLA_FIGHTS } from "@/lib/constants";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 import { useLatestRequest } from "./useLatestRequest";
 
 /**

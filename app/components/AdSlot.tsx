@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 import {
   AD_SLOTS,

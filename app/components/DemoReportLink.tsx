@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 import { Button } from "@/components/ui/button";
 import { DEMO_REPORT, demoReportPath } from "@/lib/demo-report";
 

@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 import { ExternalLink } from "lucide-react";
 import GameSlot from "@/app/components/GameSlot";
 import GuildSearchForm from "@/app/components/GuildSearchForm";

@@ -1,6 +1,6 @@
 import type { RaidOverviewResult } from "@/lib/wcl-types";
 import { errorMessage, postJson } from "@/lib/api-error";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 import { useLatestRequest } from "./useLatestRequest";
 
 export function useRaidOverview(reportCode: string, fightId: number | null, enabled: boolean) {

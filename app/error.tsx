@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 import { Button } from "@/components/ui/button";
 
 export default function ErrorPage({
