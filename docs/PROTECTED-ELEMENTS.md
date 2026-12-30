@@ -39,7 +39,7 @@ that *mounts* the slot with this id — for `tbc-audit-end` that's the page, not
 |---|---|---|---|---|
 | `tbc-audit-end` | `app/tbc-audit/page.tsx` | Last child of `<main>`, after the final `<section>` | 300×250 | 336×280 |
 | `tbc-audit-mid` | `app/tbc-audit/page.tsx` | Between the "Gear checks" section and the "Consumable, buff & talent checks" section | 300×250 | 728×90 |
-| `analyze-mid` | `app/analyze/[reportCode]/AnalyzeClient.tsx` | Last child of the report's tab block, after the tab-content blocks and above the Discord-invite/guide-links block — one mount serves all three tabs; mounted once a tab has shown its first result; closes its box on an unfilled answer | 300×250 | 728×90 |
+| `analyze-mid` | `app/analyze/[reportCode]/AnalyzeClient.tsx` | Last child of the report's tab block, after the tab-content blocks and above the Discord-invite/guide-links block — one mount serves all three tabs; mounted while the open tab shows a result, taken out while it shows an error or an empty pull; closes its box on an unfilled answer | 300×250 | 728×90 |
 | `analyze-end` | `app/analyze/[reportCode]/AnalyzeClient.tsx` | Last child of `<main>`, after the guide-links block — mounted only once a report with boss pulls has loaded, never on the error, loading or "no boss pulls" screens | 300×250 | 336×280 |
 
 1. A slot may only appear in the owner file its row names above — `checkAdSlotOwner` fails if that
@@ -68,6 +68,12 @@ that *mounts* the slot with this id — for `tbc-audit-end` that's the page, not
    tabs' content lives in three separate components — one mount cannot sit inside all of them, and a
    mount per tab would be torn down and request a new ad on every tab, pull and raider change. This
    is a human review rule, like the second half of rule 2.
+5. No slot shows under an error, loading or empty screen — AdSense allows no ads there.
+   `analyze-end` mounts only once a report with boss pulls has loaded. `analyze-mid` mounts with a
+   tab's first result and is taken out whenever the open tab shows an error, a raider who wasn't in
+   the pull, or a pull with no players; it comes back, as a new ad request, with the next result.
+   While another pull loads after a result it stays, so it isn't requested again on every pull.
+   `nextMidAdShown` in `lib/ads.ts` holds that rule and `lib/ads.test.ts` tests it.
 
 ## Route and URL contracts
 

@@ -7,6 +7,8 @@ import {
   isTerminalRefusal,
   adsConfigured,
   normalizeRoute,
+  nextMidAdShown,
+  type ReportTabShowing,
 } from "./ads";
 
 // Deliberately imported from consent.ts, not re-implemented here: this test
@@ -192,6 +194,35 @@ describe("AD_SLOTS", () => {
       .filter(([, spec]) => spec.collapseUnfilled)
       .map(([slotId]) => slotId);
     expect(closing).toEqual(["analyze-mid"]);
+  });
+});
+
+describe("nextMidAdShown", () => {
+  // Walks a visit through a list of tab states and returns where the ad was.
+  const walk = (states: ReportTabShowing[]) => {
+    let shown = false;
+    return states.map((s) => (shown = nextMidAdShown(shown, s)));
+  };
+
+  it("stays out until the first result, then comes in", () => {
+    expect(walk(["loading", "loading", "result"])).toEqual([false, false, true]);
+  });
+
+  it("stays in while later pulls load, so it isn't asked for again", () => {
+    expect(walk(["result", "loading", "result", "loading", "result"])).toEqual([true, true, true, true, true]);
+  });
+
+  it("goes when the tab shows an error or an empty pull, even straight after a result", () => {
+    expect(walk(["result", "nothing"])).toEqual([true, false]);
+    expect(walk(["result", "loading", "nothing"])).toEqual([true, true, false]);
+  });
+
+  it("stays out after a failure while the next pull loads, and comes back with its result", () => {
+    expect(walk(["result", "nothing", "loading", "loading", "result"])).toEqual([true, false, false, false, true]);
+  });
+
+  it("never comes in when the first thing the tab shows is a failure", () => {
+    expect(walk(["loading", "nothing", "loading", "nothing"])).toEqual([false, false, false, false]);
   });
 });
 

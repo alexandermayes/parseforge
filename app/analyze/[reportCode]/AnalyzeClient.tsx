@@ -34,6 +34,7 @@ import { defaultFightId, lastFightId, type ReportTab } from "@/lib/report-url";
 import type { ReportMeta } from "@/lib/wcl-types";
 import { buildReportShareUrl, parseShareRef } from "@/lib/share-links";
 import { buildLogsUrl, getGameVersion } from "@/lib/game-versions";
+import { nextMidAdShown, type ReportTabShowing } from "@/lib/ads";
 
 const GUIDES = [
   { href: "/guides/how-to-analyze-wow-classic-logs", label: "How to analyze logs" },
@@ -104,13 +105,22 @@ export default function AnalyzeClient({
   const cla = useCLA(reportCode, report, fightId, tab === "cla");
   const active = tab === "raid" ? raid : tab === "cla" ? cla : source === null ? raid : player;
 
-  // The ad under the tab body waits for the first answer on any tab, then
-  // stays for the rest of the visit. Before that the tab body can be one line
-  // tall, which would put the ad box straight under the pickers, and the
-  // answer would then shove it down the page. It never goes back to false:
-  // taking the box out again would ask for a new ad each time a pull loads.
-  const [answered, setAnswered] = useState(false);
-  if (!answered && active.data) setAnswered(true);
+  // The ad under the tab body (analyze-mid) waits for a result: before one the
+  // tab body can be one line tall, which would put the box straight under the
+  // pickers. It stays while later pulls load, so it isn't asked for again on
+  // every pull, and goes while the tab shows an error or an empty pull, where
+  // AdSense allows no ads (see nextMidAdShown).
+  const tabShowing: ReportTabShowing =
+    (!!active.error && !active.loading) || (tab === "player" && source !== null && raiderAbsent)
+      ? "nothing"
+      : active.data
+        ? active === raid && raid.data?.players.length === 0
+          ? "nothing"
+          : "result"
+        : "loading";
+  const [midAd, setMidAd] = useState(false);
+  const midAdNext = nextMidAdShown(midAd, tabShowing);
+  if (midAdNext !== midAd) setMidAd(midAdNext);
 
   // Kept here so the roster stays sorted the same way from pull to pull.
   const [rosterSort, setRosterSort] = useState(DEFAULT_ROSTER_SORT);
@@ -517,7 +527,7 @@ export default function AnalyzeClient({
               the Discord invite and guide links below it move. It can't go
               right under each tab's first block without being mounted again,
               and asking for another ad, on every tab, pull and raider change. */}
-          {answered && <AdSlot id="analyze-mid" />}
+          {midAd && <AdSlot id="analyze-mid" />}
         </Tabs>
       )}
 
