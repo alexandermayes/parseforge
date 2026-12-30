@@ -266,6 +266,54 @@ export const RAID_COMBATANT_INFO_QUERY = `
   }
 `;
 
+// ─── Raid Prep Queries ───────────────────────────────────────────────
+
+// Everyone's gear and buffs at the start of every pull asked about, with who
+// they are. 1000 events is 40 pulls of a 25-player raid, so a night of raiding
+// is one request.
+export const RAID_PREP_QUERY = `
+  query RaidPrep($code: String!, $fightIDs: [Int!]!) {
+    reportData {
+      report(code: $code) {
+        playerDetails(fightIDs: $fightIDs)
+        zone { id name expansion { id } }
+        masterData { gameVersion }
+        fights(fightIDs: $fightIDs) {
+          id
+          encounterID
+        }
+        combatantInfo: events(
+          fightIDs: $fightIDs
+          dataType: CombatantInfo
+          limit: 1000
+        ) {
+          data
+          nextPageTimestamp
+        }
+      }
+    }
+  }
+`;
+
+// The rest of the same events, for a log too long for one page.
+export const RAID_PREP_PAGE_QUERY = `
+  query RaidPrepPage($code: String!, $fightIDs: [Int!]!, $startTime: Float!) {
+    reportData {
+      report(code: $code) {
+        combatantInfo: events(
+          fightIDs: $fightIDs
+          dataType: CombatantInfo
+          startTime: $startTime
+          limit: 1000
+        ) {
+          data
+          nextPageTimestamp
+        }
+      }
+    }
+  }
+`;
+
 // ─── Timeline Queries ─────────────────────────────────────────────────
 
 // First page of a player's cast timeline plus everything else the timeline
