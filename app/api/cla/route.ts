@@ -1,10 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { wclQuery } from "@/lib/wcl-client";
-import {
-  REPORT_META_QUERY,
-  RAID_COMBATANT_INFO_QUERY,
-  buildCLABuffUptimeQuery,
-} from "@/lib/wcl-queries";
+import { RAID_COMBATANT_INFO_QUERY, buildCLABuffUptimeQuery } from "@/lib/wcl-queries";
 import { buildCLAResult, type CLAEngineInput } from "@/lib/cla-engine";
 import { MAX_CLA_FIGHTS } from "@/lib/constants";
 import { reportGameVersion } from "@/lib/game-versions";
@@ -12,23 +7,18 @@ import { flattenPlayerDetails } from "@/lib/wcl-helpers";
 import { mapPool } from "@/lib/async-pool";
 import { cachedApiHandler, parseBody, isValidReportCode, badRequest } from "@/lib/api-utils";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { loadReport } from "@/lib/report-meta";
+import { savedWclQuery } from "@/lib/saved-query";
 import type { CLAFightMeta } from "@/lib/cla-types";
 import type {
   WCLPlayerDetails,
   WCLCombatantInfoEvent,
   WCLFight,
-  WCLReportData,
   WCLBuffEntry,
 } from "@/lib/wcl-types";
 
 const BATCH_SIZE = 12; // max players per buff query
 const FIGHT_CONCURRENCY = 3; // max fights fetched at once (caps WCL fan-out)
-
-interface ReportMetaResponse {
-  reportData: {
-    report: WCLReportData;
-  };
-}
 
 interface CombatantInfoResponse {
   reportData: {
@@ -78,12 +68,9 @@ export async function POST(request: NextRequest) {
   // Sort a copy numerically — sort() is in-place and lexicographic, which would
   // mutate the caller's array and order [2,10] as "10,2".
   const cacheFightIds = [...uniqueFightIds].sort((a, b) => a - b);
-  return cachedApiHandler(`cla-${reportCode}-${cacheFightIds.join(",")}`, async () => {
+  return cachedApiHandler(request, `cla-${reportCode}-${cacheFightIds.join(",")}`, async () => {
     // Step 1: Fetch report metadata (fights + players)
-    const metaData = await wclQuery<ReportMetaResponse>(REPORT_META_QUERY, {
-      code: reportCode,
-    });
-    const report = metaData.reportData.report;
+    const { report, settled } = await loadReport(reportCode);
 
     // Filter to requested fights (deduped + capped set)
     const selectedFights = report.fights.filter((f) => uniqueFightIds.includes(f.id));
@@ -130,9 +117,10 @@ export async function POST(request: NextRequest) {
     `;
 
     // Fetch player details using all fight IDs
-    const playerDetailsPromise = wclQuery<PlayerDetailsResponse>(
+    const playerDetailsPromise = savedWclQuery<PlayerDetailsResponse>(
       playerDetailsQuery,
-      { code: reportCode, fightIDs: uniqueFightIds }
+      { code: reportCode, fightIDs: cacheFightIds },
+      { settled },
     );
 
     // Per-fight: buff queries (batched) + combatant info. Capped at
@@ -147,17 +135,12 @@ export async function POST(request: NextRequest) {
         batches.push(sourceIds.slice(i, i + BATCH_SIZE));
       }
 
+      const pull = { code: reportCode, fightIDs: [fight.id] };
       const buffPromises = batches.map((batch) =>
-        wclQuery<BuffBatchResponse>(buildCLABuffUptimeQuery(batch), {
-          code: reportCode,
-          fightIDs: [fight.id],
-        })
+        savedWclQuery<BuffBatchResponse>(buildCLABuffUptimeQuery(batch), pull, { settled })
       );
 
-      const combatantPromise = wclQuery<CombatantInfoResponse>(
-        RAID_COMBATANT_INFO_QUERY,
-        { code: reportCode, fightIDs: [fight.id] }
-      );
+      const combatantPromise = savedWclQuery<CombatantInfoResponse>(RAID_COMBATANT_INFO_QUERY, pull, { settled });
 
       const [buffResults, combatantResult] = await Promise.all([
         Promise.all(buffPromises),

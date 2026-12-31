@@ -32,6 +32,8 @@ export interface WCLReportData {
   endTime: number;
   /** Null on reports with no ranked zone, e.g. dungeon-only logs. */
   zone: { id: number; name: string; expansion?: { id: number } } | null;
+  /** The guild it was logged for. Null for a personal log. */
+  guild?: { name: string; server: { slug: string; region: { compactName: string } } } | null;
   fights: WCLFight[];
   masterData: {
     gameVersion?: number;
@@ -66,6 +68,8 @@ export interface WCLTalent {
 export interface WCLCombatantInfoEvent {
   timestamp: number;
   type: string;
+  /** The pull it was recorded on. */
+  fight?: number;
   sourceID: number;
   gear: Array<{
     id: number;
@@ -611,6 +615,8 @@ export interface ReportMeta {
   zone: string;
   /** Which game the report is from (lib/game-versions.ts). */
   gameVersion: GameVersionId;
+  /** The guild it was logged for, and its page on ParseForge. */
+  guild?: { name: string; path: string };
   fights: Array<{
     id: number;
     name: string;

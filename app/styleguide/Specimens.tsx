@@ -4,17 +4,56 @@ import { useState, type ReactNode } from "react";
 import { Link2, RotateCcw } from "lucide-react";
 import ComparisonBar from "@/app/components/ComparisonBar";
 import CopyButton from "@/app/components/CopyButton";
+import GameSlot from "@/app/components/GameSlot";
 import GradeStamp from "@/app/components/GradeStamp";
 import Hint from "@/app/components/Hint";
 import LoadError from "@/app/components/LoadError";
 import LoadingStatus from "@/app/components/LoadingStatus";
+import RollingStat from "@/app/components/RollingStat";
 import Stage from "@/app/components/Stage";
 import StatHero from "@/app/components/StatHero";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ApiError } from "@/lib/api-error";
+import { ART } from "@/lib/game-art";
 
 const STRIKES = [43, 57, 84, 33, 6];
+
+const SECTIONS = [
+  { value: "damage", label: "Damage", says: "439 DPS, and where it came from." },
+  { value: "gear", label: "Gear", says: "Three slots without an enchant." },
+  { value: "talents", label: "Talents", says: "The closest top build, tree by tree." },
+  { value: "buffs", label: "Buffs", says: "What top players had up and you didn't." },
+  { value: "casts", label: "Casts", says: "45.9 casts a minute." },
+] as const;
+
+/** The sections of a raider's report. Opening one is the Switch in the motion table. */
+export function SectionBar() {
+  return (
+    <Tabs defaultValue="damage">
+      <TabsList variant="bar" aria-label="Example sections" className="max-w-2xl">
+        {SECTIONS.map(({ value, label }) => (
+          <TabsTrigger key={value} value={value}>
+            <GameSlot icon={ART[value]} />
+            {label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      {SECTIONS.map(({ value, says }) => (
+        <TabsContent key={value} value={value} className="animate-switch">
+          {says}
+        </TabsContent>
+      ))}
+    </Tabs>
+  );
+}
+
+// The example pull's Hunter and Priest, as if somebody went from one to the other.
+const TICK = [
+  { value: 439, unit: "DPS" },
+  { value: 671, unit: "HPS" },
+];
 
 function Moment({ name, rule, children }: { name: string; rule: string; children: ReactNode }) {
   return (
@@ -60,6 +99,11 @@ export function MotionSpecimens() {
                 </li>
               ))}
             </ul>
+          </Moment>
+          <Moment name="Tick" rule="The number rolls when the raider changes, and never the first time.">
+            <Stage aria-label="Tick">
+              <RollingStat {...TICK[run % 2]} from={run === 0 ? null : TICK[(run + 1) % 2].value} />
+            </Stage>
           </Moment>
           <Moment name="Press" rule="Color on hover, and a little give when pressed.">
             <Button className="press">Press and hold</Button>

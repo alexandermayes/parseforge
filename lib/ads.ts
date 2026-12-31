@@ -35,6 +35,14 @@ export interface AdSlotSpec {
    * case where collapsing a refused slot to nothing shifts no content.
    */
   collapsible: boolean;
+  /**
+   * True for a slot whose box closes once AdSense answers
+   * `data-ad-status="unfilled"`. Only for a slot with no page content below
+   * it that a reader could be in the middle of: closing the box moves
+   * everything under it up by the box's height. Separate from `collapsible`,
+   * which is about a visitor refusing ads, not about an empty answer.
+   */
+  collapseUnfilled: boolean;
 }
 
 /** Placeholder unit id. `adsConfigured` treats this as "not yet wired". */
@@ -48,6 +56,7 @@ export const AD_SLOTS: Record<AdSlotId, AdSlotSpec> = {
     boxClass: "w-[300px] h-[250px] md:w-[336px] md:h-[280px] max-w-full",
     unit: "7875533232",
     collapsible: true,
+    collapseUnfilled: false,
   },
   "tbc-audit-mid": {
     route: "/tbc-audit",
@@ -56,6 +65,7 @@ export const AD_SLOTS: Record<AdSlotId, AdSlotSpec> = {
     boxClass: "w-[300px] h-[250px] md:w-[728px] md:h-[90px] max-w-full",
     unit: "8721711041",
     collapsible: false,
+    collapseUnfilled: false,
   },
   "analyze-mid": {
     route: "/analyze/[reportCode]",
@@ -64,6 +74,7 @@ export const AD_SLOTS: Record<AdSlotId, AdSlotSpec> = {
     boxClass: "w-[300px] h-[250px] md:w-[728px] md:h-[90px] max-w-full",
     unit: "7746259468",
     collapsible: false,
+    collapseUnfilled: true,
   },
   "analyze-end": {
     route: "/analyze/[reportCode]",
@@ -72,6 +83,7 @@ export const AD_SLOTS: Record<AdSlotId, AdSlotSpec> = {
     boxClass: "w-[300px] h-[250px] md:w-[336px] md:h-[280px] max-w-full",
     unit: "6900170941",
     collapsible: true,
+    collapseUnfilled: false,
   },
 };
 
@@ -134,6 +146,27 @@ export function adsEnabled(): boolean {
  */
 export function adsConfigured(slotId: AdSlotId): boolean {
   return adsEnabled() && AD_SLOTS[slotId].unit !== UNCONFIGURED_UNIT;
+}
+
+/**
+ * What the report's open tab is showing, as far as its ads care: a result,
+ * nothing (the load failed, the raider wasn't in the pull, or the pull has no
+ * players), or a load still on its way.
+ */
+export type ReportTabShowing = "result" | "nothing" | "loading";
+
+/**
+ * Whether the report page's ads (`analyze-mid` and `analyze-end`) should be
+ * on the page, given whether they were a render ago. They come in with a result
+ * and go whenever the tab shows nothing: AdSense allows no ads on error or
+ * empty screens. While a load is on its way they stay as they were, so moving
+ * between pulls that all load doesn't take the boxes out and ask for new ads
+ * each time, and a pull that failed keeps them out until a result arrives.
+ */
+export function nextReportAdsShown(wasShown: boolean, showing: ReportTabShowing): boolean {
+  if (showing === "result") return true;
+  if (showing === "nothing") return false;
+  return wasShown;
 }
 
 const ANALYZE_ROUTE_RE = /^\/analyze\/[^/?]+/;

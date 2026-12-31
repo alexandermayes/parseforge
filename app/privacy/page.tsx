@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import LegalPage, { LegalSection } from "@/app/components/LegalPage";
 import { pageMetadata } from "@/lib/page-metadata";
+import { patreonUrl, supporterTierOn } from "@/lib/supporter-config";
 
 export const metadata = pageMetadata({
   title: "Privacy Policy",
@@ -9,6 +10,10 @@ export const metadata = pageMetadata({
   path: "/privacy",
 });
 
+// What this page says about signing in and paying is only there once the site offers it.
+const SIGN_IN = supporterTierOn();
+const PATREON = patreonUrl() !== "";
+
 function Code({ children }: { children: ReactNode }) {
   return <code className="rounded bg-surface-2 px-1.5 py-0.5 text-sm break-all">{children}</code>;
 }
@@ -16,14 +21,23 @@ function Code({ children }: { children: ReactNode }) {
 const THIRD_PARTIES: { name: string; does: ReactNode }[] = [
   {
     name: "Warcraft Logs (RPGLogs)",
-    does: "The source of the report data you paste a link to. We query their API on your behalf.",
+    does: (
+      <>
+        The source of the report data you paste a link to. We query their API on your behalf. Boss icons load from{" "}
+        <Code>assets.rpglogs.com</Code>, so your browser makes requests directly to their servers on pages that show
+        them.
+      </>
+    ),
   },
   {
     name: "Google",
     does: "Provides our consent management dialog and serves the AdSense display ads on the report-analysis and raid-audit pages.",
   },
   { name: "PostHog", does: "Product analytics, described above." },
-  { name: "Vercel", does: "Hosts the site and provides traffic and performance analytics." },
+  {
+    name: "Vercel",
+    does: "Hosts the site, holds the cached report data, and provides traffic and performance analytics.",
+  },
   { name: "Upstash", does: "Provides the Redis cache that temporarily holds report data." },
   {
     name: "Wowhead",
@@ -34,6 +48,12 @@ const THIRD_PARTIES: { name: string; does: ReactNode }[] = [
       </>
     ),
   },
+  ...(SIGN_IN
+    ? [{ name: "Discord", does: "Signs supporters in and tells us who holds the Supporter role, described above." }]
+    : []),
+  ...(PATREON
+    ? [{ name: "Patreon", does: "Takes payments from supporters on its own site, under its own privacy policy." }]
+    : []),
 ];
 
 export default function PrivacyPolicyPage() {
@@ -42,7 +62,7 @@ export default function PrivacyPolicyPage() {
       title="Privacy Policy"
       icon="ability_stealth"
       path="/privacy"
-      updated="2026-12-19"
+      updated="2026-12-30"
       intro="ParseForge is a small, free tool. This page explains in plain language what data we process, why, and what choices you have."
       related={{ href: "/terms", label: "Terms of Service", icon: "inv_scroll_11" }}
     >
@@ -61,23 +81,50 @@ export default function PrivacyPolicyPage() {
         <p>
           When you paste a Warcraft Logs report URL, ParseForge fetches the public report data from Warcraft Logs&apos;
           API on your behalf and analyzes it. We cache that data, and the analysis we compute from it, on our servers
-          (via Upstash Redis) so that the same report loads quickly the next time. Each cached result typically expires
-          after roughly 5&ndash;10 minutes.
+          (at Vercel and Upstash) so that the same report loads quickly the next time and we don&apos;t ask Warcraft
+          Logs for it twice.
+        </p>
+        <p>
+          While a log may still be recording, we use a cached copy for about 10 minutes, or for up to an hour if Warcraft
+          Logs isn&apos;t answering. Once the log is finished, we keep the copy for about a day, and replace it the next
+          time someone opens the report after that. A log you make private or delete on Warcraft Logs can stay visible
+          here until its copy is replaced.
         </p>
         <p>
           If a report is public, its code is also kept in a short list (internally called <Code>pf:recent_reports</Code>
           ) that we use to build our sitemap and power the &quot;recent reports&quot; links on the homepage. We never
           store private report data this way.
         </p>
-        <p>
-          ParseForge has no user accounts. There is no login, no password, and no payment processing anywhere on the
-          site. We don&apos;t collect or store that kind of data because we don&apos;t have anywhere to put it.
-        </p>
+        {SIGN_IN ? (
+          <>
+            <p>
+              You don&apos;t need an account to use ParseForge, and it has no passwords. Supporters can sign in with
+              Discord. Discord then sends us your profile, without your email address, and we keep two things from it:
+              your user id and your name. We also ask Discord whether you hold the Supporter role in the ParseForge
+              server.
+            </p>
+            <p>
+              That is stored in a signed cookie in your browser, not in a database of ours. The cookie lasts up to 30
+              days after your last visit, and signing out deletes it. While you use the site, your Discord user id also
+              counts your requests against our rate limits, in a counter that expires within minutes.
+            </p>
+          </>
+        ) : (
+          <p>
+            ParseForge has no user accounts. There is no login, no password, and no payment processing anywhere on the
+            site. We don&apos;t collect or store that kind of data because we don&apos;t have anywhere to put it.
+          </p>
+        )}
+        {PATREON && (
+          <p>
+            Payments from supporters happen on Patreon. ParseForge never sees your card or bank details.
+          </p>
+        )}
         <p>
           The report data shown on the site (player names, gear, buffs, parses, and rankings) comes from the public
           Warcraft Logs API and belongs to Warcraft Logs and the report&apos;s uploader. ParseForge only fetches a
-          report when you paste its link. That data is cached briefly, as described above, and shown back to you. It is
-          not resold or repackaged. The report-analysis pages and the raid-audit page, which display it, also carry the
+          report when you paste its link. That data is cached, as described above, and shown back to you. It is not
+          resold or repackaged. The report-analysis pages and the raid-audit page, which display it, also carry the
           advertising described below.
         </p>
       </LegalSection>
@@ -110,6 +157,7 @@ export default function PrivacyPolicyPage() {
           We use Google Privacy &amp; Messaging as our consent management platform, implementing the IAB Transparency
           &amp; Consent Framework (TCF) v2.2. Google AdSense serves display ads on the report-analysis pages
           (parseforge.gg/analyze/&hellip;) and the raid-audit page (parseforge.gg/tbc-audit). No other page carries ads.
+          {SIGN_IN && " Signed-in supporters don't get ads, and the ad script isn't loaded for them."}
         </p>
         <p>
           The ad script can see the page URL and the general browser information any third-party script on a page

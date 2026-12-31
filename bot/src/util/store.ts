@@ -9,6 +9,7 @@
 // for exactly those strings across bot/src.)
 
 import { Redis } from "@upstash/redis";
+import { logEvent } from "./log.js";
 
 /** Every bot key starts with this prefix, never the bare Redis root. */
 export const BOT_KEY_PREFIX = "pf:bot:";
@@ -223,6 +224,22 @@ export function createStore(kv: KvClient): BotStore {
       await kv.del(botKey("feedback", "claim", messageId));
     },
   };
+}
+
+export type StoreResult<T> = { ok: true; value: T } | { ok: false };
+
+/**
+ * Runs one storage call and reports a failure instead of throwing it. Upstash
+ * refuses every request once its monthly quota is spent, and feedback has to
+ * keep filing when it does.
+ */
+export async function tryStore<T>(stage: string, call: () => Promise<T>): Promise<StoreResult<T>> {
+  try {
+    return { ok: true, value: await call() };
+  } catch {
+    logEvent("feedback_store_error", { stage });
+    return { ok: false };
+  }
 }
 
 let cachedClient: Redis | null | undefined;

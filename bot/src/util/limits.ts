@@ -27,6 +27,7 @@ const ANALYSIS_CAP_MESSAGE =
   "ParseForge's Discord has used today's /analyze and /raid limit. Try again tomorrow, open the report at https://parseforge.gg, or ask in #log-review.";
 const HELP_CAP_MESSAGE =
   "That's today's /help limit for the server. Try again tomorrow, or ask in #log-review.";
+
 /** Maps a slash-command name to its spend-guard bucket: analyze/raid share "analysis", help gets its own. */
 function bucketForCommand(command: string): CommandBucket {
   return command === "help" ? "help" : "analysis";
@@ -56,6 +57,8 @@ export function utcDayKey(now: Date): string {
 export interface CheckCommandAllowedInput {
   command: string;
   userId: string;
+  /** The analysis cap doesn't apply to them, and their commands don't use it up. */
+  supporter?: boolean;
   now: Date;
 }
 
@@ -123,6 +126,8 @@ async function meterCommand(
     logEvent("limit_hit", { bucket, scope: "cooldown" });
     return { ok: false, reason: "cooldown", message: COOLDOWN_MESSAGE };
   }
+
+  if (input.supporter && bucket === "analysis") return { ok: true };
 
   const dayKey = utcDayKey(input.now);
   const count = await meter.incrementWithExpiry(["cap", bucket, dayKey], DAILY_CAP_TTL_SECONDS);

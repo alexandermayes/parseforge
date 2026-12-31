@@ -1,31 +1,31 @@
+import { ART } from "./game-art";
 import { getGameVersion, type GameVersionId } from "./game-versions";
 import type { AnalysisResult, ImprovementSuggestion } from "./wcl-types";
 
-/** The sections of a raider's analysis, in the order they are shown. */
-export const PLAYER_SECTIONS = [
-  "dps",
-  "abilities",
-  "gear",
-  "talents",
-  "buffs",
-  "casts",
-  "timeline",
-] as const;
+/**
+ * What a link can open under a raider's result, in the order it is shown. The
+ * timeline sits under the casts and is the one part fetched on request, so it
+ * has a name of its own. Older links also say "dps" or "abilities", which are
+ * both in the first one now.
+ */
+export const PLAYER_SECTIONS = ["damage", "gear", "talents", "buffs", "casts", "timeline"] as const;
 export type PlayerSection = (typeof PLAYER_SECTIONS)[number];
 
 export interface NextAction {
   title: string;
   /** Empty when the title says it all. */
   detail: string;
+  /** The game icon for what it is about. */
+  icon: string;
   /** Where the numbers behind it are. */
   section: PlayerSection;
   linkLabel: string;
 }
 
 const SECTION_FOR: Record<ImprovementSuggestion["category"], { section: PlayerSection; linkLabel: string }> = {
-  dps: { section: "dps", linkLabel: "View DPS" },
-  hps: { section: "dps", linkLabel: "View HPS" },
-  healing: { section: "dps", linkLabel: "View healing" },
+  dps: { section: "damage", linkLabel: "View damage" },
+  hps: { section: "damage", linkLabel: "View healing" },
+  healing: { section: "damage", linkLabel: "View healing" },
   gear: { section: "gear", linkLabel: "View gear" },
   consumables: { section: "buffs", linkLabel: "View buffs" },
   casts: { section: "casts", linkLabel: "View casts" },
@@ -81,6 +81,21 @@ export function fixTitle({ category, title }: ImprovementSuggestion, gameVersion
   return title;
 }
 
+function fixIcon({ category, title }: ImprovementSuggestion): string {
+  switch (category) {
+    case "consumables":
+      return /food/i.test(title) ? ART.food : /weapon/i.test(title) ? ART.weapon : ART.flask;
+    case "gear":
+      return ART.enchants;
+    case "casts":
+      return ART.casts;
+    case "dps":
+      return ART.damage;
+    default:
+      return ART.healing;
+  }
+}
+
 /** A suggestion as an instruction, with this raider's own numbers where there are some. */
 export function describeFix(
   suggestion: ImprovementSuggestion,
@@ -89,6 +104,7 @@ export function describeFix(
   const fix = {
     title: fixTitle(suggestion, gameVersion),
     detail: suggestion.description,
+    icon: fixIcon(suggestion),
     ...evidenceFor(suggestion),
   };
 

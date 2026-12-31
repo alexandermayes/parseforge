@@ -34,6 +34,7 @@ export default function Navbar() {
 
   const newReport = pathname !== "/" && { href: "/", label: "New report" };
   const guides = { href: "/guides", label: "Guides" };
+  const guilds = { href: "/guild", label: "Guilds" };
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background">
@@ -54,6 +55,13 @@ export default function Navbar() {
               </Link>
             )}
             <GamesMenu pathname={pathname} className={item(GAME_PAGES.some(({ href }) => inSection(href)))} />
+            <Link
+              href={guilds.href}
+              aria-current={inSection(guilds.href) ? "page" : undefined}
+              className={item(inSection(guilds.href))}
+            >
+              {guilds.label}
+            </Link>
             <Link
               href={guides.href}
               aria-current={inSection(guides.href) ? "page" : undefined}
@@ -86,6 +94,11 @@ export default function Navbar() {
                   </Link>
                 </DropdownMenuItem>
               ))}
+              <DropdownMenuItem asChild className="min-h-11">
+                <Link href={guilds.href} aria-current={inSection(guilds.href) ? "page" : undefined}>
+                  {guilds.label}
+                </Link>
+              </DropdownMenuItem>
               <DropdownMenuItem asChild className="min-h-11">
                 <Link href={guides.href} aria-current={inSection(guides.href) ? "page" : undefined}>
                   {guides.label}

@@ -159,6 +159,42 @@ export async function listOpenIssues(
     }));
 }
 
+export interface DiscordIssue {
+  number: number;
+  html_url: string;
+  body: string;
+  labels: string[];
+}
+
+export const DISCORD_ISSUES_PER_PAGE = 100;
+
+/**
+ * One page of every issue the bot has filed, open or closed, newest first.
+ * Only someone with triage rights on the repo can add the `discord-source`
+ * label, so a stranger's issue can't pass for one of these.
+ */
+export async function listDiscordIssues(
+  page: number,
+  fetchImpl?: FetchLike,
+): Promise<DiscordIssue[]> {
+  const params = new URLSearchParams({
+    state: "all",
+    labels: "discord-source",
+    per_page: String(DISCORD_ISSUES_PER_PAGE),
+    page: String(page),
+  });
+  const result = (await request(`/issues?${params.toString()}`, { method: "GET" }, fetchImpl)) as
+    | RawIssue[]
+    | undefined;
+  if (!Array.isArray(result)) return [];
+  return result.map((issue) => ({
+    number: issue.number,
+    html_url: issue.html_url,
+    body: issue.body ?? "",
+    labels: labelNames(issue),
+  }));
+}
+
 /** Posts a comment on an existing issue. */
 export async function addIssueComment(
   issueNumber: number,
@@ -281,6 +317,7 @@ export interface RecentIssue {
   state: string;
   state_reason: string | null;
   labels: string[];
+  body?: string;
 }
 
 interface RawIssue {
@@ -289,7 +326,12 @@ interface RawIssue {
   state: string;
   state_reason: string | null;
   labels: Array<{ name: string } | string>;
+  body?: string | null;
   pull_request?: unknown;
+}
+
+function labelNames(issue: RawIssue): string[] {
+  return issue.labels.map((label) => (typeof label === "string" ? label : label.name));
 }
 
 /**
@@ -319,6 +361,7 @@ export async function listRecentIssues(
       html_url: issue.html_url,
       state: issue.state,
       state_reason: issue.state_reason,
-      labels: issue.labels.map((label) => (typeof label === "string" ? label : label.name)),
+      labels: labelNames(issue),
+      body: issue.body ?? "",
     }));
 }

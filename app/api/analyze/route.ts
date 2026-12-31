@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { wclQuery } from "@/lib/wcl-client";
 import { cachedApiHandler, parseBody, isValidReportCode, badRequest } from "@/lib/api-utils";
 import { checkCallerRateLimit } from "@/lib/rate-limit";
+import { loadReport } from "@/lib/report-meta";
+import { savedWclQuery } from "@/lib/saved-query";
 import {
   PLAYER_FULL_DATA_QUERY,
   PLAYER_FULL_DATA_QUERY_HEALING,
@@ -77,6 +78,10 @@ interface RankingsResponse {
   };
 }
 
+// Warcraft Logs ranks a kill some time after it is uploaded, and some kills it
+// never ranks. After this long, a missing percentile is not on its way.
+const RANKED_WITHIN_MS = 3 * 24 * 60 * 60 * 1000;
+
 export async function POST(request: NextRequest) {
   const parsed = await parseBody<AnalyzeRequest>(
     request, ["reportCode", "fightId", "sourceId"]
@@ -94,21 +99,32 @@ export async function POST(request: NextRequest) {
     return badRequest("Invalid fight or source id — expected integers.");
   }
 
-  return cachedApiHandler(`analyze-${reportCode}-${fightId}-${sourceId}`, async () => {
+  return cachedApiHandler(request, `analyze-${reportCode}-${fightId}-${sourceId}`, async () => {
     // Step 1: We need player details first to detect role, so fetch with DPS query initially
     // and re-fetch with healing query if needed
+    const { report: log, settled } = await loadReport(reportCode);
+    const pull = { code: reportCode, fightIDs: [fightId] };
+    const raider = log.masterData.actors.find((a) => a.id === sourceId);
+    const mayStillBeRanked =
+      !!log.fights.find((f) => f.id === fightId)?.kill && Date.now() - log.endTime < RANKED_WITHIN_MS;
+    // Saving a kill before it is ranked would hide its percentile for a day.
+    const complete = (data: PlayerFullDataResponse) =>
+      !mayStillBeRanked ||
+      (!!raider &&
+        findRankPercent(data.reportData.report.rankings, fightId, {
+          name: raider.name,
+          className: raider.subType,
+        }) !== null);
+
     const [playerData, metaData] = await Promise.all([
-      wclQuery<PlayerFullDataResponse>(PLAYER_FULL_DATA_QUERY, {
-        code: reportCode,
-        fightIDs: [fightId],
-        sourceID: sourceId,
-      }),
+      savedWclQuery<PlayerFullDataResponse>(
+        PLAYER_FULL_DATA_QUERY,
+        { ...pull, sourceID: sourceId },
+        { settled, complete },
+      ),
       // Which boss and which game, read from the log itself: results are cached
       // for everyone, so they must not depend on what one caller sent.
-      wclQuery<EncounterMetaResponse>(ENCOUNTER_META_QUERY, {
-        code: reportCode,
-        fightIDs: [fightId],
-      }),
+      savedWclQuery<EncounterMetaResponse>(ENCOUNTER_META_QUERY, pull, { settled }),
     ]);
 
     const report = playerData.reportData.report;
@@ -151,9 +167,10 @@ export async function POST(request: NextRequest) {
     let healerRow: HealerTableRow | undefined;
 
     if (playerRole === "healer") {
-      const healerData = await wclQuery<PlayerFullDataResponse>(
+      const healerData = await savedWclQuery<PlayerFullDataResponse>(
         PLAYER_FULL_DATA_QUERY_HEALING,
-        { code: reportCode, fightIDs: [fightId], sourceID: sourceId }
+        { ...pull, sourceID: sourceId },
+        { settled, complete },
       );
       const healReport = healerData.reportData.report;
       throughputEntries = healReport.healing?.data?.entries ?? [];
@@ -229,8 +246,9 @@ export async function POST(request: NextRequest) {
     )?.partition ?? report.rankings?.data?.[0]?.partition;
 
     let rankingsData: WCLRankingsData;
+    let hasRankings = true;
     try {
-      const rankingsResponse = await wclQuery<RankingsResponse>(
+      const rankingsResponse = await savedWclQuery<RankingsResponse>(
         ENCOUNTER_RANKINGS_QUERY,
         {
           encounterID: encounterID,
@@ -238,16 +256,22 @@ export async function POST(request: NextRequest) {
           specName: playerSpec,
           metric: playerRole === "healer" ? "hps" : "dps",
           partition: typeof fightPartition === "number" ? fightPartition : null,
-        }
+        },
+        {
+          settled: true,
+          // A boss that just opened has nobody ranked yet.
+          complete: (data) => (data.worldData.encounter?.characterRankings?.rankings?.length ?? 0) > 0,
+        },
       );
       rankingsData = rankingsResponse.worldData.encounter.characterRankings;
     } catch (err) {
       console.error("Rankings fetch error:", err);
       rankingsData = { page: 1, hasMorePages: false, count: 0, rankings: [] };
+      hasRankings = false;
     }
 
     // Step 3: Fetch top N players in parallel
-    const topPlayersData = await fetchTopPlayers(
+    const { players: topPlayersData, complete: hasTopPlayers } = await fetchTopPlayers(
       rankingsData.rankings,
       TOP_PLAYERS_TO_FETCH,
       playerRole,
@@ -315,6 +339,8 @@ export async function POST(request: NextRequest) {
       healerComparison,
     });
 
-    return result;
+    // Without its top parses this is half an answer. Saving it would hand it to
+    // the next visitor, who may be a supporter with lookups left.
+    return hasRankings && hasTopPlayers ? result : NextResponse.json(result);
   });
 }

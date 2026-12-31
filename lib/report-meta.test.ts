@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { afterEach, describe, it, expect, beforeEach, vi } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join, sep } from "node:path";
@@ -30,6 +30,7 @@ const { serverMock, kvCacheMock, discordMock, wclClientMock, headersMock, observ
       },
       kvCacheMock: {
         recordRecentReport: vi.fn<(code: string, timestamp: number) => Promise<void>>(),
+        forgetRecentReport: vi.fn<(code: string) => Promise<void>>(),
       },
       discordMock: {
         maybeAnnounceReport: vi.fn<(code: string, report: WCLReportData) => Promise<void>>(),
@@ -51,6 +52,25 @@ const { serverMock, kvCacheMock, discordMock, wclClientMock, headersMock, observ
     };
   });
 
+// Stands in for Next's cache: keeps what a loader returned, under its key, and
+// hands out an old copy while it loads a new one. A loader that throws saves
+// nothing.
+const saved = vi.hoisted(() => new Map<string, { value: unknown; at: number }>());
+vi.mock("next/cache", () => ({
+  unstable_cache:
+    (load: () => Promise<unknown>, keyParts: string[], { revalidate }: { revalidate: number }) => async () => {
+      const key = JSON.stringify(keyParts);
+      const reload = async () => {
+        const value = await load();
+        saved.set(key, { value, at: Date.now() });
+        return value;
+      };
+      const copy = saved.get(key);
+      if (!copy) return reload();
+      if (Date.now() - copy.at > revalidate * 1000) void reload().catch(() => {});
+      return copy.value;
+    },
+}));
 vi.mock("next/server", () => serverMock);
 vi.mock("@/lib/kv-cache", () => kvCacheMock);
 vi.mock("@/lib/discord-announce", () => discordMock);
@@ -58,7 +78,8 @@ vi.mock("@/lib/wcl-client", () => wclClientMock);
 vi.mock("next/headers", () => headersMock);
 vi.mock("@/lib/observability", () => observabilityMock);
 
-import { getReportMeta, mapReportMeta, announceAnalyzeRender } from "./report-meta";
+import { getReportMeta, loadReport, mapReportMeta, announceAnalyzeRender } from "./report-meta";
+import { REPORT_META_QUERY, reportMetaVariables } from "./wcl-queries";
 import { WCLError } from "@/lib/wcl-client";
 
 const CHROME_DESKTOP_UA =
@@ -115,6 +136,7 @@ function makeReport(overrides: Partial<WCLReportData> = {}): WCLReportData {
 }
 
 beforeEach(() => {
+  saved.clear();
   vi.clearAllMocks();
   headersMock.headers.mockResolvedValue(makeHeaders(CHROME_DESKTOP_UA));
 });
@@ -187,13 +209,36 @@ describe("getReportMeta", () => {
     expect(serverMock.after).not.toHaveBeenCalled();
   });
 
+  it("tells an archived log, which is gone for good, from one that failed this time", async () => {
+    wclClientMock.wclQuery.mockRejectedValueOnce(new WCLError("archived"));
+    expect((await getReportMeta("ARCHIVEDCODE1")).status).toBe("archived");
+  });
+
+  it("opens a raid without a boss kill, but takes it off the sitemap and the homepage", async () => {
+    const fights = [
+      makeFight({ id: 1, name: "Trash", encounterID: 0, kill: true }),
+      makeFight({ id: 2, name: "Test Boss", encounterID: 100, kill: false }),
+    ];
+    wclClientMock.wclQuery.mockResolvedValueOnce({ reportData: { report: makeReport({ fights }) } });
+
+    const result = await getReportMeta("WIPESONLY0001");
+
+    expect(result.status).toBe("ok");
+    expect(kvCacheMock.recordRecentReport).not.toHaveBeenCalled();
+    expect(kvCacheMock.forgetRecentReport).toHaveBeenCalledExactlyOnceWith("WIPESONLY0001");
+  });
+
   it("opens an anonymous report but never lists it in the sitemap or on the homepage", async () => {
     wclClientMock.wclQuery.mockResolvedValueOnce({ reportData: { report: makeReport() } });
 
     const result = await getReportMeta("a:VALIDCODE0001");
 
     expect(result.status).toBe("ok");
-    expect(wclClientMock.wclQuery).toHaveBeenLastCalledWith(expect.anything(), { code: "a:VALIDCODE0001" });
+    // It isn't asked whose guild it was: an anonymous log hides who raided.
+    expect(wclClientMock.wclQuery).toHaveBeenLastCalledWith(expect.anything(), {
+      code: "a:VALIDCODE0001",
+      withGuild: false,
+    });
     expect(kvCacheMock.recordRecentReport).not.toHaveBeenCalled();
   });
 
@@ -202,6 +247,130 @@ describe("getReportMeta", () => {
 
     expect(result.status).toBe("not_found");
     expect(wclClientMock.wclQuery).not.toHaveBeenCalled();
+  });
+});
+
+describe("getReportMeta between requests", () => {
+  const NOW = Date.UTC(2026, 11, 20, 12);
+  const HOUR = 60 * 60 * 1000;
+  const CODE = "CRAWLEDCODE01";
+  const logEnded = (msAgo: number) => makeReport({ endTime: NOW - msAgo });
+  const warcraftLogsHas = (report: WCLReportData | null) =>
+    wclClientMock.wclQuery.mockResolvedValueOnce({ reportData: { report } });
+  const warcraftLogsRefuses = (kind: string) => wclClientMock.wclQuery.mockRejectedValueOnce(new WCLError(kind as never));
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    wclClientMock.wclQuery.mockReset();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** One visitor, then another an hour later. */
+  async function visitTwice() {
+    const first = await getReportMeta(CODE);
+    vi.setSystemTime(NOW + HOUR);
+    return [first.status, (await getReportMeta(CODE)).status];
+  }
+
+  it("asks Warcraft Logs once for a finished log, so a crawl can't spend the quota", async () => {
+    warcraftLogsHas(logEnded(48 * HOUR));
+    expect(await visitTwice()).toEqual(["ok", "ok"]);
+    expect(wclClientMock.wclQuery).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks again for a log that may still be recording, so new pulls show up", async () => {
+    warcraftLogsHas(logEnded(0));
+    await getReportMeta(CODE);
+    vi.setSystemTime(NOW + HOUR);
+    warcraftLogsHas(makeReport({ title: "Two more pulls", endTime: NOW + HOUR }));
+
+    const second = await getReportMeta(CODE);
+    expect(second.status === "ok" && second.meta.title).toBe("Two more pulls");
+  });
+
+  it("asks once a minute for a log that may still be recording, however many people watch it", async () => {
+    warcraftLogsHas(logEnded(0));
+    await getReportMeta(CODE);
+    vi.setSystemTime(NOW + HOUR);
+    warcraftLogsHas(logEnded(-HOUR));
+    for (let i = 0; i < 25; i++) await getReportMeta(CODE);
+    expect(wclClientMock.wclQuery).toHaveBeenCalledTimes(2);
+
+    vi.setSystemTime(NOW + HOUR + 61_000);
+    warcraftLogsHas(logEnded(-HOUR));
+    for (let i = 0; i < 25; i++) await getReportMeta(CODE);
+    expect(wclClientMock.wclQuery).toHaveBeenCalledTimes(3);
+  });
+
+  it("shows the latest copy it has while Warcraft Logs refuses, not the first one of the night", async () => {
+    warcraftLogsHas(logEnded(0));
+    await getReportMeta(CODE);
+    vi.setSystemTime(NOW + HOUR);
+    warcraftLogsHas(makeReport({ title: "Twelve pulls in", endTime: NOW + HOUR }));
+    await getReportMeta(CODE);
+
+    vi.setSystemTime(NOW + HOUR + 40 * 60_000);
+    wclClientMock.wclQuery.mockRejectedValue(new WCLError("rate_limited"));
+    const during = await getReportMeta(CODE);
+    expect(during.status === "ok" && during.meta.title).toBe("Twelve pulls in");
+  });
+
+  it("doesn't hand out an old copy once people come back to a log that went quiet", async () => {
+    warcraftLogsHas(logEnded(0));
+    await getReportMeta(CODE);
+    vi.setSystemTime(NOW + HOUR);
+    warcraftLogsHas(logEnded(-HOUR));
+    await getReportMeta(CODE);
+
+    vi.setSystemTime(NOW + 2 * HOUR);
+    wclClientMock.wclQuery.mockResolvedValue({
+      reportData: { report: makeReport({ title: "The last boss", endTime: NOW + 2 * HOUR }) },
+    });
+    const back = await getReportMeta(CODE);
+    expect(back.status === "ok" && back.meta.title).toBe("The last boss");
+  });
+
+  it("tells the API routes whether more pulls can still come", async () => {
+    warcraftLogsHas(logEnded(48 * HOUR));
+    expect(await loadReport(CODE)).toMatchObject({ settled: true });
+    warcraftLogsHas(logEnded(HOUR));
+    expect(await loadReport("RECORDINGCODE")).toMatchObject({ settled: false });
+  });
+
+  it("gives the API routes an error for a log they can't open", async () => {
+    warcraftLogsRefuses("private");
+    await expect(loadReport(CODE)).rejects.toMatchObject({ kind: "private" });
+    warcraftLogsHas(null);
+    await expect(loadReport("MISSINGCODE01")).rejects.toMatchObject({ kind: "not_found" });
+    warcraftLogsRefuses("rate_limited");
+    await expect(loadReport("REFUSEDCODE01")).rejects.toMatchObject({ kind: "rate_limited" });
+  });
+
+  it("shows the saved copy of a recent log when Warcraft Logs is over its limit", async () => {
+    warcraftLogsHas(logEnded(0));
+    warcraftLogsRefuses("rate_limited");
+    expect(await visitTwice()).toEqual(["ok", "ok"]);
+  });
+
+  it("asks again for a log that was private or missing, so fixing it works at once", async () => {
+    warcraftLogsRefuses("private");
+    warcraftLogsHas(logEnded(48 * HOUR));
+    expect(await visitTwice()).toEqual(["private", "ok"]);
+
+    saved.clear();
+    vi.setSystemTime(NOW);
+    warcraftLogsHas(null);
+    warcraftLogsHas(logEnded(48 * HOUR));
+    expect(await visitTwice()).toEqual(["not_found", "ok"]);
+  });
+
+  it("never saves a rate limit as the answer", async () => {
+    warcraftLogsRefuses("rate_limited");
+    warcraftLogsHas(logEnded(48 * HOUR));
+    expect(await visitTwice()).toEqual(["error", "ok"]);
   });
 });
 
@@ -413,5 +582,26 @@ describe("announce trigger call-site invariants (G-05-16)", () => {
     expect(headersIndex).toBeGreaterThan(connectionIndex);
     expect(classifyIndex).toBeGreaterThanOrEqual(headersIndex);
     expect(afterIndex).toBeGreaterThan(classifyIndex);
+  });
+});
+
+describe("mapReportMeta guild", () => {
+  it("asks a named log for its guild, and an anonymous one not", () => {
+    expect(reportMetaVariables("ZjKgNYxVcAqR8pGJ")).toEqual({ code: "ZjKgNYxVcAqR8pGJ", withGuild: true });
+    expect(reportMetaVariables("a:ZjKgNYxVcAqR8pGJ")).toEqual({ code: "a:ZjKgNYxVcAqR8pGJ", withGuild: false });
+    expect(REPORT_META_QUERY).toMatch(/\$withGuild: Boolean = true/);
+    expect(REPORT_META_QUERY).toMatch(/guild @include\(if: \$withGuild\)/);
+  });
+
+  it("links a guild log to its guild's page on ParseForge", () => {
+    const meta = mapReportMeta(
+      makeReport({ guild: { name: "Sage", server: { slug: "dreamscythe", region: { compactName: "US" } } } }),
+    );
+    expect(meta.guild).toEqual({ name: "Sage", path: "/guild/us/dreamscythe/Sage" });
+  });
+
+  it("says nothing of a guild for a personal log", () => {
+    expect(mapReportMeta(makeReport({ guild: null })).guild).toBeUndefined();
+    expect(mapReportMeta(makeReport()).guild).toBeUndefined();
   });
 });

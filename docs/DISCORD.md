@@ -180,11 +180,11 @@ rollback until plan 05.1-10 removes it).
 
 Railway service `parseforge-bot` (project `wholesome-stillness`), built from the unchanged
 `bot/Dockerfile` (the hardened non-root image) using `bot/railway.json`'s config-as-code:
-`DOCKERFILE` builder, `ON_FAILURE` restart policy with 10 max retries (D-06). The service predates
-this phase; plan 05.1-03 disconnected its GitHub source and cleared its Root Directory so every
-deploy is now CLI-only — `railway up --detach` run from `bot/` — and manual. Every Railway deploy
-is a production deploy and runs only after the developer's explicit go-ahead in that session, the
-same as a Vercel deploy. Never run the bot locally with the production `DISCORD_TOKEN` while the
+`DOCKERFILE` builder, `ON_FAILURE` restart policy with 10 max retries (D-06). **Every merge
+to `main` deploys the bot**, whether or not it changed anything under `bot/`: Railway builds from the
+GitHub repo (seen in its deployment history on 2026-12-30). Plan 05.1-03 had made deploys manual, with
+`railway up --detach` run from `bot/`, and that is no longer how it works. Merging a bot change is a
+production deploy, so it needs the developer's go-ahead. Never run the bot locally with the production `DISCORD_TOKEN` while the
 Railway service is up — two gateway connections on the same token double-handle every event
 (duplicate replies, duplicate feedback filings).
 
@@ -194,7 +194,7 @@ Names only — see `bot/.env.example` for the full list and never a value in thi
 `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `DISCORD_GUILD_ID`, `PARSEFORGE_API_URL`, `KV_REST_API_URL`,
 `KV_REST_API_TOKEN`, `GITHUB_TOKEN`, `GITHUB_REPO`, `FEEDBACK_CHANNEL_ID`, `OPS_CHANNEL_ID`,
 `COMMANDS_ENABLED`, and, used starting with later 05.1 plans, `ANTHROPIC_API_KEY`, `CLAUDE_MODEL`,
-`HELP_DAILY_CAP`, `ANALYSIS_DAILY_CAP`. `BOT_INTERNAL_API_KEY` (from plan 05.1-09) is the one
+`HELP_DAILY_CAP`, `ANALYSIS_DAILY_CAP`, and `SUPPORTER_ROLE_ID` (see `## Supporters`). `BOT_INTERNAL_API_KEY` (from plan 05.1-09) is the one
 secret this bot shares with Vercel — it authenticates the bot's own calls to parseforge.gg's API
 so they get their own rate-limit lane instead of sharing the bot's one Railway IP with every other
 caller (`lib/rate-limit.ts`).
@@ -214,6 +214,24 @@ caller (`lib/rate-limit.ts`).
   `@everyone`. **Opened to `@everyone` 2026-10-02** by plan 05.1-08 Task 3
   (`feedback-forum --open --execute`); the old text channel (id `1552413587094376620`) was
   archived the same day — renamed `#feedback-archive`, read-only — rather than deleted.
+
+### Filing from any channel
+
+React to any member's message in the ParseForge server and the bot files it as a GitHub issue:
+
+| Reaction | Files as | Labels |
+|---|---|---|
+| 🐛 | Bug | `bug`, `user-feedback`, `discord-source` |
+| 💡 | Feature request | `enhancement`, `user-feedback`, `discord-source` |
+
+- Only the `Developer` role ("Parse God" in Discord) can do this. Anyone else's reaction is ignored.
+- The bot replies to the flagged message with the issue link and adds ✅. When the issue closes, it
+  posts the outcome in the same channel.
+- A message with no text the bot can read (a screenshot, a sticker, a forward) is filed as
+  "Discord report in #channel" with the Discord link.
+- Each message is filed once. Adding the other emoji later changes the labels instead of filing again.
+- If filing fails, the bot replies to say so. Remove the reaction and add it again to retry.
+- The issue is public and never names the member. Messages from bots are never filed.
 
 ### Permissions
 
@@ -250,6 +268,13 @@ Every key the bot writes lives in the existing Upstash Redis under the `pf:bot:`
   `fight_pick` — `explicit`, `last_kill` or `last_pull` — recording whether the member named the
   fight or the bot chose it, never who asked).
 
+**When Redis is down** (Upstash refuses every request once its monthly quota is spent, which stopped
+all filing from about 15 to 30 December 2026), feedback still files. The bot looks for the message's
+Discord link in the `discord-source` issues on GitHub to see whether it was filed already, and the
+closure sweep rebuilds the missing record from that link later. If GitHub doesn't answer either, it
+files nothing. Two things are lost: who reported it, so the fix nudge can't name them, and that day's
+counts. The `#ops` digest says when Redis is down and when a `#feedback` post couldn't be filed.
+
 The bot never reads or writes `pf:recent_reports` or any key the sitemap pipeline or
 `usingSharedCache` gate depends on.
 
@@ -282,7 +307,8 @@ adding PostHog would mean a new dependency and a new consent surface for zero be
 measures crawled pages, which a bot has none of. Instead: one flat, low-cardinality JSON log line
 per event on Railway's own log stream, filtered by `"metric":` (the same convention as
 `lib/observability.ts`). Metric names shipped through plan 05.1-07: `feedback_filed`,
-`feedback_skipped`, `feedback_error`, `feedback_relabeled`, `closure_announced`,
+`feedback_skipped`, `feedback_error`, `feedback_relabeled`, `feedback_store_error`,
+`feedback_recovered`, `closure_announced`,
 `closure_reopened`, `closure_sweep_error`, `thread_rename_failed`, `fix_nudge_sent`, `digest_run`,
 `backfill_run`, `config_missing`, `bot_ready`, `commands_registered`, `command_run`, `limit_hit`,
 `limit_store_fallback`, `link_reply`, `role_toggle`, `claude_call`, `help_answered`, `help_deferred`,
@@ -302,6 +328,36 @@ production: a developer's forum post became name-free issue
 (`metric="feedback_filed"` at 2026-10-01T19:49:15Z), and closing it retitled the thread
 `(FIXED) …` and posted the closure reply (`metric="closure_announced"` at 2026-10-01T19:55:57Z).
 Full record: `docs/OPS-01-SHIP-GATE.md` Part 8.
+
+## Supporters
+
+People pay on Patreon, Patreon gives them a role in this server, and ParseForge goes by the role. The site keeps no list
+of who pays.
+
+| Where | What a supporter gets |
+|---|---|
+| Site | The last tenth of the hour's Warcraft Logs points (`lib/quota.ts`), no ads, and three times the request limits (`SUPPORTER_RATE_MULTIPLIER`) |
+| Bot | No daily cap on `/analyze` and `/raid`, and the same last tenth of the points. The cooldown and the `/help` cap still apply. |
+
+### Turning it on
+
+1. Make a role called `Supporter` in the server, with no permissions, below the Patreon bot's own role. It must never go
+   in `lib/discord-roles.json`: anything listed there can be picked in `#welcome` for free.
+2. On Patreon, connect the server and tie the membership to that role. Patreon then adds and removes it.
+3. In the Discord Developer Portal, make a new application for signing in. Don't reuse the bot's: its token can manage
+   roles and threads, and it doesn't need to be on Vercel. Under OAuth2, add the redirect
+   `https://parseforge.gg/api/auth/discord/callback`. Invite its bot user to the server with no permissions. It only
+   looks up a member's roles, and it can do that once it is in the server.
+4. On Vercel, set `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` and `DISCORD_BOT_TOKEN` from that application,
+   `SUPPORTER_ROLE_ID`, and `NEXT_PUBLIC_PATREON_URL`. On Railway, set `SUPPORTER_ROLE_ID`. Deploy both.
+5. Privacy and terms change by themselves when the tier is on. Set `updated` in both pages to that day.
+
+Until all five are set on Vercel, nobody can sign in and no points are held back.
+
+### How long it lasts
+
+Someone signed in is checked again when they open the site, at most once an hour. If Discord can't be reached, its last
+answer counts for a week. Changing `DISCORD_CLIENT_SECRET` signs everyone out.
 
 ## The webhook
 

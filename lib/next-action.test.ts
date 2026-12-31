@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ART } from "./game-art";
 import { isGap, nextAction } from "./next-action";
 import type { AnalysisResult, ImprovementSuggestion } from "./wcl-types";
 
@@ -66,6 +67,18 @@ describe("nextAction", () => {
   it("turns high overheal into something to do, and keeps the numbers", () => {
     const overheal = suggestion({ category: "healing", title: "High overheal", description: "45% vs 20%." });
     expect(nextAction(data([overheal]))).toMatchObject({ title: "Cut your overhealing", detail: "45% vs 20%." });
+  });
+
+  it("opens the section that has the evidence, under the picture for what is missing", () => {
+    const fixes: [Partial<ImprovementSuggestion>, string, string][] = [
+      [{ category: "consumables", title: "No food buff" }, ART.food, "buffs"],
+      [{ category: "consumables", title: "No weapon buff" }, ART.weapon, "buffs"],
+      [{ category: "casts", title: "Low active time" }, ART.casts, "casts"],
+      [{ category: "healing", title: "High overheal" }, ART.healing, "damage"],
+    ];
+    for (const [fix, icon, section] of fixes) {
+      expect(nextAction(data([suggestion(fix)]))).toMatchObject({ icon, section });
+    }
   });
 
   it("uses the engine's own words for advice it doesn't reword", () => {

@@ -2,29 +2,41 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Check, X } from "lucide-react";
 import BentoPanel from "@/app/components/BentoPanel";
+import BossIcon from "@/app/components/BossIcon";
 import { BuffsFigure, PullsFigure, TalentsFigure, WaysFigure } from "@/app/components/CheckFigures";
 import ComparisonBar from "@/app/components/ComparisonBar";
+import ComparisonRow, { COMPARISON_LIST } from "@/app/components/ComparisonRow";
 import DemoReportLink from "@/app/components/DemoReportLink";
 import ExampleStage from "@/app/components/ExampleStage";
 import FindingStage, { RaidFrames } from "@/app/components/FindingStage";
 import GameSlot from "@/app/components/GameSlot";
 import GearSlots from "@/app/components/GearSlots";
-import ForgeHammer from "@/app/components/ForgeHammer";
+import GuildSearchForm from "@/app/components/GuildSearchForm";
+import { RaidNightList, RaidNightStage } from "@/app/components/RaidNights";
+import { ForgeCoin, ForgeHammer } from "@/app/components/ForgeArt";
 import GradeStamp from "@/app/components/GradeStamp";
 import { TooltipFigure, UptimeFigure } from "@/app/components/GuideFigures";
 import HomePanels from "@/app/components/HomePanels";
+import { MissedTable } from "@/app/components/MissedBuffs";
+import PlayerStage from "@/app/components/PlayerStage";
 import PosterHeading from "@/app/components/PosterHeading";
 import ProofCapsule from "@/app/components/ProofCapsule";
+import RaidStage from "@/app/components/RaidStage";
+import RotatingHeadline from "@/app/components/RotatingHeadline";
 import Stage from "@/app/components/Stage";
 import StatHero from "@/app/components/StatHero";
+import SupporterStage from "@/app/components/SupporterStage";
 import { displayFont } from "@/app/fonts";
 import { Button } from "@/components/ui/button";
 import { CLASS_COLORS, classColor, type PerformanceGrade } from "@/lib/constants";
 import { DEMO_AUDIT } from "@/lib/demo-audit";
 import { GAME_PAGES } from "@/lib/games";
+import type { RaidNight } from "@/lib/raid-nights";
+import { DEMO_REPORT } from "@/lib/demo-report";
 import { LOG_GUIDE_ICONS } from "@/lib/guides";
+import type { RaidPrepResult } from "@/lib/raid-prep";
 import { cn, spacedName } from "@/lib/utils";
-import { ControlSpecimens, MotionSpecimens } from "./Specimens";
+import { ControlSpecimens, MotionSpecimens, SectionBar } from "./Specimens";
 
 // A working page for whoever builds the next screen, not one for search: no
 // canonical, no share card, and left out of app/sitemap.ts.
@@ -42,6 +54,31 @@ const GRADES: { grade: PerformanceGrade; from: string }[] = [
   { grade: "C", from: "25 to 49%" },
   { grade: "D", from: "Under 25%" },
 ];
+
+// Five raiders from the example report, counted over two of its pulls: 12 and 23.
+const SAMPLE_PREP: RaidPrepResult = {
+  gameVersion: "tbc",
+  pulls: 2,
+  unrecorded: [],
+  raiders: (
+    [
+      [17, "Mâyhêm", "Warrior", "Fury", "Physical", 2, 2, 2],
+      [12, "Samkin", "Hunter", "BeastMastery", "Physical", 2, 0, 2],
+      [23, "Threadonme", "Shaman", "Elemental", "Caster", 2, 1, 0],
+      [15, "Ricoshams", "Shaman", "Restoration", "Healer", 0, 1, 0],
+      [20, "Andelena", "Mage", "Arcane", "Caster", 0, 0, 0],
+    ] as const
+  ).map(([sourceId, name, className, spec, role, flask, food, weaponEnhancement]) => ({
+    sourceId,
+    name,
+    className,
+    spec,
+    role,
+    pulls: 2,
+    missed: { flask, food, weaponEnhancement },
+    totalMissed: flask + food + weaponEnhancement,
+  })),
+};
 
 const COLOURS: { title: string; rule: string; tokens: string[] }[] = [
   {
@@ -69,6 +106,19 @@ const COLOURS: { title: string; rule: string; tokens: string[] }[] = [
     rule: "The game's item colors, for Warcraft Logs' ranking only.",
     tokens: ["--tier-artifact", "--tier-legendary", "--tier-epic", "--tier-rare", "--tier-uncommon", "--tier-common"],
   },
+  {
+    title: "Item quality",
+    rule: "The frame around an item, and nothing else.",
+    tokens: ["--quality-legendary", "--quality-epic", "--quality-rare", "--quality-uncommon"],
+  },
+];
+
+// Samkin's damage on the example pull, against the top players'.
+const SHARES = [
+  { icon: "ability_whirlwind", name: "Auto Shot", you: 51.1, them: 28.8 },
+  { icon: "ability_hunter_steadyshot", name: "Steady Shot", you: 47.7, them: 17.1 },
+  { icon: "ability_hunter_quickshot", name: "Serpent Sting", you: 1.2, them: 0.2 },
+  { icon: "ability_meleedamage", name: "Raptor Strike", you: 0, them: 7.1 },
 ];
 
 const PLAIN_TYPE = [
@@ -90,6 +140,46 @@ const REWRITES = [
   {
     before: "Too many requests — please wait a moment and try again.",
     after: "Too many requests. Wait a moment and try again.",
+  },
+];
+
+// Three nights to draw the parts with: the counts are made up, so no one's name is
+// on them, and every link opens the example report.
+const SSC = { zone: "SSC / TK", title: "SSC / TK", gameVersion: "tbc", owner: "", code: DEMO_REPORT.code } as const;
+const SAMPLE_NIGHTS: RaidNight[] = [
+  {
+    startTime: 1788137880188,
+    endTime: 1788137880188 + 11_520_000,
+    others: [],
+    main: {
+      ...SSC,
+      startTime: 1788137880188,
+      endTime: 1788137880188 + 11_520_000,
+      pulls: 11,
+      kills: 7,
+      bosses: [
+        { encounterID: 100623, name: "Hydross the Unstable", kill: true, pulls: 2, bestPercent: null },
+        { encounterID: 100624, name: "The Lurker Below", kill: true, pulls: 1, bestPercent: null },
+        { encounterID: 100625, name: "Leotheras the Blind", kill: true, pulls: 3, bestPercent: null },
+        { encounterID: 100626, name: "Fathom-Lord Karathress", kill: true, pulls: 1, bestPercent: null },
+        { encounterID: 100730, name: "Al'ar", kill: true, pulls: 1, bestPercent: null },
+        { encounterID: 100731, name: "Void Reaver", kill: true, pulls: 1, bestPercent: null },
+        { encounterID: 100732, name: "High Astromancer Solarian", kill: true, pulls: 1, bestPercent: null },
+        { encounterID: 100627, name: "Morogrim Tidewalker", kill: false, pulls: 1, bestPercent: 38.4 },
+      ],
+    },
+  },
+  {
+    startTime: 1787705257101,
+    endTime: 1787705257101 + 9_900_000,
+    others: [],
+    main: { ...SSC, startTime: 1787705257101, endTime: 1787705257101 + 9_900_000, pulls: 9, kills: 6, bosses: [] },
+  },
+  {
+    startTime: 1787360519960,
+    endTime: 1787360519960 + 5_400_000,
+    others: [],
+    main: { ...SSC, startTime: 1787360519960, endTime: 1787360519960 + 5_400_000, pulls: 6, kills: 0, bosses: [] },
   },
 ];
 
@@ -145,7 +235,7 @@ export default function StyleguidePage() {
     <main className="space-y-24 py-10 sm:py-14 lg:space-y-32">
       <header className="space-y-6">
         <PosterHeading as="h1" size="poster">
-          Paste a log. Fix the pull.
+          Paste a log &amp; fix your parse.
         </PosterHeading>
         <p className="max-w-measure text-lg leading-relaxed text-muted-foreground">
           Every token and component, drawn with the real thing. Change the theme in the header to check the other one.
@@ -157,15 +247,13 @@ export default function StyleguidePage() {
         title="The stage"
         rule="One per screen, for the result the screen is about. It stays dark in both themes, lit by the raider's class."
       >
-        <Stage glow={classColor("Hunter")} aria-labelledby="stage-example">
+        <PlayerStage
+          raider={{ name: "Samkin", type: "Hunter", icon: "Hunter-BeastMastery" }}
+          fight={{ id: 23, name: "The Lurker Below", encounterID: 100624, kill: true, bossPercentage: 0, duration: 346_000 }}
+          itemLevel={120}
+        >
           <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <div className="space-y-6">
-              <div className="space-y-2">
-                <PosterHeading as="h3" id="stage-example">
-                  <span style={{ color: classColor("Hunter") }}>Samkin</span>
-                </PosterHeading>
-                <p className="text-stage-muted">Hunter, The Lurker Below, pull 3. Kill in 5:46.</p>
-              </div>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-6 sm:gap-x-10">
                 <StatHero value="439" unit="DPS" />
                 <div className="flex flex-col items-center gap-3 max-sm:w-min">
@@ -190,7 +278,14 @@ export default function StyleguidePage() {
               </div>
             </div>
           </div>
-        </Stage>
+        </PlayerStage>
+        <RaidStage
+          fight={{ name: "Hydross the Unstable", encounterID: 100623, kill: false, bossPercentage: 66.9, duration: 144_000 }}
+          facts="2 tanks, 5 healers"
+        >
+          <p className="text-stage-muted">A wipe has no light. A kill is lit in gold.</p>
+        </RaidStage>
+        <SupporterStage />
         <Stage aria-label="A long number on the stage">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-6 sm:gap-x-10">
             <StatHero value="12,345" unit="HPS" />
@@ -217,24 +312,29 @@ export default function StyleguidePage() {
       <Section
         id="opening"
         title="How home opens"
-        rule="A capsule over the poster line, the forged marks beside it, and a live result that changes by itself."
+        rule="A capsule, a poster line whose end the hammer keeps changing, and a live result that changes by itself."
       >
         <div className="flex flex-wrap items-center gap-x-10 gap-y-8">
           <ProofCapsule
             label="A proof capsule"
             items={GAME_PAGES.map(({ href, icon, label }) => ({ href, icon, text: label }))}
           />
-          <GradeStamp grade="S" decorative className="w-24 -rotate-14" />
-          <ForgeHammer className="w-24 rotate-18" />
+          <div className="forge-idle w-24">
+            <ForgeCoin />
+          </div>
+          <div className="forge-idle w-24">
+            <ForgeHammer />
+          </div>
           <span className={cn(displayFont.variable, "type-logo text-gold-from")}>ParseForge</span>
         </div>
+        <RotatingHeadline as="p" />
         <ExampleStage />
       </Section>
 
       <Section
         id="grades"
         title="Grades are struck"
-        rule="A letter in metal is ParseForge's own grade. A percentile keeps the game's item colors."
+        rule="A letter in metal is ParseForge's own grade, and each coin is better made than the one below it. A percentile keeps the game's item colors."
       >
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {GRADES.map(({ grade, from }) => (
@@ -264,9 +364,19 @@ export default function StyleguidePage() {
       </Section>
 
       <Section
+        id="guild"
+        title="A guild, night by night"
+        rule="The newest raid night is the stage, lit in gold once something died. Every night opens its busiest log, with the others beside it."
+      >
+        <GuildSearchForm />
+        <RaidNightStage night={SAMPLE_NIGHTS[0]} />
+        <RaidNightList nights={SAMPLE_NIGHTS.slice(1)} />
+      </Section>
+
+      <Section
         id="game"
         title="Straight from the game"
-        rule="Raiders know this interface by heart, so we borrow it. The art loads from Wowhead, and every item is real."
+        rule="Raiders know this interface by heart, so we borrow it. The art loads from Wowhead and Warcraft Logs, and every item is real."
       >
         <div className="grid gap-x-10 gap-y-12 lg:grid-cols-2">
           <div className="space-y-5">
@@ -285,6 +395,13 @@ export default function StyleguidePage() {
               <GameSlot icon="inv_scroll_07" size="sm" />
               <GameSlot icon="classicon_druid" count={2} />
               For a title, a section and a line of text, and a count in the corner.
+            </p>
+            <p className="flex items-center gap-3 text-sm text-muted-foreground">
+              <BossIcon id={3337} />
+              <BossIcon id={251084} />
+              <BossIcon id={100624} />
+              <BossIcon id={0} />
+              BossIcon, for a list of bosses. A skull for one nobody has drawn.
             </p>
           </div>
           <div className="space-y-5">
@@ -309,6 +426,54 @@ export default function StyleguidePage() {
             <GearSlots gameVersion="forever" newSlots={[1]} />
           </div>
         </div>
+        <div className="space-y-5">
+          <div className="space-y-1">
+            <h3 className="text-heading">Sections are an action bar</h3>
+            <p className="text-sm text-muted-foreground">
+              TabsList, variant bar. The open one is gold, and every one has its word.
+            </p>
+          </div>
+          <SectionBar />
+        </div>
+        <div className="space-y-5">
+          <div className="space-y-1">
+            <h3 className="text-heading">What a frame says</h3>
+            <p className="text-sm text-muted-foreground">
+              An item wears its quality. Grey is for what a raider doesn&apos;t have.
+            </p>
+          </div>
+          <ul className="flex flex-wrap gap-x-8 gap-y-4 text-sm">
+            {(
+              [
+                { icon: "inv_gauntlets_25", text: "Epic gloves", quality: "epic" },
+                { icon: "inv_helmet_19", text: "Rare helm", quality: "rare" },
+                { icon: "ability_warrior_battleshout", text: "No Battle Shout", dim: true },
+                { icon: "trade_blacksmithing", text: "Loading", cooldown: true },
+              ] as const
+            ).map(({ text, ...slot }) => (
+              <li key={text} className="flex items-center gap-3">
+                <GameSlot {...slot} />
+                {text}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="space-y-5">
+          <div className="space-y-1">
+            <h3 className="text-heading">A habit is a count over pulls</h3>
+            <p className="text-sm text-muted-foreground">
+              MissedBuffs. The most missed first, red from half of their pulls.
+            </p>
+          </div>
+          <MissedTable data={SAMPLE_PREP} pulls="both pulls" />
+        </div>
+        <BentoPanel as="h3" title="Share of damage">
+          <ul className={COMPARISON_LIST}>
+            {SHARES.map(({ name, you, them, icon }) => (
+              <ComparisonRow key={name} icon={icon} name={name} you={you} them={them} dim={you === 0} />
+            ))}
+          </ul>
+        </BentoPanel>
         <div className="grid gap-5 md:grid-cols-2">
           <BentoPanel as="h3" title="What counts">
             <WaysFigure

@@ -341,7 +341,7 @@ describe("feedback hardening (D-09/D-10)", () => {
 
     const result = await fileFeedback(
       { message: message as unknown as FeedbackMessage, source: "forum", labels: ["bug"] },
-      { store, createIssue: failingCreateIssue },
+      { store, createIssue: failingCreateIssue, listDiscordIssues: async () => [] },
     );
 
     expect(result).toBeNull();
@@ -412,7 +412,8 @@ describe("reaction intake, Claude titles, duplicate hints, forum Feature tag (Ta
     guild: ReturnType<typeof createFakeGuild>,
     content: string,
   ) {
-    const sentMessages: string[] = [];
+    const sentMessages: string[] = []; // loose posts in the channel
+    const replies: string[] = []; // posts attached to the flagged message
     const channel = {
       id: "log-review-channel",
       name: "log-review",
@@ -433,14 +434,18 @@ describe("reaction intake, Claude titles, duplicate hints, forum Feature tag (Ta
       async react() {
         // not exercised by these tests
       },
+      async reply(input: { content: string }) {
+        replies.push(input.content);
+        return {};
+      },
     };
-    return { message, sentMessages };
+    return { message, sentMessages, replies };
   }
 
   it("files exactly one titled, labelled issue from Zev's 🐛 reaction on a plain message", async () => {
     const store = createStore(new FakeKv());
     const guild = createFakeGuild({ [DEVELOPER_USER_ID]: true });
-    const { message, sentMessages } = createFakeLogReviewMessage(
+    const { message, sentMessages, replies } = createFakeLogReviewMessage(
       guild,
       "the healer tab shows zero HPS for everyone",
     );
@@ -474,8 +479,59 @@ describe("reaction intake, Claude titles, duplicate hints, forum Feature tag (Ta
     expect(record?.source).toBe("reaction");
     expect(record?.kind).toBe("bug");
 
-    expect(sentMessages).toHaveLength(1);
-    expect(sentMessages[0]).toContain("github.com/alexandermayes/parseforge/issues/");
+    // Attached to the flagged message, never a loose line in a busy channel.
+    expect(replies).toHaveLength(1);
+    expect(replies[0]).toContain("github.com/alexandermayes/parseforge/issues/");
+    expect(sentMessages).toHaveLength(0);
+  });
+
+  it.each([
+    { what: "nothing the bot can read", attachments: 0 },
+    { what: "only a screenshot", attachments: 1 },
+  ])("files a flagged message that has $what, titled by its channel", async ({ attachments }) => {
+    const store = createStore(new FakeKv());
+    const guild = createFakeGuild({ [DEVELOPER_USER_ID]: true });
+    const { message, replies } = createFakeLogReviewMessage(guild, "");
+    message.attachments.size = attachments;
+
+    const createdIssues: Array<{ title: string; body: string; labels: string[] }> = [];
+    const askClaude = vi.fn(async () => "should not be asked");
+    const listOpenIssues = vi.fn(async () => []);
+
+    await handleReactionAdd(
+      { emoji: { name: "💡" }, message, async fetch() {} },
+      { id: DEVELOPER_USER_ID, bot: false },
+      { store, createIssue: fakeCreateIssueFactory(createdIssues), askClaude, listOpenIssues },
+    );
+
+    expect(createdIssues).toHaveLength(1);
+    expect(createdIssues[0].title).toBe("Discord report in #log-review");
+    expect(createdIssues[0].labels).toContain("enhancement");
+    expect(createdIssues[0].body).toContain("no message text the bot could read");
+    expect(createdIssues[0].body).toContain(
+      `https://discord.com/channels/${PARSEFORGE_GUILD_ID}/log-review-channel/${message.id}`,
+    );
+    expect(createdIssues[0].body).not.toContain("reporter-xyz");
+    expect(replies).toHaveLength(1);
+
+    // Nothing to summarise and nothing to compare, so Claude is never called.
+    expect(askClaude).not.toHaveBeenCalled();
+    expect(listOpenIssues).not.toHaveBeenCalled();
+  });
+
+  it("still drops a blank message nobody flagged", async () => {
+    const store = createStore(new FakeKv());
+    const guild = createFakeGuild({});
+    const { message } = createFakeLogReviewMessage(guild, "");
+
+    const createdIssues: Array<{ title: string; body: string; labels: string[] }> = [];
+    const result = await fileFeedback(
+      { message, source: "backfill", labels: ["bug", "user-feedback", "discord-source"] },
+      { store, createIssue: fakeCreateIssueFactory(createdIssues) },
+    );
+
+    expect(result).toBeNull();
+    expect(createdIssues).toHaveLength(0);
   });
 
   it("a second 🐛 reaction files nothing; a 💡 reaction afterwards relabels to feature and files nothing", async () => {
@@ -630,7 +686,7 @@ describe("reaction intake, Claude titles, duplicate hints, forum Feature tag (Ta
   it("adds a duplicate-hint reply and posts one GitHub comment when the duplicate check names #7", async () => {
     const store = createStore(new FakeKv());
     const guild = createFakeGuild({ [DEVELOPER_USER_ID]: true });
-    const { message, sentMessages } = createFakeLogReviewMessage(guild, "report text");
+    const { message, replies } = createFakeLogReviewMessage(guild, "report text");
 
     const createdIssues: Array<{ title: string; body: string; labels: string[] }> = [];
     const commentCalls: Array<{ issueNumber: number; body: string }> = [];
@@ -664,12 +720,12 @@ describe("reaction intake, Claude titles, duplicate hints, forum Feature tag (Ta
     expect(commentCalls[0].issueNumber).toBe(42); // the NEW issue, not #7
     expect(commentCalls[0].body).toContain("Possible duplicate of #7");
 
-    expect(sentMessages).toHaveLength(1);
-    expect(sentMessages[0]).toContain("Possibly the same as #7");
-    expect(sentMessages[0]).toContain("Existing bug");
+    expect(replies).toHaveLength(1);
+    expect(replies[0]).toContain("Possibly the same as #7");
+    expect(replies[0]).toContain("Existing bug");
 
     for (const forbidden of ["reporter-xyz", DEVELOPER_USER_ID]) {
-      expect(sentMessages[0]).not.toContain(forbidden);
+      expect(replies[0]).not.toContain(forbidden);
       expect(commentCalls[0].body).not.toContain(forbidden);
     }
   });

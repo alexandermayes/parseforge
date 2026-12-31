@@ -1,5 +1,14 @@
+/**
+ * The report query's variables. An anonymous log (an `a:` code) hides who raided,
+ * so it isn't asked whose guild it was either: that keeps a field that only
+ * links to the guild page from ever failing a report.
+ */
+export function reportMetaVariables(code: string): { code: string; withGuild: boolean } {
+  return { code, withGuild: !code.startsWith("a:") };
+}
+
 export const REPORT_META_QUERY = `
-  query ReportMeta($code: String!) {
+  query ReportMeta($code: String!, $withGuild: Boolean = true) {
     reportData {
       report(code: $code) {
         title
@@ -7,6 +16,7 @@ export const REPORT_META_QUERY = `
         startTime
         endTime
         zone { id name expansion { id } }
+        guild @include(if: $withGuild) { name server { slug region { compactName } } }
         fights(translate: true) {
           id
           name
@@ -250,6 +260,57 @@ export const RAID_COMBATANT_INFO_QUERY = `
           limit: 50
         ) {
           data
+        }
+      }
+    }
+  }
+`;
+
+// ─── Raid Prep Queries ───────────────────────────────────────────────
+
+// 16 pulls of a 25-player raid, so most nights are one request. A saved answer
+// (lib/saved-query.ts) can't be over 2 MB, and this many events is about 1.6.
+const RAID_PREP_PAGE_SIZE = 400;
+
+// Everyone's gear and buffs at the start of every pull asked about, with who
+// they are.
+export const RAID_PREP_QUERY = `
+  query RaidPrep($code: String!, $fightIDs: [Int!]!) {
+    reportData {
+      report(code: $code) {
+        playerDetails(fightIDs: $fightIDs)
+        zone { id name expansion { id } }
+        masterData { gameVersion }
+        fights(fightIDs: $fightIDs) {
+          id
+          encounterID
+        }
+        combatantInfo: events(
+          fightIDs: $fightIDs
+          dataType: CombatantInfo
+          limit: ${RAID_PREP_PAGE_SIZE}
+        ) {
+          data
+          nextPageTimestamp
+        }
+      }
+    }
+  }
+`;
+
+// The rest of the same events, for a log too long for one page.
+export const RAID_PREP_PAGE_QUERY = `
+  query RaidPrepPage($code: String!, $fightIDs: [Int!]!, $startTime: Float!) {
+    reportData {
+      report(code: $code) {
+        combatantInfo: events(
+          fightIDs: $fightIDs
+          dataType: CombatantInfo
+          startTime: $startTime
+          limit: ${RAID_PREP_PAGE_SIZE}
+        ) {
+          data
+          nextPageTimestamp
         }
       }
     }

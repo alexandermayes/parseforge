@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { wclQuery } from "@/lib/wcl-client";
 import {
   RAID_OVERVIEW_QUERY,
   RAID_COMBATANT_INFO_QUERY,
@@ -10,6 +9,8 @@ import { reportGameVersion } from "@/lib/game-versions";
 import { flattenPlayerDetails } from "@/lib/wcl-helpers";
 import { cachedApiHandler, parseBody, isValidReportCode, badRequest } from "@/lib/api-utils";
 import { checkCallerRateLimit } from "@/lib/rate-limit";
+import { loadReport } from "@/lib/report-meta";
+import { savedWclQuery } from "@/lib/saved-query";
 import type {
   WCLPlayerDetails,
   WCLCombatantInfoEvent,
@@ -74,20 +75,13 @@ export async function POST(request: NextRequest) {
     return badRequest("Invalid fight id — expected an integer.");
   }
 
-  return cachedApiHandler(`rpb-${reportCode}-${fightId}`, async () => {
+  return cachedApiHandler(request, `rpb-${reportCode}-${fightId}`, async () => {
+    const { settled } = await loadReport(reportCode);
+    const pull = { code: reportCode, fightIDs: [fightId] };
     const [overviewData, combatantData, deathEventsData] = await Promise.all([
-      wclQuery<RaidOverviewResponse>(RAID_OVERVIEW_QUERY, {
-        code: reportCode,
-        fightIDs: [fightId],
-      }),
-      wclQuery<CombatantInfoResponse>(RAID_COMBATANT_INFO_QUERY, {
-        code: reportCode,
-        fightIDs: [fightId],
-      }),
-      wclQuery<DeathEventsResponse>(RAID_DEATH_EVENTS_QUERY, {
-        code: reportCode,
-        fightIDs: [fightId],
-      }),
+      savedWclQuery<RaidOverviewResponse>(RAID_OVERVIEW_QUERY, pull, { settled }),
+      savedWclQuery<CombatantInfoResponse>(RAID_COMBATANT_INFO_QUERY, pull, { settled }),
+      savedWclQuery<DeathEventsResponse>(RAID_DEATH_EVENTS_QUERY, pull, { settled }),
     ]);
 
     const report = overviewData.reportData.report;

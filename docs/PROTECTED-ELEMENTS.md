@@ -39,8 +39,8 @@ that *mounts* the slot with this id — for `tbc-audit-end` that's the page, not
 |---|---|---|---|---|
 | `tbc-audit-end` | `app/tbc-audit/page.tsx` | Last child of `<main>`, after the final `<section>` | 300×250 | 336×280 |
 | `tbc-audit-mid` | `app/tbc-audit/page.tsx` | Between the "Gear checks" section and the "Consumable, buff & talent checks" section | 300×250 | 728×90 |
-| `analyze-mid` | `app/analyze/[reportCode]/AnalyzeClient.tsx` | Below the report header/tab bar/selectors block, above the tab-content blocks — one mount serves all three tabs | 300×250 | 728×90 |
-| `analyze-end` | `app/analyze/[reportCode]/AnalyzeClient.tsx` | Last child of `<main>`, after the guide-links block | 300×250 | 336×280 |
+| `analyze-mid` | `app/analyze/[reportCode]/AnalyzeClient.tsx` | Last child of the report's tab block, after the tab-content blocks and above the Discord-invite/guide-links block — one mount serves all three tabs; mounted while the open tab shows a result, taken out while it shows an error or an empty pull; closes its box on an unfilled answer | 300×250 | 728×90 |
+| `analyze-end` | `app/analyze/[reportCode]/AnalyzeClient.tsx` | Last child of `<main>`, after the guide-links block — mounted only under a report with boss pulls, while the open tab shows a result; never on the report's error, loading or "no boss pulls" screens, and taken out while the tab shows an error or an empty pull | 300×250 | 336×280 |
 
 1. A slot may only appear in the owner file its row names above — `checkAdSlotOwner` fails if that
    file doesn't mount it exactly once; `checkNoStraySlots` fails if any *other* file mounts it at
@@ -50,13 +50,31 @@ that *mounts* the slot with this id — for `tbc-audit-end` that's the page, not
    the proximity half mechanically with a 15-line scan across every file under `app/`, including
    the owner file itself — a file may legitimately own both a `data-protected` element and a slot
    mount, as `analyze-mid`/`analyze-end` and `share-header` do in `AnalyzeClient.tsx`, provided
-   they are far enough apart. Concretely, `analyze-mid` sits *below* the header Share control and
-   *above* the Raid tab's awards panel and the Player tab's scorecard — a future reader can check
-   that a redesign hasn't moved it by confirming that ordering still holds. The table/share-adjacency
-   half is a human review rule recorded here, not something the script can see structurally.
+   they are far enough apart. Concretely, `analyze-mid` sits *below* every tab's content — the Raid
+   tab's awards panel, the Player tab's scorecard and the audit tables all come before it, and
+   nothing but the tab bar and the pull/raider selectors sits between the report header and a tab's
+   content — a future reader can check that a redesign hasn't moved it by confirming that ordering
+   still holds. The table/share-adjacency half is a human review rule recorded here, not something
+   the script can see structurally.
 3. A slot's reserved box dimensions in this table are the same numbers `lib/ads.ts`'s `AD_SLOTS`
    declares for that slot id. `checkAdSlotDeclared` treats a disagreement as a gate failure, not a
    documentation nit.
+4. A slot's box is reserved from mount until AdSense answers, so a filled ad moves nothing. Only a
+   slot whose `AD_SLOTS` entry sets `collapseUnfilled` closes its box when AdSense answers
+   `data-ad-status="unfilled"` — today `analyze-mid` alone. Closing a box moves everything below it
+   up, so the flag is only for a slot with no protected element and no content a reader is in the
+   middle of beneath it: under `analyze-mid` there is the Discord invite, the guide-links block
+   and `analyze-end`, nothing else. `analyze-mid` is not placed directly under each tab's first block because the three
+   tabs' content lives in three separate components — one mount cannot sit inside all of them, and a
+   mount per tab would be torn down and request a new ad on every tab, pull and raider change. This
+   is a human review rule, like the second half of rule 2.
+5. No slot shows under an error, loading or empty screen — AdSense allows no ads there. Both
+   report slots, `analyze-mid` and `analyze-end`, mount with a tab's first result (`analyze-end`
+   only under a report with boss pulls) and are taken out whenever the open tab shows an error, a
+   raider who wasn't in the pull, or a pull with no players; they come back, as new ad requests,
+   with the next result. While another pull loads after a result they stay, so they aren't
+   requested again on every pull. `nextReportAdsShown` in `lib/ads.ts` holds that rule and
+   `lib/ads.test.ts` tests it.
 
 ## Route and URL contracts
 

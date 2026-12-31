@@ -3,6 +3,8 @@ import { formatBossPercent, formatFightTime } from "./utils";
 export interface Pull {
   id: number;
   name: string;
+  /** Which boss, by its number on Warcraft Logs. */
+  encounterID: number;
   kill: boolean;
   bossPercentage: number;
   duration: number;

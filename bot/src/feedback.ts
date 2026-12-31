@@ -9,15 +9,18 @@ import { BUG_LABELS, DEVELOPER_ROLE_ID, FEATURE_LABELS, PARSEFORGE_GUILD_ID } fr
 import {
   addIssueComment as ghAddIssueComment,
   createIssue as ghCreateIssue,
+  DISCORD_ISSUES_PER_PAGE,
   GitHubError,
+  listDiscordIssues as ghListDiscordIssues,
   listOpenIssues as ghListOpenIssues,
   replaceIssueLabels as ghReplaceIssueLabels,
   type CreatedIssue,
+  type DiscordIssue,
   type OpenIssue,
 } from "./util/github.js";
 import { logEvent } from "./util/log.js";
 import { sanitizeForPublic } from "./util/sanitize.js";
-import { getStore, isStoreConfigured, type BotStore } from "./util/store.js";
+import { getStore, isStoreConfigured, tryStore, type BotStore } from "./util/store.js";
 
 // ─── Structural message type ─────────────────────────────────────────
 // A subset of discord.js's `Message`/`MessageReaction` shape — deliberately
@@ -69,6 +72,11 @@ export interface FeedbackMessage {
   author: { id: string; bot?: boolean };
   createdAt: Date;
   react(emoji: string): Promise<unknown>;
+  reply(options: {
+    content: string;
+    allowedMentions?: { parse: string[]; repliedUser?: boolean };
+    failIfNotExists?: boolean;
+  }): Promise<unknown>;
   /** Present and `true` on an uncached reaction's message — must be fetched. */
   partial?: boolean;
   fetch?(): Promise<unknown>;
@@ -154,6 +162,16 @@ function fallbackTitle(sanitizedText: string): string {
 }
 
 /**
+ * Title for a message Zev flagged that carries no text the bot can read (an
+ * image, a sticker, a forward). Takes the channel name only, so nothing about
+ * the author can reach the title (D-10).
+ */
+export function fallbackReportTitle(channelName?: string): string {
+  const channel = sanitizeForPublic(channelName ?? "");
+  return channel ? `Discord report in #${channel}`.slice(0, TITLE_MAX_CHARS) : "Discord feedback";
+}
+
+/**
  * Asks Claude for a concise (<=10 word) title from sanitised, capped input.
  * Falls back to the first 80 sanitised characters (ellipsis when cut) on a
  * null or empty answer — never throws.
@@ -178,7 +196,7 @@ export async function generateTitle(text: string, deps: FileFeedbackDeps = {}): 
 
 function sourceLine(source: string, channelName?: string): string {
   if (source === "forum") return "Posted in the #feedback forum";
-  if (source === "reaction") return `Flagged by Zev from #${channelName ?? "a channel"}`;
+  if (source === "reaction") return `Flagged by Zev from #${sanitizeForPublic(channelName ?? "a channel")}`;
   return "Posted in Discord";
 }
 
@@ -195,7 +213,7 @@ export function buildIssueBody(input: BuildIssueBodyInput): string {
   const sanitizedContent = sanitizeForPublic(input.content);
   const lines = [
     "## Description",
-    sanitizedContent || "(no message text)",
+    sanitizedContent || "(no message text the bot could read — see the Discord link below)",
     "",
     "## Details",
     `- **Source:** ${sourceLine(input.source, input.channelName)}`,
@@ -217,8 +235,50 @@ function messageLinkFor(message: FeedbackMessage): string {
   return `https://discord.com/channels/${guildId}/${message.channel.id}/${message.id}`;
 }
 
-function kindFromLabels(labels: string[]): string {
+export function kindFromLabels(labels: string[]): string {
   return labels.includes("enhancement") ? "feature" : "bug";
+}
+
+// ─── Finding an issue by its Discord message ───────────────────────────
+// Every issue carries its message's link, so GitHub knows what was filed even
+// when the store doesn't.
+
+export interface DiscordRef {
+  guildId: string;
+  channelId: string;
+  messageId: string;
+}
+
+const DISCORD_LINK_LINE_RE =
+  /^- \*\*Discord link:\*\* https:\/\/discord\.com\/channels\/([^/\s]+)\/([^/\s]+)\/([^/\s]+)$/m;
+
+/**
+ * Reads the Discord link back out of an issue `buildIssueBody` wrote. Only the
+ * bot's own Details section counts: member text can hold a line that looks the
+ * same, but `sanitizeForPublic` escapes headings, so it can't open a section.
+ */
+export function discordRefFromBody(body: string): DiscordRef | null {
+  const sections = body.replace(/\r\n/g, "\n").split("\n## Details\n");
+  if (sections.length < 2) return null;
+  const match = sections[sections.length - 1].match(DISCORD_LINK_LINE_RE);
+  return match ? { guildId: match[1], channelId: match[2], messageId: match[3] } : null;
+}
+
+const MAX_ISSUE_PAGES = 10;
+
+/** The issue already filed for this message, or null. Throws when GitHub doesn't answer. */
+async function findFiledIssue(
+  message: FeedbackMessage,
+  deps: FileFeedbackDeps,
+): Promise<DiscordIssue | null> {
+  const listIssues = deps.listDiscordIssues ?? ghListDiscordIssues;
+  for (let page = 1; page <= MAX_ISSUE_PAGES; page += 1) {
+    const issues = await listIssues(page);
+    const match = issues.find((issue) => discordRefFromBody(issue.body)?.messageId === message.id);
+    if (match) return match;
+    if (issues.length < DISCORD_ISSUES_PER_PAGE) return null;
+  }
+  return null;
 }
 
 // ─── Duplicate detection (LootList+ parity) ────────────────────────────
@@ -297,6 +357,8 @@ export interface FileFeedbackInput {
 export interface FileFeedbackResult {
   issueNumber: number | null;
   deduped: boolean;
+  /** What an already filed message is filed as (`bug` or `feature`). */
+  kind?: string;
   inFlight?: boolean;
 }
 
@@ -305,19 +367,42 @@ export interface FileFeedbackDeps {
   createIssue?: (input: { title: string; body: string; labels: string[] }) => Promise<CreatedIssue>;
   askClaude?: (input: AskClaudeInput) => Promise<string | null>;
   listOpenIssues?: (labels: string[]) => Promise<OpenIssue[]>;
+  listDiscordIssues?: (page: number) => Promise<DiscordIssue[]>;
   addIssueComment?: (issueNumber: number, body: string) => Promise<void>;
   replaceIssueLabels?: (issueNumber: number, labels: string[]) => Promise<void>;
 }
+
+// Messages this process is filing right now. The store's claim covers two
+// processes at once (a deploy overlap); this covers two events in one process
+// when the store can't.
+const filingNow = new Set<string>();
 
 /**
  * The one function that may create a GitHub issue for a Discord feedback
  * item — every caller (`handleMessageCreate`, `handleReactionAdd`, and the
  * digest backfill) must go through this, never call `util/github.ts`'s
  * `createIssue` directly.
+ *
+ * The store is a convenience here, not a requirement: with it down, GitHub
+ * answers whether the message was already filed. Null means nothing was filed.
  */
 export async function fileFeedback(
   input: FileFeedbackInput,
   deps: FileFeedbackDeps = {},
+): Promise<FileFeedbackResult | null> {
+  const messageId = input.message.id;
+  if (filingNow.has(messageId)) return { issueNumber: null, deduped: true, inFlight: true };
+  filingNow.add(messageId);
+  try {
+    return await fileOnce(input, deps);
+  } finally {
+    filingNow.delete(messageId);
+  }
+}
+
+async function fileOnce(
+  input: FileFeedbackInput,
+  deps: FileFeedbackDeps,
 ): Promise<FileFeedbackResult | null> {
   const { message, source, labels } = input;
   const createIssueFn = deps.createIssue ?? ghCreateIssue;
@@ -339,29 +424,70 @@ export async function fileFeedback(
     return null;
   }
 
-  const existing = await store.getFeedback(message.id);
-  if (existing) {
-    return { issueNumber: existing.issue_number, deduped: true };
+  const saved = await tryStore("read", () => store.getFeedback(message.id));
+  if (saved.ok && saved.value) {
+    return { issueNumber: saved.value.issue_number, deduped: true, kind: saved.value.kind };
   }
 
   const forumStarter = isForumStarter(message);
   const text = message.content?.trim() ?? "";
-  if (!text && message.attachments.size === 0 && !forumStarter) {
+  // Zev picked a flagged message by hand, so it's filed even when the bot can
+  // read nothing in it: the Discord link still leads to the report. Any other
+  // blank message is dropped (LootList+ parity: `decideReportHandling`).
+  const blankFlagged = source === "reaction" && !text && !forumStarter;
+  if (!text && message.attachments.size === 0 && !forumStarter && !blankFlagged) {
     logEvent("feedback_skipped", { reason: "empty" });
     return null;
   }
 
-  // Claim before doing any GitHub work (D-09) — a repeated gateway event, a
-  // restart, or two concurrent handlers for the same message all race this
-  // one atomic set-if-absent; only the winner may call GitHub.
-  const claimed = await store.claimFeedback(message.id);
-  if (!claimed) {
-    return { issueNumber: null, deduped: true, inFlight: true };
+  const kind = kindFromLabels(labels);
+  const newRecord = (issueNumber: number, recordKind: string) => ({
+    issue_number: issueNumber,
+    channel_id: message.channel.id,
+    guild_id: message.guild!.id,
+    source,
+    kind: recordKind,
+    filed_at: new Date().toISOString(),
+    closure_announced_at: null,
+  });
+
+  // Asked even when the store answers: a message filed while it was down has
+  // an issue and no record.
+  let githubAnswered = true;
+  try {
+    const filed = await findFiledIssue(message, deps);
+    if (filed) {
+      const filedKind = kindFromLabels(filed.labels);
+      await tryStore("record", () =>
+        store.recordFeedback(message.id, newRecord(filed.number, filedKind)),
+      );
+      return { issueNumber: filed.number, deduped: true, kind: filedKind };
+    }
+  } catch (err) {
+    githubAnswered = false;
+    const status = err instanceof GitHubError ? err.status : undefined;
+    logEvent("feedback_error", { stage: "find_filed", status });
   }
 
-  const title = forumStarter
-    ? buildIssueTitle(message.channel.name ?? "")
-    : await generateTitle(text, deps);
+  // Claim before creating anything (D-09) — a repeated gateway event, a
+  // restart, or two concurrent handlers for the same message all race this
+  // one atomic set-if-absent; only the winner may create the issue.
+  const claim = await tryStore("claim", () => store.claimFeedback(message.id));
+  if (claim.ok && !claim.value) {
+    return { issueNumber: null, deduped: true, inFlight: true };
+  }
+  const releaseClaim = () => tryStore("release", () => store.releaseFeedbackClaim(message.id));
+
+  // Neither side can say whether this was filed already, so don't guess.
+  if (!githubAnswered && !(saved.ok && claim.ok)) {
+    if (claim.ok) await releaseClaim();
+    return null;
+  }
+
+  let title: string;
+  if (forumStarter) title = buildIssueTitle(message.channel.name ?? "");
+  else if (blankFlagged) title = fallbackReportTitle(message.channel.name);
+  else title = await generateTitle(text, deps);
   const messageLink = messageLinkFor(message);
   const body = buildIssueBody({
     content: text,
@@ -372,29 +498,26 @@ export async function fileFeedback(
     channelName: message.channel.name,
   });
 
-  const kind = kindFromLabels(labels);
-  const duplicate = await findDuplicate({ title, body, kind }, deps);
+  // With no text there is nothing to compare, only a title every blank report
+  // from that channel shares.
+  const duplicate = blankFlagged ? null : await findDuplicate({ title, body, kind }, deps);
 
   let issue: CreatedIssue;
   try {
     issue = await createIssueFn({ title, body, labels });
   } catch (err) {
-    await store.releaseFeedbackClaim(message.id);
+    await releaseClaim();
     const status = err instanceof GitHubError ? err.status : undefined;
     logEvent("feedback_error", { stage: "create_issue", status });
     return null;
   }
 
-  await store.recordFeedback(message.id, {
-    issue_number: issue.number,
-    channel_id: message.channel.id,
-    guild_id: message.guild.id,
-    source,
-    kind,
-    filed_at: new Date().toISOString(),
-    closure_announced_at: null,
+  // The issue exists from here on, so a store failure can't be a filing
+  // failure. The closure sweep rebuilds a missing record from the issue.
+  await tryStore("record", async () => {
+    await store.recordFeedback(message.id, newRecord(issue.number, kind));
+    await store.setReporter(message.id, message.author.id);
   });
-  await store.setReporter(message.id, message.author.id);
 
   if (duplicate) {
     const addComment = deps.addIssueComment ?? ghAddIssueComment;
@@ -412,10 +535,14 @@ export async function fileFeedback(
     const duplicateLine = duplicate
       ? `\nPossibly the same as #${duplicate.number}: ${duplicate.title} — ${duplicate.html_url}`
       : "";
-    await message.channel.send({
+    const confirmation = {
       content: `Thanks — this is tracked as #${issue.number} on GitHub: ${issue.html_url}. The issue is public; your name isn't on it.${duplicateLine}`,
       allowedMentions: { parse: [], repliedUser: false },
-    });
+    };
+    // A forum post has its thread to itself. Anywhere else the confirmation
+    // has to be a reply, or nobody can tell which message was filed.
+    if (forumStarter) await message.channel.send(confirmation);
+    else await message.reply({ ...confirmation, failIfNotExists: false });
   } catch {
     logEvent("feedback_error", { stage: "reply", status: undefined });
   }
@@ -433,10 +560,12 @@ export async function fileFeedback(
   // single flat key can't yield a per-source split on its own).
   const nowMs = Date.now();
   const thirtyDaysAgo = nowMs - THIRTY_DAYS_MS;
-  await store.sortedAdd(["feedback", "filed"], nowMs, `${source}:${message.id}`);
-  await store.sortedTrimBefore(["feedback", "filed"], thirtyDaysAgo);
-  await store.sortedAdd(["feedback", "filed", source], nowMs, message.id);
-  await store.sortedTrimBefore(["feedback", "filed", source], thirtyDaysAgo);
+  await tryStore("count", async () => {
+    await store.sortedAdd(["feedback", "filed"], nowMs, `${source}:${message.id}`);
+    await store.sortedTrimBefore(["feedback", "filed"], thirtyDaysAgo);
+    await store.sortedAdd(["feedback", "filed", source], nowMs, message.id);
+    await store.sortedTrimBefore(["feedback", "filed", source], thirtyDaysAgo);
+  });
 
   logEvent("feedback_filed", { source, kind, deduped: false });
   return { issueNumber: issue.number, deduped: false };
@@ -479,6 +608,19 @@ export interface ReactionLike {
 export interface ReactionUserLike {
   id: string;
   bot?: boolean;
+}
+
+/** Answers a reaction that came to nothing, so silence never has to be interpreted. */
+async function replyFailure(message: FeedbackMessage, problem: string): Promise<void> {
+  try {
+    await message.reply({
+      content: `${problem} Remove your reaction and add it again in a few minutes.`,
+      allowedMentions: { parse: [], repliedUser: false },
+      failIfNotExists: false,
+    });
+  } catch {
+    logEvent("feedback_error", { stage: "reply", status: undefined });
+  }
 }
 
 /**
@@ -536,23 +678,34 @@ export async function handleReactionAdd(
     return;
   }
 
-  const kind = kindFromLabels(labels);
-  const existing = await store.getFeedback(message.id);
-  if (existing) {
-    if (existing.kind === kind) return; // already filed as this kind — no-op
-
-    const replaceLabels = deps.replaceIssueLabels ?? ghReplaceIssueLabels;
-    try {
-      await replaceLabels(existing.issue_number, labels);
-    } catch (err) {
-      const status = err instanceof GitHubError ? err.status : undefined;
-      logEvent("feedback_error", { stage: "relabel", status });
-      return;
-    }
-    await store.recordFeedback(message.id, { ...existing, kind });
-    logEvent("feedback_relabeled", { kind });
+  let result: FileFeedbackResult | null = null;
+  try {
+    result = await fileFeedback({ message, source: "reaction", labels }, deps);
+  } catch {
+    logEvent("feedback_error", { stage: "unhandled", status: undefined });
+  }
+  if (!result) {
+    await replyFailure(message, "I couldn't file this on GitHub.");
     return;
   }
 
-  await fileFeedback({ message, source: "reaction", labels }, deps);
+  // Already filed: the same emoji again is a no-op, the other one relabels.
+  const kind = kindFromLabels(labels);
+  const { issueNumber } = result;
+  if (!result.deduped || issueNumber === null || result.kind === kind) return;
+
+  const replaceLabels = deps.replaceIssueLabels ?? ghReplaceIssueLabels;
+  try {
+    await replaceLabels(issueNumber, labels);
+  } catch (err) {
+    const status = err instanceof GitHubError ? err.status : undefined;
+    logEvent("feedback_error", { stage: "relabel", status });
+    await replyFailure(message, `I couldn't change the labels on #${issueNumber}.`);
+    return;
+  }
+  await tryStore("record", async () => {
+    const record = await store.getFeedback(message.id);
+    if (record) await store.recordFeedback(message.id, { ...record, kind });
+  });
+  logEvent("feedback_relabeled", { kind });
 }
