@@ -1,4 +1,5 @@
 import { savedWclQuery } from "./saved-query";
+import { WCLError } from "./wcl-client";
 import {
   TOP_PLAYER_DATA_QUERY,
   TOP_PLAYER_DATA_QUERY_HEALING,
@@ -48,6 +49,17 @@ interface ReportActorsResponse {
   };
 }
 
+export interface TopPlayers {
+  players: TopPlayerFullData[];
+  /** False when a lookup failed that could work later. */
+  complete: boolean;
+}
+
+/** Warcraft Logs answered, and will answer the same tomorrow. */
+function isFinalAnswer(err: unknown): boolean {
+  return err instanceof WCLError && ["not_found", "private", "archived"].includes(err.kind);
+}
+
 /**
  * Fetch full data for the top N ranked players in parallel.
  * Groups actor lookups by report code to minimize queries.
@@ -56,9 +68,10 @@ export async function fetchTopPlayers(
   rankings: WCLRanking[],
   count: number,
   role: "dps" | "healer",
-): Promise<TopPlayerFullData[]> {
+): Promise<TopPlayers> {
   const topRankings = rankings.slice(0, count);
-  if (topRankings.length === 0) return [];
+  if (topRankings.length === 0) return { players: [], complete: true };
+  let complete = true;
 
   try {
     // Group by report code to minimize actor lookups
@@ -69,7 +82,10 @@ export async function fetchTopPlayers(
       reportCodes.map((code) =>
         savedWclQuery<ReportActorsResponse>(REPORT_ACTORS_QUERY, { code }, { settled: true })
           .then((res) => ({ code, actors: res.reportData.report.masterData?.actors ?? [] }))
-          .catch(() => ({ code, actors: [] as Array<{ id: number; name: string; type: string }> }))
+          .catch((err: unknown) => {
+            if (!isFinalAnswer(err)) complete = false;
+            return { code, actors: [] as Array<{ id: number; name: string; type: string }> };
+          })
       )
     );
 
@@ -126,14 +142,15 @@ export async function fetchTopPlayers(
           } as TopPlayerFullData;
         } catch (err) {
           console.error(`Top player fetch error for ${ranking.name}:`, err);
+          if (!isFinalAnswer(err)) complete = false;
           return null;
         }
       })
     );
 
-    return fetchResults.filter((r): r is TopPlayerFullData => r !== null);
+    return { players: fetchResults.filter((r): r is TopPlayerFullData => r !== null), complete };
   } catch (err) {
     console.error("Top players data fetch error:", err);
-    return [];
+    return { players: [], complete: false };
   }
 }

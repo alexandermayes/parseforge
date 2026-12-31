@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
     return badRequest("Invalid fight id — expected an integer.");
   }
 
-  return cachedApiHandler(`rpb-${reportCode}-${fightId}`, async () => {
+  return cachedApiHandler(request, `rpb-${reportCode}-${fightId}`, async () => {
     const { settled } = await loadReport(reportCode);
     const pull = { code: reportCode, fightIDs: [fightId] };
     const [overviewData, combatantData, deathEventsData] = await Promise.all([

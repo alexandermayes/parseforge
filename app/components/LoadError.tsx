@@ -1,9 +1,10 @@
 "use client";
 
 import type { MouseEvent, ReactNode } from "react";
+import Link from "next/link";
 import { CircleAlert, ExternalLink, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { describeReportError, type LoadErrorCopy } from "@/lib/api-error";
+import { ApiError, describeReportError, type LoadErrorCopy } from "@/lib/api-error";
 import DiscordCta from "./DiscordCta";
 
 /**
@@ -69,6 +70,15 @@ export default function LoadError({
         </div>
       )}
       {children}
+      {error instanceof ApiError && error.supportersPass && (
+        <p className="text-sm text-muted-foreground">
+          Supporters still have lookups left this hour.{" "}
+          <Link href="/support" className="link inline-flex min-h-11 items-center">
+            See what they get
+          </Link>
+          .
+        </p>
+      )}
       <DiscordCta placement="error" />
     </div>
   );

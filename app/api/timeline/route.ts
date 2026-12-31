@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
     return badRequest("Invalid fight or source id — expected integers.");
   }
 
-  return cachedApiHandler(`timeline-${reportCode}-${fightId}-${sourceId}`, async () => {
+  return cachedApiHandler(request, `timeline-${reportCode}-${fightId}-${sourceId}`, async () => {
     const { settled } = await loadReport(reportCode);
     const raider = { code: reportCode, fightIDs: [fightId], sourceID: sourceId };
     const first = await savedWclQuery<TimelineCastsResponse>(TIMELINE_CASTS_QUERY, raider, { settled });

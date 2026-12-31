@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
     return badRequest("Invalid fight or source id — expected integers.");
   }
 
-  return cachedApiHandler(`analyze-${reportCode}-${fightId}-${sourceId}`, async () => {
+  return cachedApiHandler(request, `analyze-${reportCode}-${fightId}-${sourceId}`, async () => {
     // Step 1: We need player details first to detect role, so fetch with DPS query initially
     // and re-fetch with healing query if needed
     const { report: log, settled } = await loadReport(reportCode);
@@ -246,6 +246,7 @@ export async function POST(request: NextRequest) {
     )?.partition ?? report.rankings?.data?.[0]?.partition;
 
     let rankingsData: WCLRankingsData;
+    let hasRankings = true;
     try {
       const rankingsResponse = await savedWclQuery<RankingsResponse>(
         ENCOUNTER_RANKINGS_QUERY,
@@ -266,10 +267,11 @@ export async function POST(request: NextRequest) {
     } catch (err) {
       console.error("Rankings fetch error:", err);
       rankingsData = { page: 1, hasMorePages: false, count: 0, rankings: [] };
+      hasRankings = false;
     }
 
     // Step 3: Fetch top N players in parallel
-    const topPlayersData = await fetchTopPlayers(
+    const { players: topPlayersData, complete: hasTopPlayers } = await fetchTopPlayers(
       rankingsData.rankings,
       TOP_PLAYERS_TO_FETCH,
       playerRole,
@@ -337,6 +339,8 @@ export async function POST(request: NextRequest) {
       healerComparison,
     });
 
-    return result;
+    // Without its top parses this is half an answer. Saving it would hand it to
+    // the next visitor, who may be a supporter with lookups left.
+    return hasRankings && hasTopPlayers ? result : NextResponse.json(result);
   });
 }

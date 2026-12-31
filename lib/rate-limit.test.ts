@@ -272,3 +272,32 @@ describe("checkCallerRateLimit", () => {
     expect(limitCalls.filter((c) => c.prefix === "rl:bot-member")).toHaveLength(2);
   });
 });
+
+// ─── Supporters ──────────────────────────────────────────────────────────
+
+describe("a signed-in supporter's limits", () => {
+  const signedIn = async (supporter: boolean) => {
+    vi.stubEnv("NEXT_PUBLIC_PATREON_URL", "https://www.patreon.com/test");
+    vi.stubEnv("DISCORD_CLIENT_ID", "1");
+    vi.stubEnv("DISCORD_CLIENT_SECRET", "test-client-secret");
+    vi.stubEnv("DISCORD_BOT_TOKEN", "test-bot-token");
+    vi.stubEnv("SUPPORTER_ROLE_ID", "2");
+    const { newSession, sealSession } = await import("./session");
+    const session = sealSession(newSession({ id: CALLER_ID, name: "Leeroy" }, supporter));
+    return makeRequest({ cookie: `pf_session=${session}`, "x-forwarded-for": "203.0.113.9" });
+  };
+
+  it("are three times as high, and count the person instead of the address they share", async () => {
+    const { checkRateLimit } = await loadRateLimit();
+    await checkRateLimit(await signedIn(true), "analyze");
+    expect(limitCalls).toEqual([{ prefix: "rl:analyze:supporter", key: `discord:${CALLER_ID}` }]);
+    expect(RatelimitMock.slidingWindow).toHaveBeenLastCalledWith(90, "60 s");
+  });
+
+  it("don't apply to someone signed in without the role", async () => {
+    const { checkRateLimit } = await loadRateLimit();
+    await checkRateLimit(await signedIn(false), "analyze");
+    expect(limitCalls).toEqual([{ prefix: "rl:analyze", key: "203.0.113.9" }]);
+    expect(RatelimitMock.slidingWindow).toHaveBeenLastCalledWith(30, "60 s");
+  });
+});

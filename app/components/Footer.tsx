@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { CROSS_PROMO_LINKS } from "@/lib/cross-promo";
 import { GAME_PAGES } from "@/lib/games";
+import { patreonUrl } from "@/lib/supporter-config";
 import DiscordCta, { captureCrossPromoClick } from "./DiscordCta";
 
 const LINK =
@@ -12,6 +13,7 @@ const LINK =
 const SITE_LINKS = [
   ...GAME_PAGES,
   { href: "/guides", label: "Guides" },
+  ...(patreonUrl() ? [{ href: "/support", label: "Support ParseForge" }] : []),
   { href: "/privacy", label: "Privacy" },
   { href: "/terms", label: "Terms" },
 ];
