@@ -1,12 +1,15 @@
 "use client";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { BuffAnalysis, type AnalysisResult } from "@/lib/wcl-types";
-import SpellLink, { buildRankedNames } from "./SpellLink";
+import { useMemo } from "react";
+import { ART } from "@/lib/game-art";
 import { flaskWords, type GameVersionId } from "@/lib/game-versions";
 import { useWowheadTooltips } from "@/lib/use-wowhead";
-import { useMemo } from "react";
-import ComparisonBar, { ComparisonLegend } from "./ComparisonBar";
+import type { AnalysisResult, BuffAnalysis } from "@/lib/wcl-types";
+import BentoPanel from "./BentoPanel";
+import { ComparisonLegend } from "./ComparisonBar";
+import ComparisonRow, { COMPARISON_LIST } from "./ComparisonRow";
+import GameSlot from "./GameSlot";
+import SpellLink, { buildRankedNames } from "./SpellLink";
 import StatusMark from "./StatusMark";
 
 export default function BuffUptimeComparison({
@@ -24,22 +27,20 @@ export default function BuffUptimeComparison({
   const { missingBuffs, lowUptimeBuffs } = data;
   const flask = flaskWords(gameVersion);
   const prep = [
-    { label: `${flask[0].toUpperCase()}${flask.slice(1)}`, value: consumables.flask },
-    { label: "Food", value: consumables.food },
-    { label: "Weapon buff", value: consumables.weaponEnhancement },
+    { icon: ART.flask, label: `${flask[0].toUpperCase()}${flask.slice(1)}`, value: consumables.flask },
+    { icon: ART.food, label: "Food", value: consumables.food },
+    { icon: ART.weapon, label: "Weapon buff", value: consumables.weaponEnhancement },
   ].filter(({ value }) => value !== null);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Buff uptime</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <ul aria-label="Prep on this pull" className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-          {prep.map(({ label, value }) => (
-            <li key={label} className="inline-flex items-center gap-1.5">
-              <StatusMark value={value} label={label} />
+    <BentoPanel as="h4" title="Buffs">
+      <div className="space-y-6">
+        <ul aria-label="Prep on this pull" className="flex flex-wrap gap-x-8 gap-y-3">
+          {prep.map(({ icon, label, value }) => (
+            <li key={label} className="flex items-center gap-2.5 font-medium">
+              <GameSlot icon={icon} dim={!value} lit={!!value} />
               <span aria-hidden>{label}</span>
+              <StatusMark value={value} label={label} className="size-5" />
             </li>
           ))}
         </ul>
@@ -47,41 +48,38 @@ export default function BuffUptimeComparison({
           <p className="text-sm text-muted-foreground">This log has no buffs to compare on this pull.</p>
         ) : (
           <>
-            {(missingBuffs.length > 0 || lowUptimeBuffs.length > 0) && (
-              <p className="text-sm">
-                {missingBuffs.length > 0 && (
-                  <span className="font-medium text-status-bad">{missingBuffs.length} missing</span>
-                )}
-                {missingBuffs.length > 0 && lowUptimeBuffs.length > 0 && <> &middot; </>}
-                {lowUptimeBuffs.length > 0 && (
-                  <span className="font-medium text-status-warn">{lowUptimeBuffs.length} low</span>
-                )}
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-border pt-6">
+              <ComparisonLegend them="Top players" />
+              <p className="flex gap-4 text-sm font-medium">
+                {missingBuffs.length > 0 && <span className="text-status-bad">{missingBuffs.length} missing</span>}
+                {lowUptimeBuffs.length > 0 && <span className="text-status-warn">{lowUptimeBuffs.length} low</span>}
               </p>
-            )}
-            <ComparisonLegend them="Top players" />
-            <ul className="space-y-3">
+            </div>
+            <ul className={COMPARISON_LIST}>
               {data.buffs.map((b) => (
-                <li key={b.guid} className="space-y-1.5">
-                  <div className="flex justify-between gap-3 text-sm">
-                    <span className="min-w-0">
-                      <SpellLink name={rankedNames.get(b.guid) ?? b.name} guid={b.guid} gameVersion={gameVersion} />
-                      {b.isMissing && <span className="font-medium text-status-bad"> Missing</span>}
-                    </span>
-                    <span className="shrink-0 tabular-nums">
-                      <span className="sr-only">You </span>
-                      {b.playerUptime}%<span className="text-muted-foreground"> vs {b.topUptime}%</span>
-                    </span>
-                  </div>
-                  <div className="space-y-0.5">
-                    <ComparisonBar kind="you" percent={b.playerUptime} className="h-1.5" />
-                    <ComparisonBar kind="them" percent={b.topUptime} className="h-1.5" />
-                  </div>
-                </li>
+                <ComparisonRow
+                  key={b.guid}
+                  icon={b.icon}
+                  dim={b.isMissing}
+                  name={
+                    <>
+                      <SpellLink
+                        name={rankedNames.get(b.guid) ?? b.name}
+                        guid={b.guid}
+                        gameVersion={gameVersion}
+                        icon={false}
+                      />
+                      {b.isMissing && <span className="text-status-bad"> Missing</span>}
+                    </>
+                  }
+                  you={b.playerUptime}
+                  them={b.topUptime}
+                />
               ))}
             </ul>
           </>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </BentoPanel>
   );
 }

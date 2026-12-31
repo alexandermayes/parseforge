@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { userAgentFromString } from "next/server";
-import { classifyUserAgent, CRAWLER_LABELS, type CrawlerLabel } from "./crawler-ua";
+import { classifyUserAgent, CRAWLER_LABELS, isSearchEngine, type CrawlerLabel } from "./crawler-ua";
 
 // Real, published user-agent strings per vendor, one row per label this
 // classifier can return. Table drives both the per-vendor assertions and the
@@ -268,6 +268,19 @@ describe("classifyUserAgent — human browsers", () => {
       expect(userAgentFromString(ua).isBot).toBe(false);
     });
   }
+});
+
+describe("isSearchEngine", () => {
+  it("is true for crawlers that keep a page in search results", () => {
+    expect(isSearchEngine("Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)")).toBe(true);
+    expect(isSearchEngine("Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)")).toBe(true);
+  });
+
+  it("is false for people, link previews and a missing user agent", () => {
+    expect(isSearchEngine("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/128.0.0.0 Safari/537.36")).toBe(false);
+    expect(isSearchEngine("Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)")).toBe(false);
+    expect(isSearchEngine(null)).toBe(false);
+  });
 });
 
 describe("classifyUserAgent — empty input", () => {

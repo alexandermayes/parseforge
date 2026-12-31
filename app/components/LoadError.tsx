@@ -1,9 +1,10 @@
 "use client";
 
 import type { MouseEvent, ReactNode } from "react";
+import Link from "next/link";
 import { CircleAlert, ExternalLink, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { describeReportError } from "@/lib/api-error";
+import { ApiError, describeReportError, type LoadErrorCopy } from "@/lib/api-error";
 import DiscordCta from "./DiscordCta";
 
 /**
@@ -15,6 +16,7 @@ export default function LoadError({
   onRetry,
   retrying = false,
   logUrl,
+  copy,
   children,
 }: {
   error: unknown;
@@ -22,9 +24,11 @@ export default function LoadError({
   retrying?: boolean;
   /** The log on Warcraft Logs, where a private one is opened up. */
   logUrl?: string;
+  /** The words, for something that isn't a report, such as a guild. */
+  copy?: LoadErrorCopy;
   children?: ReactNode;
 }) {
-  const { title, body, action } = describeReportError(error);
+  const { title, body, action } = copy ?? describeReportError(error);
   const handleRetry = (e: MouseEvent<HTMLButtonElement>) => {
     if (retrying) return;
     // On a report tab this message goes away while it loads, so the keyboard's
@@ -33,19 +37,23 @@ export default function LoadError({
     onRetry();
   };
   const retry = (
-    <Button variant={action === "retry" ? "default" : "outline"} onClick={handleRetry} aria-disabled={retrying || undefined}>
+    <Button
+      variant={action === "retry" ? "default" : "outline"}
+      onClick={handleRetry}
+      aria-disabled={retrying || undefined}
+    >
       <RefreshCw aria-hidden className={retrying ? "animate-spin" : undefined} />
       {retrying ? "Trying again…" : "Try again"}
     </Button>
   );
 
   return (
-    <div className="surface-card max-w-2xl space-y-5 p-4 sm:p-5">
+    <div className="panel max-w-2xl space-y-5">
       <div role="alert" className="flex gap-3">
-        <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-status-bad" />
+        <CircleAlert aria-hidden className="mt-1 size-6 shrink-0 text-status-bad" />
         <div className="space-y-1">
-          <h2 className="text-heading">{title}</h2>
-          <p className="text-sm leading-relaxed text-muted-foreground">{body}</p>
+          <h2 className="text-heading-lg">{title}</h2>
+          <p className="text-muted-foreground">{body}</p>
         </div>
       </div>
       {action !== "edit" && (
@@ -62,6 +70,15 @@ export default function LoadError({
         </div>
       )}
       {children}
+      {error instanceof ApiError && error.supportersPass && (
+        <p className="text-sm text-muted-foreground">
+          Supporters still have lookups left this hour.{" "}
+          <Link href="/support" className="link inline-flex min-h-11 items-center">
+            See what they get
+          </Link>
+          .
+        </p>
+      )}
       <DiscordCta placement="error" />
     </div>
   );

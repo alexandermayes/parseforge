@@ -29,6 +29,7 @@ interface MockFetchResponse {
   status: number;
   json: () => Promise<unknown>;
   text: () => Promise<string>;
+  headers: Headers;
 }
 
 function mockResponse(overrides: Partial<MockFetchResponse> = {}): MockFetchResponse {
@@ -37,6 +38,7 @@ function mockResponse(overrides: Partial<MockFetchResponse> = {}): MockFetchResp
     status: 200,
     json: async () => ({}),
     text: async () => "",
+    headers: new Headers(),
     ...overrides,
   };
 }
@@ -55,6 +57,7 @@ function graphqlErrors(messages: string[]): MockFetchResponse {
 
 beforeEach(() => {
   vi.resetModules();
+  Reflect.deleteProperty(globalThis, "parseforgeQuotaHour");
   process.env.WCL_CLIENT_ID = "test-client-id";
   process.env.WCL_CLIENT_SECRET = "test-client-secret";
   vi.stubGlobal("fetch", vi.fn());
@@ -98,23 +101,42 @@ describe("wclQuery", () => {
     expect(cacheDelete).toHaveBeenCalledWith("wcl:token");
   });
 
-  it("Test 3: a 429 on every attempt throws a WCLError whose kind is rate_limited and whose status is 429", async () => {
-    vi.useFakeTimers();
+  it("Test 3: a 429 fails at once, because the quota won't be back in the next few seconds", async () => {
     const { wclQuery } = await import("./wcl-client");
     const mockFetch = fetch as unknown as ReturnType<typeof vi.fn>;
     mockFetch
       .mockResolvedValueOnce(tokenResponse())
-      .mockResolvedValueOnce(mockResponse({ ok: false, status: 429, text: async () => "rate limited" }))
-      .mockResolvedValueOnce(mockResponse({ ok: false, status: 429, text: async () => "rate limited" }))
       .mockResolvedValueOnce(mockResponse({ ok: false, status: 429, text: async () => "rate limited" }));
 
-    const pending = wclQuery("query Test3 { retryExhausted429 }").catch((err) => err);
-    await vi.runAllTimersAsync();
-    const err = await pending;
+    await expect(wclQuery("query Test3 { quotaSpent }")).rejects.toMatchObject({
+      kind: "rate_limited",
+      status: 429,
+      retryAfter: null,
+    });
+    // 1 token mint + 1 GraphQL attempt.
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
 
-    expect(err).toMatchObject({ kind: "rate_limited", status: 429 });
-    // 1 token mint + 3 exhausted GraphQL attempts (MAX_RETRIES = 3).
-    expect(mockFetch).toHaveBeenCalledTimes(4);
+  it("Test 3b: a 429 carries the wait Warcraft Logs asked for", async () => {
+    const { wclQuery } = await import("./wcl-client");
+    const mockFetch = fetch as unknown as ReturnType<typeof vi.fn>;
+    mockFetch
+      .mockResolvedValueOnce(tokenResponse())
+      .mockResolvedValueOnce(mockResponse({ ok: false, status: 429, headers: new Headers({ "Retry-After": "900" }) }));
+
+    await expect(wclQuery("query Test3b { quotaSpent }")).rejects.toMatchObject({ retryAfter: 900 });
+  });
+
+  it("Test 3c: the same query asked for twice at once is sent once, and a failure isn't kept", async () => {
+    const { wclQuery } = await import("./wcl-client");
+    const mockFetch = fetch as unknown as ReturnType<typeof vi.fn>;
+    mockFetch.mockResolvedValueOnce(tokenResponse()).mockResolvedValueOnce(graphqlErrors(["Report does not exist"]));
+    const both = await Promise.allSettled([wclQuery("query Test3c { same }"), wclQuery("query Test3c { same }")]);
+    expect(both.map((r) => r.status)).toEqual(["rejected", "rejected"]);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+
+    mockFetch.mockResolvedValueOnce(graphqlSuccess({ now: "there" }));
+    await expect(wclQuery("query Test3c { same }")).resolves.toEqual({ now: "there" });
   });
 
   it("Test 4: a 500 on every attempt throws a WCLError whose kind is upstream", async () => {
@@ -258,5 +280,47 @@ describe("wclQuery", () => {
       kind: "timeout",
       status: 504,
     });
+  });
+
+  it("Test 12: every query also asks how the hour's quota stands, and a refusal says how long until it resets", async () => {
+    const mockFetch = fetch as unknown as ReturnType<typeof vi.fn>;
+    const { wclQuery } = await import("./wcl-client");
+    const rateLimitData = { limitPerHour: 18000, pointsSpentThisHour: 17990, pointsResetIn: 600 };
+    mockFetch
+      .mockResolvedValueOnce(tokenResponse())
+      .mockResolvedValueOnce(graphqlSuccess({ a: 1, rateLimitData }))
+      .mockResolvedValueOnce(mockResponse({ ok: false, status: 429 }));
+
+    await wclQuery("query Test12a { a }");
+    const sent = JSON.parse(String(mockFetch.mock.calls[1][1].body)).query as string;
+    expect(sent.replace(/\s+/g, " ")).toBe(
+      "query Test12a { a rateLimitData { limitPerHour pointsSpentThisHour pointsResetIn } }",
+    );
+
+    const err = (await wclQuery("query Test12b { b }").catch((e: unknown) => e)) as { kind: string; retryAfter: number };
+    expect(err.kind).toBe("rate_limited");
+    expect(err.retryAfter).toBeGreaterThan(590);
+    expect(err.retryAfter).toBeLessThanOrEqual(600);
+  });
+
+  it("Test 13: a crawler told to wait never makes a person asking the same thing wait, and may share their answer", async () => {
+    const mockFetch = fetch as unknown as ReturnType<typeof vi.fn>;
+    const { wclQuery } = await import("./wcl-client");
+    const { inLane } = await import("./quota");
+    const rateLimitData = { limitPerHour: 18000, pointsSpentThisHour: 14400, pointsResetIn: 600 };
+    mockFetch
+      .mockResolvedValueOnce(tokenResponse())
+      .mockResolvedValueOnce(graphqlSuccess({ a: 1, rateLimitData }))
+      .mockResolvedValueOnce(graphqlSuccess({ b: 2, rateLimitData }));
+    await wclQuery("query Test13a { a }");
+
+    const ask = (lane: "crawler" | "visitor") => inLane(lane, () => wclQuery("query Test13b { b }"));
+    const [first, person, second] = await Promise.allSettled([ask("crawler"), ask("visitor"), ask("crawler")]);
+
+    expect(first).toMatchObject({ status: "rejected", reason: { kind: "rate_limited" } });
+    expect(person).toMatchObject({ status: "fulfilled", value: { b: 2 } });
+    // Already on its way, so it costs no more points.
+    expect(second).toMatchObject({ status: "fulfilled", value: { b: 2 } });
+    expect(mockFetch).toHaveBeenCalledTimes(3);
   });
 });

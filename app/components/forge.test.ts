@@ -8,12 +8,18 @@ vi.mock("@/app/fonts", () => ({ displayFont: { variable: "font-var" } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 
 import type { PerformanceGrade } from "@/lib/constants";
+import { ART } from "@/lib/game-art";
 import { GUIDES, LOG_GUIDE_ICONS } from "@/lib/guides";
 import LogGuide from "@/app/guides/how-to-analyze-wow-classic-logs/page";
 import BentoPanel from "./BentoPanel";
+import BossIcon from "./BossIcon";
+import BossPortrait from "./BossPortrait";
 import GameSlot from "./GameSlot";
 import GradeStamp from "./GradeStamp";
+import PlayerStage from "./PlayerStage";
 import PosterHeading from "./PosterHeading";
+import RaidStage from "./RaidStage";
+import RollingStat from "./RollingStat";
 import Stage from "./Stage";
 import StatHero from "./StatHero";
 
@@ -36,27 +42,16 @@ describe("Stage", () => {
 });
 
 describe("GradeStamp", () => {
-  it("says its grade, because neither the metal nor the drawn letter can be heard", () => {
+  it("says its grade, because a picture of a letter can't be heard", () => {
     for (const grade of GRADES) {
-      expect(renderToStaticMarkup(createElement(GradeStamp, { grade }))).toContain(`aria-label="Grade ${grade}"`);
+      expect(renderToStaticMarkup(createElement(GradeStamp, { grade }))).toContain(`alt="Grade ${grade}"`);
     }
   });
 
-  it("gives the S an edge the A doesn't have, since both are gold", () => {
-    const [s, a] = (["S", "A"] as const).map((grade) => renderToStaticMarkup(createElement(GradeStamp, { grade })));
-    expect(s).toContain("metal-gold");
-    expect(a).toContain("metal-gold");
-    expect(s).toContain("<path");
-    expect(a).not.toContain("<path");
-  });
-
-  it("gives two stamps on a page their own gradients", () => {
-    const html = renderToStaticMarkup(
-      createElement("div", null, createElement(GradeStamp, { grade: "A" }), createElement(GradeStamp, { grade: "D" })),
-    );
-    const ids = [...html.matchAll(/<linearGradient id="([^"]+)"/g)].map((m) => m[1]);
-    expect(new Set(ids).size).toBe(2);
-    for (const id of ids) expect(html).toContain(`url(#${id})`);
+  it("has a coin of its own for every grade", () => {
+    for (const grade of GRADES) {
+      expect(renderToStaticMarkup(createElement(GradeStamp, { grade }))).toContain(`grade-${grade.toLowerCase()}.png`);
+    }
   });
 });
 
@@ -72,7 +67,6 @@ describe("display type", () => {
     const pieces = [
       createElement(PosterHeading, null, "x"),
       createElement(StatHero, { value: "1", unit: "DPS" }),
-      createElement(GradeStamp, { grade: "B" }),
       createElement(BentoPanel, { title: "x" } as PanelProps, "y"),
     ];
     for (const piece of pieces) expect(renderToStaticMarkup(piece)).toContain("font-var");
@@ -94,12 +88,62 @@ describe("BentoPanel", () => {
   });
 });
 
+describe("RollingStat", () => {
+  it("has the real number in the HTML the first time", () => {
+    const html = renderToStaticMarkup(createElement(RollingStat, { value: 3304, from: null, unit: "DPS" }));
+    expect(html.replace(/<[^>]+>/g, "")).toBe("3,304 DPS");
+  });
+});
+
+describe("a stage before its result", () => {
+  const fight = { id: 23, name: "The Lurker Below", encounterID: 100624, kill: true, bossPercentage: 0, duration: 346_000 };
+
+  it("already says whose it is, in capitals, and which pull", () => {
+    const raider = { name: "Samkin", type: "Hunter", icon: "Hunter-BeastMastery" };
+    const html = renderToStaticMarkup(
+      createElement(PlayerStage, { raider, fight } as ComponentProps<typeof PlayerStage>),
+    );
+    for (const part of ["Samkin", "Beast Mastery Hunter", "The Lurker Below", "5:46"]) expect(html).toContain(part);
+  });
+
+  it("lights a kill and not a wipe", () => {
+    const stage = (kill: boolean) =>
+      renderToStaticMarkup(createElement(RaidStage, { fight: { ...fight, kill, bossPercentage: kill ? 0 : 7.2 } }));
+    expect(stage(true)).toContain("--stage-glow");
+    expect(stage(false)).not.toContain("--stage-glow");
+    expect(stage(false)).toContain("Wipe at 7.2%");
+  });
+});
+
+describe("a boss's picture", () => {
+  const portrait = (name: string, encounterID: number) =>
+    renderToStaticMarkup(createElement(BossPortrait, { boss: { name, encounterID } }));
+
+  it("is the portrait where the journal has one, and the icon where it doesn't", () => {
+    expect(portrait("The Lurker Below", 100624)).toContain("ui-ej-boss-the-lurker-below.png");
+    expect(portrait("Bandalar, Summit Guardian", 3337)).toContain("bosses/3337-icon.jpg");
+  });
+
+  it("is a skull for something that isn't a boss, never an empty slot", () => {
+    expect(renderToStaticMarkup(createElement(BossIcon, { id: 0 }))).toContain(`/large/${ART.boss}.jpg`);
+  });
+});
+
 describe("GameSlot", () => {
   it("is decoration, because an icon's name means nothing out loud", () => {
     const html = renderToStaticMarkup(createElement(GameSlot, { icon: "inv_scroll_07", hotkey: 3 }));
     expect(html).toMatch(/^<span aria-hidden="true"/);
     expect(html).toContain('alt=""');
     expect(html).toContain("/large/inv_scroll_07.jpg");
+  });
+
+  it("carries its state where the stylesheet looks for it, and nothing when it has none", () => {
+    const slot = (props: Partial<ComponentProps<typeof GameSlot>>) =>
+      renderToStaticMarkup(createElement(GameSlot, { icon: "inv_helmet_19", ...props }));
+    expect(slot({ quality: "rare" })).toContain('data-quality="rare"');
+    expect(slot({ dim: true })).toContain("data-dim");
+    expect(slot({ cooldown: true })).toContain("data-cooldown");
+    expect(slot({})).not.toMatch(/data-(quality|dim|cooldown|lit)/);
   });
 });
 

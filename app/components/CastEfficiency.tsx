@@ -1,20 +1,15 @@
 "use client";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { CastAnalysis } from "@/lib/wcl-types";
-import SpellLink, { buildRankedNames } from "./SpellLink";
+import { useMemo } from "react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { iconName } from "@/lib/game-art";
 import type { GameVersionId } from "@/lib/game-versions";
 import { useWowheadTooltips } from "@/lib/use-wowhead";
-import { useMemo } from "react";
+import type { CastAnalysis } from "@/lib/wcl-types";
+import BentoPanel from "./BentoPanel";
 import ComparisonBar from "./ComparisonBar";
+import GameSlot from "./GameSlot";
+import SpellLink, { buildRankedNames } from "./SpellLink";
 
 export default function CastEfficiency({ data, gameVersion }: { data: CastAnalysis; gameVersion: GameVersionId }) {
   useWowheadTooltips([data]);
@@ -22,24 +17,19 @@ export default function CastEfficiency({ data, gameVersion }: { data: CastAnalys
 
   const rates = [
     { label: "You", value: data.playerActiveTime, kind: "you" as const },
-    ...(data.topActiveTime > 0
-      ? [{ label: "Top players", value: data.topActiveTime, kind: "them" as const }]
-      : []),
+    ...(data.topActiveTime > 0 ? [{ label: "Top players", value: data.topActiveTime, kind: "them" as const }] : []),
   ];
   const max = Math.max(...rates.map((r) => r.value), 1);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Casts per minute</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <dl className="max-w-md space-y-2 text-sm">
+    <BentoPanel as="h4" title="Casts per minute">
+      <div className="space-y-6">
+        <dl className="grid grid-cols-1 max-w-2xl gap-x-12 gap-y-5 sm:grid-cols-2">
           {rates.map(({ label, value, kind }) => (
-            <div key={label} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd className="font-medium tabular-nums">{value.toFixed(1)}</dd>
-              <dd aria-hidden className="col-span-2">
+            <div key={label} className="flex flex-col-reverse gap-1.5">
+              <dt className="text-sm text-muted-foreground">{label}</dt>
+              <dd className="space-y-2">
+                <span className="text-2xl font-semibold tabular-nums">{value.toFixed(1)}</span>
                 <ComparisonBar kind={kind} percent={(value / max) * 100} />
               </dd>
             </div>
@@ -52,9 +42,15 @@ export default function CastEfficiency({ data, gameVersion }: { data: CastAnalys
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead scope="col">Ability</TableHead>
-                <TableHead scope="col" className="text-right">You</TableHead>
-                <TableHead scope="col" className="text-right">Top</TableHead>
-                <TableHead scope="col" className="text-right">Difference</TableHead>
+                <TableHead scope="col" className="text-right">
+                  You
+                </TableHead>
+                <TableHead scope="col" className="text-right">
+                  Top
+                </TableHead>
+                <TableHead scope="col" className="text-right">
+                  Difference
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -65,10 +61,20 @@ export default function CastEfficiency({ data, gameVersion }: { data: CastAnalys
                 return (
                   <TableRow key={c.guid}>
                     <TableCell className="font-medium whitespace-normal">
-                      <SpellLink name={rankedNames.get(c.guid) ?? c.name} guid={c.guid} gameVersion={gameVersion} />
+                      <span className="flex items-center gap-2.5">
+                        <GameSlot size="sm" icon={iconName(c.icon)} dim={c.playerCpm === 0} />
+                        <SpellLink
+                          name={rankedNames.get(c.guid) ?? c.name}
+                          guid={c.guid}
+                          gameVersion={gameVersion}
+                          icon={false}
+                        />
+                      </span>
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{c.playerCpm.toFixed(1)}</TableCell>
-                    <TableCell className="text-right tabular-nums text-muted-foreground">{c.topCpm.toFixed(1)}</TableCell>
+                    <TableCell className="text-right text-muted-foreground tabular-nums">
+                      {c.topCpm.toFixed(1)}
+                    </TableCell>
                     <TableCell
                       className={`text-right tabular-nums ${
                         diff < -1 ? "text-status-bad" : diff > 1 ? "text-status-good" : "text-muted-foreground"
@@ -83,7 +89,7 @@ export default function CastEfficiency({ data, gameVersion }: { data: CastAnalys
             </TableBody>
           </Table>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </BentoPanel>
   );
 }

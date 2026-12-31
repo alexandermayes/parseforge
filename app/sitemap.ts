@@ -3,6 +3,7 @@ import { getRecentReports } from "@/lib/kv-cache";
 import { DEMO_REPORT } from "@/lib/demo-report";
 import { GUIDES, guidePath } from "@/lib/guides";
 import { hourly } from "@/lib/hourly";
+import { patreonUrl } from "@/lib/supporter-config";
 
 const BASE = "https://parseforge.gg";
 
@@ -20,6 +21,7 @@ const STATIC_ROUTES: MetadataRoute.Sitemap = [
     changeFrequency: "monthly" as const,
     priority: 0.7,
   })),
+  ...(patreonUrl() ? [{ url: `${BASE}/support`, changeFrequency: "yearly" as const, priority: 0.3 }] : []),
   { url: `${BASE}/privacy`, changeFrequency: "yearly", priority: 0.3 },
   { url: `${BASE}/terms`, changeFrequency: "yearly", priority: 0.3 },
   // The landing-page "See a live example" report. Hardcoded so at least one

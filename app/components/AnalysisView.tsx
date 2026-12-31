@@ -1,38 +1,27 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { useRef, useState, type ReactNode, type Ref } from "react";
+import posthog from "posthog-js";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { AnalysisResult } from "@/lib/wcl-types";
+import { useTimeline } from "@/app/analyze/[reportCode]/hooks/useTimeline";
 import type { AnalysisSnapshot } from "@/lib/analysis-history";
+import { ART } from "@/lib/game-art";
 import { PLAYER_SECTIONS, type PlayerSection } from "@/lib/next-action";
+import type { Pull } from "@/lib/pull-label";
 import { useUrlTabState } from "@/lib/use-url-tab-state";
-import DpsComparison from "./DpsComparison";
-import GearComparison from "./GearComparison";
-import TalentComparison from "./TalentComparison";
+import type { AnalysisResult } from "@/lib/wcl-types";
+import AbilityBreakdown from "./AbilityBreakdown";
 import BuffUptimeComparison from "./BuffUptimeComparison";
 import CastEfficiency from "./CastEfficiency";
-import AbilityBreakdown from "./AbilityBreakdown";
-import AbilityPriorityHeatmap from "./AbilityPriorityHeatmap";
-import ComparisonSummary from "./ComparisonSummary";
 import CastTimeline from "./CastTimeline";
+import ComparisonSummary from "./ComparisonSummary";
+import DpsComparison from "./DpsComparison";
+import GameSlot from "./GameSlot";
+import GearComparison from "./GearComparison";
 import Hint from "./Hint";
-import { useTimeline } from "@/app/analyze/[reportCode]/hooks/useTimeline";
-
-export function AnalysisLoading({ children }: { children: ReactNode }) {
-  return (
-    <div className="space-y-5">
-      {children}
-      <div aria-hidden className="space-y-5">
-        <Skeleton className="h-56" />
-        <div className="grid gap-5 lg:grid-cols-2">
-          <Skeleton className="h-80" />
-          <Skeleton className="h-80" />
-        </div>
-      </div>
-    </div>
-  );
-}
+import PlayerPanels from "./PlayerPanels";
+import PlayerStage, { type StageRaider } from "./PlayerStage";
+import TalentComparison from "./TalentComparison";
 
 /** Who the buff, cast and ability sections are averaged over. */
 function comparisonBasis(data: AnalysisResult): string | null {
@@ -45,108 +34,153 @@ function comparisonBasis(data: AnalysisResult): string | null {
   return null;
 }
 
+/**
+ * The number on the stage and the one it replaced, so a change of raider or
+ * pull can roll from one to the other. It outlives the loading in between.
+ */
+function useNumberBefore(current: number | undefined): number | null {
+  const [seen, setSeen] = useState({ current, before: null as number | null });
+  if (current !== undefined && current !== seen.current) {
+    setSeen({ current, before: seen.current ?? null });
+  }
+  return seen.before;
+}
+
 export default function AnalysisView({
+  raider,
+  fight,
+  headingRef,
   data,
   previousSnapshot,
-  kill,
   reportCode,
   fightId,
   sourceId,
+  children,
 }: {
-  data: AnalysisResult;
+  raider: StageRaider | null;
+  fight: Pull | null;
+  headingRef?: Ref<HTMLHeadingElement>;
+  data: AnalysisResult | null;
   previousSnapshot?: AnalysisSnapshot | null;
-  kill: boolean | null;
   reportCode: string;
   fightId: number | null;
   sourceId: number | null;
+  /** What the stage says while there is no result. */
+  children?: ReactNode;
 }) {
-  const [section, setSection] = useUrlTabState<PlayerSection>("ptab", "dps", PLAYER_SECTIONS);
-  const timeline = useTimeline(reportCode, fightId, sourceId, section === "timeline");
+  const [section, setSection] = useUrlTabState<PlayerSection>("ptab", "damage", PLAYER_SECTIONS);
+  const timeline = useTimeline(reportCode, fightId, sourceId, !!data && section === "timeline");
   const detailsRef = useRef<HTMLHeadingElement>(null);
+  const numberBefore = useNumberBefore(data?.dps.playerDps);
 
-  const openSection = (next: PlayerSection) => {
+  const pickSection = (next: PlayerSection) => {
     setSection(next);
+    posthog.capture("report_section_opened", { tab: "player", section: next });
+  };
+  const openSection = (next: PlayerSection) => {
+    pickSection(next);
     detailsRef.current?.focus({ preventScroll: true });
     detailsRef.current?.scrollIntoView({ block: "start" });
   };
 
-  const basis = comparisonBasis(data);
+  const basis = data && comparisonBasis(data);
+  const healer = data?.playerRole === "healer";
 
   return (
-    <div className="space-y-6">
-      <ComparisonSummary
-        data={data}
-        previousSnapshot={previousSnapshot}
-        kill={kill}
-        reportCode={reportCode}
-        fightId={fightId}
-        sourceId={sourceId}
-        onOpenSection={openSection}
-      />
+    <div className="space-y-5">
+      <PlayerStage raider={raider} fight={fight} itemLevel={data?.gear.playerAvgIlvl} headingRef={headingRef}>
+        {data ? (
+          <ComparisonSummary
+            // A new one for each result, so its number and its grade land.
+            key={`${fightId}:${sourceId}`}
+            data={data}
+            previousNumber={numberBefore}
+            previousSnapshot={previousSnapshot}
+            kill={fight?.kill ?? null}
+            reportCode={reportCode}
+            fightId={fightId}
+            sourceId={sourceId}
+            onOpenSection={openSection}
+          />
+        ) : (
+          children
+        )}
+      </PlayerStage>
 
-      <section aria-labelledby="details-heading" className="space-y-3">
-        <div className="flex items-center gap-1">
-          <h3 id="details-heading" ref={detailsRef} tabIndex={-1} className="w-fit rounded-sm text-heading">
-            Details
-          </h3>
-          {basis && <Hint label="Who the top players are">{basis}</Hint>}
-        </div>
+      {data && (
+        <>
+          <PlayerPanels data={data} previous={previousSnapshot} onOpenSection={openSection} />
 
-        <Tabs value={section} onValueChange={(v) => setSection(v as PlayerSection)} activationMode="manual">
-          <TabsList variant="section" aria-label="Sections">
-            <TabsTrigger value="dps">{data.playerRole === "healer" ? "HPS" : "DPS"}</TabsTrigger>
-            <TabsTrigger value="abilities">Abilities</TabsTrigger>
-            <TabsTrigger value="gear">Gear</TabsTrigger>
-            <TabsTrigger value="talents">Talents</TabsTrigger>
-            <TabsTrigger value="buffs">Buffs</TabsTrigger>
-            <TabsTrigger value="casts">Casts</TabsTrigger>
-            <TabsTrigger value="timeline">Timeline</TabsTrigger>
-          </TabsList>
+          <section aria-labelledby="details-heading" className="space-y-5 pt-10">
+            <div className="flex items-center gap-1.5">
+              <h3 id="details-heading" ref={detailsRef} tabIndex={-1} className="w-fit rounded-sm text-heading-lg">
+                Details
+              </h3>
+              {basis && <Hint label="Who the top players are">{basis}</Hint>}
+            </div>
 
-          <TabsContent value="dps">
-            <DpsComparison
-              data={data.dps}
-              role={data.playerRole}
-              healer={data.healer}
-              previousSnapshot={previousSnapshot}
-            />
-          </TabsContent>
+            <Tabs
+              // The timeline sits under the casts, and opens when asked for.
+              value={section === "timeline" ? "casts" : section}
+              onValueChange={(v) => pickSection(v as PlayerSection)}
+              activationMode="manual"
+            >
+              <TabsList variant="bar" aria-label="Details" className="max-w-2xl">
+                {(
+                  [
+                    ["damage", healer ? "Healing" : "Damage", healer ? ART.healing : ART.damage],
+                    ["gear", "Gear", ART.gear],
+                    ["talents", "Talents", ART.talents],
+                    ["buffs", "Buffs", ART.buffs],
+                    ["casts", "Casts", ART.casts],
+                  ] as const
+                ).map(([value, label, icon]) => (
+                  <TabsTrigger key={value} value={value}>
+                    <GameSlot icon={icon} />
+                    {label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
 
-          <TabsContent value="abilities" className="space-y-4">
-            <AbilityBreakdown data={data.abilities} gameVersion={data.gameVersion} />
-            {data.abilityPriority.length > 0 && (
-              <AbilityPriorityHeatmap data={data.abilityPriority} gameVersion={data.gameVersion} />
-            )}
-          </TabsContent>
+              <TabsContent value="damage" className="animate-switch space-y-5">
+                <DpsComparison
+                  data={data.dps}
+                  role={data.playerRole}
+                  healer={data.healer}
+                  previousSnapshot={previousSnapshot}
+                />
+                <AbilityBreakdown data={data.abilities} gameVersion={data.gameVersion} />
+              </TabsContent>
 
-          <TabsContent value="gear">
-            <GearComparison data={data.gear} popularity={data.gearPopularity} gameVersion={data.gameVersion} />
-          </TabsContent>
+              <TabsContent value="gear" className="animate-switch">
+                <GearComparison data={data.gear} popularity={data.gearPopularity} gameVersion={data.gameVersion} />
+              </TabsContent>
 
-          <TabsContent value="talents">
-            <TalentComparison data={data.talents} consensus={data.talentConsensus} />
-          </TabsContent>
+              <TabsContent value="talents" className="animate-switch">
+                <TalentComparison data={data.talents} consensus={data.talentConsensus} className={data.playerClass} />
+              </TabsContent>
 
-          <TabsContent value="buffs">
-            <BuffUptimeComparison data={data.buffs} consumables={data.consumables} gameVersion={data.gameVersion} />
-          </TabsContent>
+              <TabsContent value="buffs" className="animate-switch">
+                <BuffUptimeComparison data={data.buffs} consumables={data.consumables} gameVersion={data.gameVersion} />
+              </TabsContent>
 
-          <TabsContent value="casts">
-            <CastEfficiency data={data.casts} gameVersion={data.gameVersion} />
-          </TabsContent>
-
-          <TabsContent value="timeline">
-            <CastTimeline
-              result={timeline.data}
-              loading={timeline.loading}
-              error={timeline.error}
-              onRetry={timeline.run}
-              gameVersion={data.gameVersion}
-              onFilterToggle={timeline.captureFilterUsed}
-            />
-          </TabsContent>
-        </Tabs>
-      </section>
+              <TabsContent value="casts" className="animate-switch space-y-5">
+                <CastEfficiency data={data.casts} gameVersion={data.gameVersion} />
+                <CastTimeline
+                  open={section === "timeline" || !!timeline.data}
+                  onOpen={() => pickSection("timeline")}
+                  result={timeline.data}
+                  loading={timeline.loading}
+                  error={timeline.error}
+                  onRetry={timeline.run}
+                  gameVersion={data.gameVersion}
+                  onFilterToggle={timeline.captureFilterUsed}
+                />
+              </TabsContent>
+            </Tabs>
+          </section>
+        </>
+      )}
     </div>
   );
 }

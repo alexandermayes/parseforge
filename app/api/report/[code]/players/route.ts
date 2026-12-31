@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { wclQuery } from "@/lib/wcl-client";
 import { errorResponse, isValidReportCode } from "@/lib/api-utils";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { inLane, laneFor } from "@/lib/quota";
+import { loadReport } from "@/lib/report-meta";
+import { savedWclQuery } from "@/lib/saved-query";
 import type { WCLPlayerDetails } from "@/lib/wcl-types";
 
 interface PlayerDetailsResponse {
@@ -43,25 +45,29 @@ export async function GET(
   const limited = await checkRateLimit(request, "report-players");
   if (limited) return limited;
 
-  try {
-    const data = await wclQuery<PlayerDetailsResponse>(QUERY, {
-      code,
-      fightIDs: [parseInt(fightId, 10)],
-    });
+  return inLane(laneFor(request.headers), async () => {
+    try {
+      const { settled } = await loadReport(code);
+      const data = await savedWclQuery<PlayerDetailsResponse>(
+        QUERY,
+        { code, fightIDs: [parseInt(fightId, 10)] },
+        { settled },
+      );
 
-    const allPlayers = Object.values(
-      data.reportData.report.playerDetails.data.playerDetails
-    ).flat();
+      const allPlayers = Object.values(
+        data.reportData.report.playerDetails.data.playerDetails
+      ).flat();
 
-    const players = allPlayers.map((p) => ({
-      id: p.id,
-      name: p.name,
-      type: p.type,
-      icon: p.icon,
-    }));
+      const players = allPlayers.map((p) => ({
+        id: p.id,
+        name: p.name,
+        type: p.type,
+        icon: p.icon,
+      }));
 
-    return NextResponse.json({ players });
-  } catch (error) {
-    return errorResponse(error, `players-${code}`);
-  }
+      return NextResponse.json({ players });
+    } catch (error) {
+      return errorResponse(error, `players-${code}`);
+    }
+  });
 }

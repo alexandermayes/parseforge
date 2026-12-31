@@ -98,6 +98,12 @@ export const RATE_LIMITS: Record<string, number> = {
   report: 60,
   "report-players": 60,
   timeline: 20,
+  // A guild page, or the guild behind a pasted link. An uncached one costs two
+  // lookups, so it gets less than a report does.
+  guild: 20,
+  // Who is signed in. "Check again" asks Discord each time.
+  me: 20,
+  "sign-in": 10,
   // D-16: the ParseForge Discord bot's own authenticated lane (lib/rate-limit.ts
   // checkCallerRateLimit) on /api/analyze, /api/raid-overview and /api/report.
   // Per Discord member, via the bot's authenticated x-parseforge-bot-key header —
@@ -107,6 +113,8 @@ export const RATE_LIMITS: Record<string, number> = {
   // of which member is calling — bounds total spend even if member ids are spoofed.
   "bot-aggregate": 120,
 };
+/** How many times the limits above a supporter gets. */
+export const SUPPORTER_RATE_MULTIPLIER = 3;
 
 // Cap on fights per /api/cla request. Each selected fight fans out to multiple
 // WCL queries (buff batches + combatant info), so this bounds the worst-case

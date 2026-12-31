@@ -229,6 +229,32 @@ describe("checkCommandAllowed — daily cap keyed by UTC day", () => {
   });
 });
 
+describe("checkCommandAllowed — supporters", () => {
+  afterEach(() => {
+    delete process.env.ANALYSIS_DAILY_CAP;
+    delete process.env.HELP_DAILY_CAP;
+  });
+
+  it("aren't held to the analysis cap and don't use it up, but keep the cooldown and the /help cap", async () => {
+    process.env.ANALYSIS_DAILY_CAP = "1";
+    process.env.HELP_DAILY_CAP = "1";
+    const store = freshStore();
+    const now = new Date();
+    const run = (command: string, userId: string, supporter: boolean) =>
+      checkCommandAllowed({ command, userId, supporter, now }, { store });
+
+    expect((await run("raid", "s1", true)).ok).toBe(true);
+    expect((await run("raid", "s1", true)).ok).toBe(false);
+    expect((await run("raid", "s2", true)).ok).toBe(true);
+    expect((await run("raid", "m1", false)).ok).toBe(true);
+    expect((await run("raid", "m2", false)).ok).toBe(false);
+    expect((await run("raid", "s3", true)).ok).toBe(true);
+
+    expect((await run("help", "s4", true)).ok).toBe(true);
+    expect((await run("help", "s5", true)).ok).toBe(false);
+  });
+});
+
 describe("checkCommandAllowed — fails closed", () => {
   it("returns unavailable when the store is null", async () => {
     const result = await checkCommandAllowed(

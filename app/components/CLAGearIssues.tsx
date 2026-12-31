@@ -1,9 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { CLAPlayerResult, CLAGearIssue, GearIssueSeverity } from "@/lib/cla-types";
+import type { CLAPlayerResult, CLAGearIssue, GearIssueSeverity, GearIssueType } from "@/lib/cla-types";
 import { useWowheadTooltips } from "@/lib/use-wowhead";
+import { ART } from "@/lib/game-art";
 import { getGameVersion, type GameVersionId } from "@/lib/game-versions";
+import GameSlot from "./GameSlot";
 import ItemLink, { GemLinks } from "./ItemLink";
 import PlayerAccordionRow, { AccordionList } from "./PlayerAccordionRow";
 
@@ -14,6 +16,15 @@ const SEVERITY: Record<GearIssueSeverity, { label: string; text: string }> = {
   info: { label: "Note", text: "text-muted-foreground" },
 };
 
+const ISSUE_ICON: Record<GearIssueType, string> = {
+  missing_enchant: ART.enchants,
+  missing_gem: ART.gems,
+  empty_socket: ART.gems,
+  wrong_gem_type: ART.gems,
+  missing_weapon_enhancement: ART.weapon,
+  low_ilvl: ART.gear,
+};
+
 const bySeverity = (a: CLAGearIssue, b: CLAGearIssue) =>
   SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity);
 
@@ -22,9 +33,17 @@ interface Props {
   gameVersion: GameVersionId;
 }
 
-export function CLAGearIssuesView({ players, gameVersion }: Props) {
-  const [expandedPlayer, setExpandedPlayer] = useState<number | null>(null);
-  useWowheadTooltips([players, expandedPlayer]);
+export function CLAGearIssuesView({
+  players,
+  gameVersion,
+  openRaider,
+  onOpenRaider,
+}: Props & {
+  /** Whose row is open. The stage above can open one. */
+  openRaider: number | null;
+  onOpenRaider: (sourceId: number | null) => void;
+}) {
+  useWowheadTooltips([players, openRaider]);
 
   const withIssues = useMemo(
     () =>
@@ -48,35 +67,33 @@ export function CLAGearIssuesView({ players, gameVersion }: Props) {
   }
 
   return (
-    <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">
-        {withIssues.length} of {players.length} raiders have something to fix.
-      </p>
-      <AccordionList>
-        {withIssues.map((player) => {
-          const expanded = expandedPlayer === player.sourceId;
-          return (
-            <PlayerAccordionRow
-              key={player.sourceId}
-              name={player.name}
-              className={player.className}
-              spec={player.spec}
-              isExpanded={expanded}
-              onToggle={() => setExpandedPlayer(expanded ? null : player.sourceId)}
-              summary={SEVERITIES.map((severity) => {
-                const slots = player.gearIssues.filter((i) => i.severity === severity).map((i) => i.slotName);
-                if (slots.length === 0) return null;
-                return (
-                  <span key={severity} className="block">
-                    <span className={`font-medium ${SEVERITY[severity].text}`}>{SEVERITY[severity].label}:</span>{" "}
-                    {[...new Set(slots)].join(", ")}
-                  </span>
-                );
-              })}
-            >
-              <ul className="divide-y divide-border text-sm">
-                {player.gearIssues.map((issue, i) => (
-                  <li key={`${issue.slotIndex}-${issue.issueType}-${i}`} className="space-y-0.5 py-2.5">
+    <AccordionList>
+      {withIssues.map((player) => {
+        const expanded = openRaider === player.sourceId;
+        return (
+          <PlayerAccordionRow
+            key={player.sourceId}
+            name={player.name}
+            className={player.className}
+            spec={player.spec}
+            isExpanded={expanded}
+            onToggle={() => onOpenRaider(expanded ? null : player.sourceId)}
+            summary={SEVERITIES.map((severity) => {
+              const slots = player.gearIssues.filter((i) => i.severity === severity).map((i) => i.slotName);
+              if (slots.length === 0) return null;
+              return (
+                <span key={severity} className="block">
+                  <span className={`font-medium ${SEVERITY[severity].text}`}>{SEVERITY[severity].label}:</span>{" "}
+                  {[...new Set(slots)].join(", ")}
+                </span>
+              );
+            })}
+          >
+            <ul className="divide-y divide-border text-sm">
+              {player.gearIssues.map((issue, i) => (
+                <li key={`${issue.slotIndex}-${issue.issueType}-${i}`} className="flex items-center gap-3 py-2.5">
+                  <GameSlot size="sm" icon={ISSUE_ICON[issue.issueType]} />
+                  <div className="min-w-0 space-y-0.5">
                     <p>
                       <span className="text-muted-foreground">{issue.slotName}</span>{" "}
                       {issue.itemId > 0 && (
@@ -94,14 +111,14 @@ export function CLAGearIssuesView({ players, gameVersion }: Props) {
                       </span>{" "}
                       {issue.description}
                     </p>
-                  </li>
-                ))}
-              </ul>
-            </PlayerAccordionRow>
-          );
-        })}
-      </AccordionList>
-    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </PlayerAccordionRow>
+        );
+      })}
+    </AccordionList>
   );
 }
 

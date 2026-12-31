@@ -16,6 +16,9 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      # Writes next-env.d.ts, which isn't in Git: without it a fresh checkout
+      # doesn't know what importing a .png gives.
+      - run: npx next typegen
       - run: npx tsc --noEmit
       - run: npm test
       # The build prerenders / and /sitemap.xml, which touch WCL/Redis. Those
