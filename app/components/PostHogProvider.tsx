@@ -10,6 +10,7 @@ import {
 } from "@/lib/consent";
 import type { ConsentAction } from "@/lib/consent";
 import { connectAnalytics, discardWaitingEvents } from "@/lib/analytics";
+import { earlyAnswers } from "@/lib/early-request";
 
 const POSTHOG_KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY ?? "";
 
@@ -24,7 +25,19 @@ const POSTHOG_KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY ?? "";
 // (02.1-DIAGNOSIS.md is what happened when it did).
 let loading: Promise<PostHog> | undefined;
 
+/** The next time the browser has nothing better to do. Safari can't say, so it gets a short wait. */
+const whenIdle = () =>
+  new Promise<void>((done) => {
+    if ("requestIdleCallback" in window) requestIdleCallback(() => done(), { timeout: 1000 });
+    else setTimeout(done, 200);
+  });
+
 async function loadPostHog(): Promise<PostHog> {
+  // Starting the library holds up a phone for a good part of a second. On a report that
+  // fell just as the answer came in, so let the answer be shown first. One that takes
+  // longer than this isn't worth missing a visit for.
+  await earlyAnswers(3000);
+  await whenIdle();
   const { default: posthog } = await import("posthog-js");
   posthog.init(POSTHOG_KEY, {
     api_host: "/ingest",

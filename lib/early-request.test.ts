@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchJson, postJson } from "./api-error";
-import { earlyRequestScript, type EarlyRequest } from "./early-request";
+import { earlyAnswers, earlyRequestScript, type EarlyRequest } from "./early-request";
 
 const fetchMock = vi.fn<typeof fetch>();
 const RAID: EarlyRequest = { url: "/api/raid-overview", body: { reportCode: "ZjKgNYxVcAqR8pGJ", fightId: 23 } };
@@ -75,5 +75,40 @@ describe("an early request", () => {
     expect(script).not.toContain("<");
     runInPage({ url: "/x</script>" });
     expect(fetchMock.mock.calls[0][0]).toBe("/x</script>");
+  });
+});
+
+describe("waiting for the page's answers", () => {
+  const settled = async (wait: Promise<void>) => {
+    let done = false;
+    void wait.then(() => (done = true));
+    await new Promise((r) => setTimeout(r, 5));
+    return done;
+  };
+
+  it("is over at once on a page that asked for nothing", async () => {
+    expect(await settled(earlyAnswers(60_000))).toBe(true);
+  });
+
+  it("lasts until the answer is in, whoever took it", async () => {
+    let answer: (response: Response) => void = () => {};
+    fetchMock.mockReturnValue(new Promise((r) => (answer = r)));
+    runInPage(RAID);
+    const shown = postJson(RAID.url, RAID.body);
+    const wait = earlyAnswers(60_000);
+    expect(await settled(wait)).toBe(false);
+    answer(Response.json({}));
+    await shown;
+    expect(await settled(wait)).toBe(true);
+  });
+
+  it("is over when the request fails, or takes longer than the limit", async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    runInPage(RAID);
+    expect(await settled(earlyAnswers(60_000))).toBe(true);
+
+    fetchMock.mockReturnValue(new Promise(() => {}));
+    runInPage({ url: "/api/guild?name=Sage" });
+    expect(await settled(earlyAnswers(1))).toBe(true);
   });
 });

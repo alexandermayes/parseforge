@@ -13,6 +13,7 @@ export interface EarlyRequest {
 interface Started {
   response: Promise<Response>;
   abort: () => void;
+  taken?: boolean;
 }
 
 declare global {
@@ -53,10 +54,17 @@ export function takeEarlyRequest(url: string, init?: RequestInit): Promise<Respo
   if (typeof window === "undefined" || !window.earlyRequests) return undefined;
   const key = keyOf(url, init?.body);
   const started = window.earlyRequests[key];
-  if (!started) return undefined;
+  if (!started || started.taken) return undefined;
 
-  delete window.earlyRequests[key];
+  started.taken = true;
   if (init?.signal?.aborted) started.abort();
   init?.signal?.addEventListener("abort", started.abort, { once: true });
   return started.response;
+}
+
+/** Resolves once every answer the page asked for in its HTML is in, or after `limitMs`. At once if it asked for none. */
+export async function earlyAnswers(limitMs: number): Promise<void> {
+  const responses = Object.values(window.earlyRequests ?? {}).map(({ response }) => response);
+  if (responses.length === 0) return;
+  await Promise.race([Promise.allSettled(responses), new Promise((done) => setTimeout(done, limitMs))]);
 }
