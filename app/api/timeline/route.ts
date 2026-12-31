@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { wclQuery } from "@/lib/wcl-client";
 import { cachedApiHandler, parseBody, isValidReportCode, badRequest } from "@/lib/api-utils";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { loadReport } from "@/lib/report-meta";
+import { savedWclQuery } from "@/lib/saved-query";
 import { TIMELINE_CASTS_QUERY, TIMELINE_CASTS_PAGE_QUERY } from "@/lib/wcl-queries";
 import { buildCastTimeline } from "@/lib/timeline-engine";
 import type { TimelineDeathEvent } from "@/lib/timeline-engine";
@@ -74,12 +75,10 @@ export async function POST(request: NextRequest) {
     return badRequest("Invalid fight or source id — expected integers.");
   }
 
-  return cachedApiHandler(`timeline-${reportCode}-${fightId}-${sourceId}`, async () => {
-    const first = await wclQuery<TimelineCastsResponse>(TIMELINE_CASTS_QUERY, {
-      code: reportCode,
-      fightIDs: [fightId],
-      sourceID: sourceId,
-    });
+  return cachedApiHandler(request, `timeline-${reportCode}-${fightId}-${sourceId}`, async () => {
+    const { settled } = await loadReport(reportCode);
+    const raider = { code: reportCode, fightIDs: [fightId], sourceID: sourceId };
+    const first = await savedWclQuery<TimelineCastsResponse>(TIMELINE_CASTS_QUERY, raider, { settled });
 
     const report = first.reportData.report;
     const fight = report.fights[0];
@@ -109,12 +108,11 @@ export async function POST(request: NextRequest) {
         truncated = true;
         break;
       }
-      const page = await wclQuery<TimelineCastsPageResponse>(TIMELINE_CASTS_PAGE_QUERY, {
-        code: reportCode,
-        fightIDs: [fightId],
-        sourceID: sourceId,
-        startTime: nextPageTimestamp,
-      });
+      const page: TimelineCastsPageResponse = await savedWclQuery<TimelineCastsPageResponse>(
+        TIMELINE_CASTS_PAGE_QUERY,
+        { ...raider, startTime: nextPageTimestamp },
+        { settled },
+      );
       const pageEvents = page.reportData.report.castEvents;
       castEvents.push(...(pageEvents?.data ?? []));
       nextPageTimestamp = pageEvents?.nextPageTimestamp ?? null;

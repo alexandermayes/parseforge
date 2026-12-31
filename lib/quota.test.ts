@@ -1,0 +1,179 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
+const GOOGLEBOT = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
+
+const at = (fraction: number, pointsResetIn = 1800) => ({
+  limitPerHour: 18000,
+  pointsSpentThisHour: 18000 * fraction,
+  pointsResetIn,
+});
+
+async function load() {
+  vi.resetModules();
+  return import("./quota");
+}
+
+beforeEach(() => {
+  Reflect.deleteProperty(globalThis, "parseforgeQuotaHour");
+  vi.useFakeTimers();
+  vi.spyOn(console, "log").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+describe("laneWait", () => {
+  it("lets everyone through until Warcraft Logs has said what is spent", async () => {
+    const { inLane, laneWait } = await load();
+    expect(inLane("crawler", laneWait)).toBeNull();
+    expect(inLane("visitor", laneWait)).toBeNull();
+  });
+
+  it("stops crawlers at their share of the hour, and nobody else", async () => {
+    const { inLane, laneWait, noteQuota } = await load();
+    noteQuota(at(0.69), "query A { a }");
+    expect(inLane("crawler", laneWait)).toBeNull();
+
+    noteQuota(at(0.7), "query A { a }");
+    expect(inLane("crawler", laneWait)).toBe(1800);
+    expect(inLane("visitor", laneWait)).toBeNull();
+    expect(laneWait()).toBeNull();
+  });
+
+  it("starts over when the hour does", async () => {
+    const { inLane, laneWait, noteQuota } = await load();
+    noteQuota(at(0.95, 60), "query A { a }");
+    expect(inLane("crawler", laneWait)).toBe(60);
+
+    vi.advanceTimersByTime(61_000);
+    expect(inLane("crawler", laneWait)).toBeNull();
+
+    noteQuota(at(0.01, 3600), "query A { a }");
+    expect(inLane("crawler", laneWait)).toBeNull();
+  });
+
+  it("isn't talked down by an answer that arrives late", async () => {
+    const { inLane, laneWait, noteQuota } = await load();
+    noteQuota(at(0.8), "query A { a }");
+    noteQuota(at(0.6), "query B { b }");
+    expect(inLane("crawler", laneWait)).toBe(1800);
+  });
+
+  it("is shared by pages and API routes, which each load their own copy of the module", async () => {
+    const page = await load();
+    const route = await load();
+    page.noteQuota(at(0.8), "query A { a }");
+    expect(route.inLane("crawler", route.laneWait)).toBe(1800);
+  });
+
+  it("ignores an answer without usable figures", async () => {
+    const { inLane, laneWait, noteQuota } = await load();
+    noteQuota(at(0.8), "query A { a }");
+    noteQuota(undefined, "query B { b }");
+    noteQuota({ limitPerHour: 0, pointsSpentThisHour: 1, pointsResetIn: 1 }, "query B { b }");
+    expect(inLane("crawler", laneWait)).toBe(1800);
+  });
+});
+
+describe("with supporters", () => {
+  const TIER = {
+    NEXT_PUBLIC_PATREON_URL: "https://www.patreon.com/test",
+    DISCORD_CLIENT_ID: "1",
+    DISCORD_CLIENT_SECRET: "test-client-secret",
+    DISCORD_BOT_TOKEN: "test-bot-token",
+    SUPPORTER_ROLE_ID: "2",
+  };
+  const tierOn = () => Object.entries(TIER).forEach(([name, value]) => vi.stubEnv(name, value));
+
+  it("keeps the last tenth of the hour for them", async () => {
+    tierOn();
+    const { inLane, laneWait, noteQuota } = await load();
+    noteQuota(at(0.89), "query A { a }");
+    expect(inLane("visitor", laneWait)).toBeNull();
+
+    noteQuota(at(0.9), "query A { a }");
+    expect(inLane("visitor", laneWait)).toBe(1800);
+    expect(inLane("supporter", laneWait)).toBeNull();
+  });
+
+  it("says when a supporter wouldn't have had to wait", async () => {
+    tierOn();
+    const { inLane, noteQuota, supportersPass } = await load();
+    expect(supportersPass()).toBe(false);
+    noteQuota(at(0.92), "query A { a }");
+    expect(inLane("visitor", supportersPass)).toBe(true);
+    expect(inLane("crawler", supportersPass)).toBe(false);
+    noteQuota(at(1), "query A { a }");
+    expect(inLane("visitor", supportersPass)).toBe(false);
+  });
+
+  it("puts a signed-in supporter in their lane, and nobody who only says so", async () => {
+    tierOn();
+    const { laneFor } = await load();
+    const { newSession, sealSession } = await import("./session");
+    const cookie = (supporter: boolean) =>
+      new Headers({ "user-agent": CHROME, cookie: `a=1; pf_session=${sealSession(newSession({ id: "3", name: "Leeroy" }, supporter))}` });
+
+    expect(laneFor(cookie(true))).toBe("supporter");
+    expect(laneFor(cookie(false))).toBe("visitor");
+    expect(laneFor(new Headers({ "user-agent": CHROME, cookie: "pf_member=supporter" }))).toBe("visitor");
+    expect(laneFor(new Headers({ "user-agent": CHROME, "x-parseforge-supporter": "1" }))).toBe("visitor");
+  });
+
+  it("takes the Discord bot's word for a member, but only with its key", async () => {
+    tierOn();
+    const { laneFor } = await load();
+    const key = "k".repeat(40);
+    vi.stubEnv("BOT_INTERNAL_API_KEY", key);
+    const from = (init: Record<string, string>) => laneFor(new Headers({ "user-agent": "undici/6.0", ...init }));
+
+    expect(from({ "x-parseforge-bot-key": key, "x-parseforge-supporter": "1" })).toBe("supporter");
+    expect(from({ "x-parseforge-bot-key": key })).toBe("visitor");
+    expect(from({ "x-parseforge-bot-key": "wrong", "x-parseforge-supporter": "1" })).toBe("crawler");
+  });
+
+  it("has no supporter lane while any of the setup is missing", async () => {
+    tierOn();
+    const { newSession, sealSession } = await import("./session");
+    const cookie = `pf_session=${sealSession(newSession({ id: "3", name: "Leeroy" }, true))}`;
+    vi.stubEnv("SUPPORTER_ROLE_ID", "");
+    const { inLane, laneFor, laneWait, noteQuota } = await load();
+    expect(laneFor(new Headers({ "user-agent": CHROME, cookie }))).toBe("visitor");
+    noteQuota(at(0.95), "query A { a }");
+    expect(inLane("visitor", laneWait)).toBeNull();
+  });
+});
+
+describe("quotaWait", () => {
+  it("says when the points come back only if they are what ran out", async () => {
+    const { noteQuota, quotaWait } = await load();
+    expect(quotaWait()).toBeNull();
+    noteQuota(at(0.5), "query A { a }");
+    expect(quotaWait()).toBeNull();
+    noteQuota(at(0.99), "query A { a }");
+    expect(quotaWait()).toBe(1800);
+  });
+});
+
+describe("laneFor", () => {
+  const headers = (init: Record<string, string>) => new Headers(init);
+
+  it("tells people and crawlers apart by user agent", async () => {
+    const { laneFor } = await load();
+    expect(laneFor(headers({ "user-agent": CHROME }))).toBe("visitor");
+    expect(laneFor(headers({ "user-agent": GOOGLEBOT }))).toBe("crawler");
+    expect(laneFor(headers({}))).toBe("crawler");
+  });
+
+  it("counts our own Discord bot as the member it asks for", async () => {
+    const { laneFor } = await load();
+    const key = "k".repeat(40);
+    vi.stubEnv("BOT_INTERNAL_API_KEY", key);
+    expect(laneFor(headers({ "user-agent": "undici/6.0", "x-parseforge-bot-key": key }))).toBe("visitor");
+    expect(laneFor(headers({ "user-agent": "undici/6.0", "x-parseforge-bot-key": "wrong" }))).toBe("crawler");
+  });
+});

@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
-import { RATE_LIMITS, RATE_LIMIT_WINDOW } from "./constants";
+import { RATE_LIMITS, RATE_LIMIT_WINDOW, SUPPORTER_RATE_MULTIPLIER } from "./constants";
 import { logEvent } from "./observability";
+import { isSupporter, readSession } from "./session";
 
 // Per-IP sliding-window rate limiting for the API routes, backed by the same
 // Upstash Redis the result cache uses.
@@ -33,16 +34,19 @@ const redis = enabled ? new Redis({ url: REDIS_URL, token: REDIS_TOKEN }) : null
 // instance (each holds its own sliding window).
 const limiters = new Map<string, Ratelimit>();
 
-function limiterFor(bucket: string): Ratelimit {
-  let limiter = limiters.get(bucket);
+/** A supporter's bucket is counted apart, and holds more. */
+function limiterFor(bucket: string, supporter = false): Ratelimit {
+  const name = supporter ? `${bucket}:supporter` : bucket;
+  let limiter = limiters.get(name);
   if (!limiter) {
-    const limit = RATE_LIMITS[bucket] ?? 30; // conservative default for unknown buckets
+    const base = RATE_LIMITS[bucket] ?? 30; // conservative default for unknown buckets
+    const limit = supporter ? base * SUPPORTER_RATE_MULTIPLIER : base;
     limiter = new Ratelimit({
       redis: redis!,
       limiter: Ratelimit.slidingWindow(limit, RATE_LIMIT_WINDOW),
-      prefix: `rl:${bucket}`,
+      prefix: `rl:${name}`,
     });
-    limiters.set(bucket, limiter);
+    limiters.set(name, limiter);
   }
   return limiter;
 }
@@ -69,7 +73,10 @@ export async function checkRateLimit(
   if (!enabled || !redis) return null;
 
   try {
-    const { success, reset } = await limiterFor(bucket).limit(clientKey(request));
+    const session = readSession(request.headers);
+    const { success, reset } = await (session && isSupporter(session)
+      ? limiterFor(bucket, true).limit(`discord:${session.id}`)
+      : limiterFor(bucket).limit(clientKey(request)));
     if (success) return null;
 
     logEvent("rate_limited", { route: bucket });
@@ -134,7 +141,7 @@ export const BOT_CALLER_HEADER = "x-discord-user-id";
 const DISCORD_SNOWFLAKE_RE = /^\d{17,20}$/;
 
 /**
- * True when `request` carries a valid bot shared secret in `BOT_KEY_HEADER`.
+ * True when `headers` carry a valid bot shared secret in `BOT_KEY_HEADER`.
  * Fails closed: returns false (never throws) when `BOT_INTERNAL_API_KEY` is
  * unset or shorter than 32 characters, when the header is missing, or when
  * the header's length differs from the secret's. Otherwise compares the two
@@ -142,12 +149,12 @@ const DISCORD_SNOWFLAKE_RE = /^\d{17,20}$/;
  * secret byte-by-byte. On its own this only identifies the caller as the
  * bot — it is never treated as exempt from rate limiting.
  */
-export function isAuthenticatedBotRequest(request: Request): boolean {
+export function isAuthenticatedBotRequest(headers: Headers): boolean {
   try {
     const secret = process.env.BOT_INTERNAL_API_KEY ?? "";
     if (secret.length < 32) return false;
 
-    const provided = request.headers.get(BOT_KEY_HEADER);
+    const provided = headers.get(BOT_KEY_HEADER);
     if (!provided) return false;
 
     const secretBuf = Buffer.from(secret, "utf8");
@@ -177,7 +184,7 @@ export async function checkCallerRateLimit(
   request: Request,
   bucket: string,
 ): Promise<NextResponse | null> {
-  if (!isAuthenticatedBotRequest(request)) {
+  if (!isAuthenticatedBotRequest(request.headers)) {
     return checkRateLimit(request, bucket);
   }
 

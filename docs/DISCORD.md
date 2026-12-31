@@ -194,7 +194,7 @@ Names only — see `bot/.env.example` for the full list and never a value in thi
 `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `DISCORD_GUILD_ID`, `PARSEFORGE_API_URL`, `KV_REST_API_URL`,
 `KV_REST_API_TOKEN`, `GITHUB_TOKEN`, `GITHUB_REPO`, `FEEDBACK_CHANNEL_ID`, `OPS_CHANNEL_ID`,
 `COMMANDS_ENABLED`, and, used starting with later 05.1 plans, `ANTHROPIC_API_KEY`, `CLAUDE_MODEL`,
-`HELP_DAILY_CAP`, `ANALYSIS_DAILY_CAP`. `BOT_INTERNAL_API_KEY` (from plan 05.1-09) is the one
+`HELP_DAILY_CAP`, `ANALYSIS_DAILY_CAP`, and `SUPPORTER_ROLE_ID` (see `## Supporters`). `BOT_INTERNAL_API_KEY` (from plan 05.1-09) is the one
 secret this bot shares with Vercel — it authenticates the bot's own calls to parseforge.gg's API
 so they get their own rate-limit lane instead of sharing the bot's one Railway IP with every other
 caller (`lib/rate-limit.ts`).
@@ -300,6 +300,36 @@ production: a developer's forum post became name-free issue
 (`metric="feedback_filed"` at 2026-10-01T19:49:15Z), and closing it retitled the thread
 `(FIXED) …` and posted the closure reply (`metric="closure_announced"` at 2026-10-01T19:55:57Z).
 Full record: `docs/OPS-01-SHIP-GATE.md` Part 8.
+
+## Supporters
+
+People pay on Patreon, Patreon gives them a role in this server, and ParseForge goes by the role. The site keeps no list
+of who pays.
+
+| Where | What a supporter gets |
+|---|---|
+| Site | The last tenth of the hour's Warcraft Logs points (`lib/quota.ts`), no ads, and three times the request limits (`SUPPORTER_RATE_MULTIPLIER`) |
+| Bot | No daily cap on `/analyze` and `/raid`, and the same last tenth of the points. The cooldown and the `/help` cap still apply. |
+
+### Turning it on
+
+1. Make a role called `Supporter` in the server, with no permissions, below the Patreon bot's own role. It must never go
+   in `lib/discord-roles.json`: anything listed there can be picked in `#welcome` for free.
+2. On Patreon, connect the server and tie the membership to that role. Patreon then adds and removes it.
+3. In the Discord Developer Portal, make a new application for signing in. Don't reuse the bot's: its token can manage
+   roles and threads, and it doesn't need to be on Vercel. Under OAuth2, add the redirect
+   `https://parseforge.gg/api/auth/discord/callback`. Invite its bot user to the server with no permissions. It only
+   looks up a member's roles, and it can do that once it is in the server.
+4. On Vercel, set `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` and `DISCORD_BOT_TOKEN` from that application,
+   `SUPPORTER_ROLE_ID`, and `NEXT_PUBLIC_PATREON_URL`. On Railway, set `SUPPORTER_ROLE_ID`. Deploy both.
+5. Privacy and terms change by themselves when the tier is on. Set `updated` in both pages to that day.
+
+Until all five are set on Vercel, nobody can sign in and no points are held back.
+
+### How long it lasts
+
+Someone signed in is checked again when they open the site, at most once an hour. If Discord can't be reached, its last
+answer counts for a week. Changing `DISCORD_CLIENT_SECRET` signs everyone out.
 
 ## The webhook
 

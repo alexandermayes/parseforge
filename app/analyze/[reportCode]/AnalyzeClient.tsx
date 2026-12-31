@@ -25,6 +25,7 @@ import posthog from "posthog-js";
 import { useReportMeta, useFightPlayers } from "./hooks/useReportMeta";
 import { pushParams, replaceParams, useReportSelection } from "./hooks/useReportUrl";
 import { useRaidOverview } from "./hooks/useRaidOverview";
+import { useRaidPrep } from "./hooks/useRaidPrep";
 import { usePlayerAnalysis } from "./hooks/usePlayerAnalysis";
 import { useCLA } from "./hooks/useCLA";
 import { errorMessage, isArchived, isRaiderAbsent } from "@/lib/api-error";
@@ -34,6 +35,7 @@ import { defaultFightId, lastFightId, type ReportTab } from "@/lib/report-url";
 import type { ReportMeta } from "@/lib/wcl-types";
 import { buildReportShareUrl, parseShareRef } from "@/lib/share-links";
 import { buildLogsUrl, getGameVersion } from "@/lib/game-versions";
+import { nextReportAdsShown, type ReportTabShowing } from "@/lib/ads";
 
 const GUIDES = [
   { href: "/guides/how-to-analyze-wow-classic-logs", label: "How to analyze logs" },
@@ -99,10 +101,28 @@ export default function AnalyzeClient({
 
   // ─── Results, one per tab ─────────────────────────────────────────
   const raid = useRaidOverview(reportCode, fightId, tab === "raid" || (tab === "player" && source === null));
+  const prep = useRaidPrep(reportCode, report, tab === "raid");
   const player = usePlayerAnalysis(reportCode, fightId, source, tab === "player" && !notInRoster);
   const raiderAbsent = notInRoster || isRaiderAbsent(player.error);
   const cla = useCLA(reportCode, report, fightId, tab === "cla");
   const active = tab === "raid" ? raid : tab === "cla" ? cla : source === null ? raid : player;
+
+  // Both report ads (analyze-mid and analyze-end) wait for a result: before one
+  // the tab body can be one line tall, which would put analyze-mid straight
+  // under the pickers. They stay while later pulls load, so they aren't asked
+  // for again on every pull, and go while the tab shows an error or an empty
+  // pull, where AdSense allows no ads (see nextReportAdsShown).
+  const tabShowing: ReportTabShowing =
+    (!!active.error && !active.loading) || (tab === "player" && source !== null && raiderAbsent)
+      ? "nothing"
+      : active.data
+        ? active === raid && raid.data?.players.length === 0
+          ? "nothing"
+          : "result"
+        : "loading";
+  const [reportAds, setReportAds] = useState(false);
+  const reportAdsNext = nextReportAdsShown(reportAds, tabShowing);
+  if (reportAdsNext !== reportAds) setReportAds(reportAdsNext);
 
   // Kept here so the roster stays sorted the same way from pull to pull.
   const [rosterSort, setRosterSort] = useState(DEFAULT_ROSTER_SORT);
@@ -402,10 +422,6 @@ export default function AnalyzeClient({
             </p>
           )}
 
-          {/* One reserved ad box for all three tabs. It shows as soon as the
-              page does, so it never pushes the tab body down later (D-02, D-06). */}
-          {report && <AdSlot id="analyze-mid" />}
-
           {/* Always there, because a live region added along with its text often
               isn't read out. */}
           <p role="status" className="sr-only">
@@ -427,6 +443,7 @@ export default function AnalyzeClient({
                 onPlayerClick={openPlayer}
                 reportCode={reportCode}
                 fight={fight}
+                prep={prep}
                 openAwards={searchParams.get("view") === "awards"}
               />
             ) : (
@@ -507,6 +524,13 @@ export default function AnalyzeClient({
               />
             )}
           </TabsContent>
+
+          {/* One ad box for all three tabs, after the tab body: nothing sits
+              between the pickers and the answer, and when the box closes only
+              the Discord invite and guide links below it move. It can't go
+              right under each tab's first block without being mounted again,
+              and asking for another ad, on every tab, pull and raider change. */}
+          {reportAds && <AdSlot id="analyze-mid" />}
         </Tabs>
       )}
 
@@ -529,10 +553,11 @@ export default function AnalyzeClient({
       )}
 
       {/* Last child of <main>, so nothing below it can move when it collapses
-          or when it arrives after the report does. Only under a report with
-          boss pulls: AdSense doesn't allow ads on error, loading or empty
-          screens, and a site that shows them fails its review. */}
-      {hasBossFights && <AdSlot id="analyze-end" />}
+          or when it arrives after the result does. Only under a report with
+          boss pulls whose open tab shows a result: AdSense doesn't allow ads on
+          error, loading or empty screens, and a site that shows them fails its
+          review. */}
+      {hasBossFights && reportAds && <AdSlot id="analyze-end" />}
     </main>
   );
 }

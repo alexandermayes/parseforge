@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import AnalyzeClient from "./AnalyzeClient";
 import ReportSummary from "./ReportSummary";
+import { isSearchEngine } from "@/lib/crawler-ua";
 import { getReportMeta, announceAnalyzeRender, isAnonymousReport } from "@/lib/report-meta";
 import { reportHeadline, reportPageTitle, reportSubject } from "@/lib/report-title";
+import { inLane, laneFor } from "@/lib/quota";
 
 type Params = Promise<{ reportCode: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -17,11 +20,17 @@ async function readReportCode(params: Params): Promise<string> {
   return (await params).reportCode.replace("%3A", ":");
 }
 
+async function loadReportMeta(reportCode: string) {
+  const lane = laneFor(await headers());
+  return inLane(lane, () => getReportMeta(reportCode));
+}
+
 // generateMetadata fetches report meta via the request-cached getReportMeta, so
-// it shares a single WCL call with the page render below. Indexing is enabled
-// only when the report loads publicly and has a boss pull in it. Without one the
-// page has nothing to say about the raid. Private/errored/missing reports stay
-// noindex (and missing ones 404 in the page component).
+// it shares a single WCL call with the page render below. A report is indexed
+// when it is public and has a boss pull in it. Without one the page has nothing
+// to say about the raid. Private and archived reports are noindex, and missing
+// ones 404 in the page component. One that failed to load this time says nothing
+// about indexing: "noindex" would take a good page out of search.
 export async function generateMetadata({
   params,
   searchParams,
@@ -41,7 +50,7 @@ export async function generateMetadata({
   if (view) ogParams.set("view", view);
   const ogUrl = `/og?${ogParams.toString()}`;
 
-  const result = await getReportMeta(reportCode);
+  const result = await loadReportMeta(reportCode);
   const canonical = `https://parseforge.gg/analyze/${reportCode}`;
 
   const generic =
@@ -51,7 +60,9 @@ export async function generateMetadata({
     return {
       title: `Report ${reportCode}`,
       description: generic,
-      robots: { index: false },
+      // Its own address, or it inherits the home page's from the layout.
+      alternates: { canonical },
+      ...((result.status !== "error" || isAnonymousReport(reportCode)) && { robots: { index: false } }),
       openGraph: {
         type: "website",
         siteName: "ParseForge",
@@ -98,12 +109,20 @@ export async function generateMetadata({
 
 export default async function AnalyzePage({ params }: { params: Params }) {
   const reportCode = await readReportCode(params);
-  const result = await getReportMeta(reportCode);
+  const result = await loadReportMeta(reportCode);
 
   // A report that genuinely doesn't exist (usually deleted) returns a real 404
   // so search engines drop it cleanly instead of indexing an error shell.
   if (result.status === "not_found") {
     notFound();
+  }
+
+  // Warcraft Logs gave no answer this time, most often because the hour's quota
+  // is spent. People get the page, which says so and can try again. A search
+  // engine would index that empty page in place of the good one, so it gets a
+  // server error: it keeps the copy it has, slows down and comes back later.
+  if (result.status === "error" && isSearchEngine((await headers()).get("user-agent"))) {
+    throw new Error(`Report ${reportCode} is unavailable for now, so search engines are asked to come back`);
   }
 
   // This page render is the only place a Discord auto-post can start

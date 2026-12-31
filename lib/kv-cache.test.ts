@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const REQUEST = new Request("http://localhost/api/analyze");
+
 const QUOTA_ERROR = JSON.stringify({
   error: "ERR max requests limit exceeded. Limit: 500000, Usage: 500000.",
 });
@@ -117,7 +119,7 @@ describe("cachedApiHandler", () => {
     const handler = vi.fn(async () => ({ ok: true }));
 
     const started = Date.now();
-    const response = await cachedApiHandler("analyze-x", handler);
+    const response = await cachedApiHandler(REQUEST, "analyze-x", handler);
 
     expect(await response.json()).toEqual({ ok: true });
     expect(handler).toHaveBeenCalledOnce();
@@ -138,10 +140,24 @@ describe("cachedApiHandler", () => {
     });
     const handler = vi.fn(async () => ({ from: "self" }));
 
-    const pending = cachedApiHandler("analyze-x", handler);
+    const pending = cachedApiHandler(REQUEST, "analyze-x", handler);
     await vi.advanceTimersByTimeAsync(2_000);
 
     expect(await (await pending).json()).toEqual({ from: "holder" });
     expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("passes on how long to wait when the hour's quota is spent, and doesn't save the refusal", async () => {
+    const { cachedApiHandler } = await load({ redis: false });
+    const { WCLError } = await import("./wcl-client");
+
+    const spent = await cachedApiHandler(REQUEST, "analyze-b", async () => {
+      throw new WCLError("rate_limited", "spent", 900);
+    });
+    expect(spent.status).toBe(429);
+    expect(spent.headers.get("Retry-After")).toBe("900");
+
+    const ok = await cachedApiHandler(REQUEST, "analyze-b", async () => ({ ok: true }));
+    expect(ok.status).toBe(200);
   });
 });

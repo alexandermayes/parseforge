@@ -17,6 +17,7 @@ import { ForgeCoin, ForgeHammer } from "@/app/components/ForgeArt";
 import GradeStamp from "@/app/components/GradeStamp";
 import { TooltipFigure, UptimeFigure } from "@/app/components/GuideFigures";
 import HomePanels from "@/app/components/HomePanels";
+import { MissedTable } from "@/app/components/MissedBuffs";
 import PlayerStage from "@/app/components/PlayerStage";
 import PosterHeading from "@/app/components/PosterHeading";
 import ProofCapsule from "@/app/components/ProofCapsule";
@@ -24,6 +25,7 @@ import RaidStage from "@/app/components/RaidStage";
 import RotatingHeadline from "@/app/components/RotatingHeadline";
 import Stage from "@/app/components/Stage";
 import StatHero from "@/app/components/StatHero";
+import SupporterStage from "@/app/components/SupporterStage";
 import { displayFont } from "@/app/fonts";
 import { Button } from "@/components/ui/button";
 import { CLASS_COLORS, classColor, type PerformanceGrade } from "@/lib/constants";
@@ -32,6 +34,7 @@ import { GAME_PAGES } from "@/lib/games";
 import type { RaidNight } from "@/lib/raid-nights";
 import { DEMO_REPORT } from "@/lib/demo-report";
 import { LOG_GUIDE_ICONS } from "@/lib/guides";
+import type { RaidPrepResult } from "@/lib/raid-prep";
 import { cn, spacedName } from "@/lib/utils";
 import { ConsumablesSpecimen, ControlSpecimens, MotionSpecimens, SectionBar } from "./Specimens";
 
@@ -51,6 +54,31 @@ const GRADES: { grade: PerformanceGrade; from: string }[] = [
   { grade: "C", from: "25 to 49%" },
   { grade: "D", from: "Under 25%" },
 ];
+
+// Five raiders from the example report, counted over two of its pulls: 12 and 23.
+const SAMPLE_PREP: RaidPrepResult = {
+  gameVersion: "tbc",
+  pulls: 2,
+  unrecorded: [],
+  raiders: (
+    [
+      [17, "Mâyhêm", "Warrior", "Fury", "Physical", 2, 2, 2],
+      [12, "Samkin", "Hunter", "BeastMastery", "Physical", 2, 0, 2],
+      [23, "Threadonme", "Shaman", "Elemental", "Caster", 2, 1, 0],
+      [15, "Ricoshams", "Shaman", "Restoration", "Healer", 0, 1, 0],
+      [20, "Andelena", "Mage", "Arcane", "Caster", 0, 0, 0],
+    ] as const
+  ).map(([sourceId, name, className, spec, role, flask, food, weaponEnhancement]) => ({
+    sourceId,
+    name,
+    className,
+    spec,
+    role,
+    pulls: 2,
+    missed: { flask, food, weaponEnhancement },
+    totalMissed: flask + food + weaponEnhancement,
+  })),
+};
 
 const COLOURS: { title: string; rule: string; tokens: string[] }[] = [
   {
@@ -257,6 +285,7 @@ export default function StyleguidePage() {
         >
           <p className="text-stage-muted">A wipe has no light. A kill is lit in gold.</p>
         </RaidStage>
+        <SupporterStage />
         <Stage aria-label="A long number on the stage">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-6 sm:gap-x-10">
             <StatHero value="12,345" unit="HPS" />
@@ -437,6 +466,15 @@ export default function StyleguidePage() {
             </p>
           </div>
           <ConsumablesSpecimen />
+        </div>
+        <div className="space-y-5">
+          <div className="space-y-1">
+            <h3 className="text-heading">A habit is a count over pulls</h3>
+            <p className="text-sm text-muted-foreground">
+              MissedBuffs. The most missed first, red from half of their pulls.
+            </p>
+          </div>
+          <MissedTable data={SAMPLE_PREP} pulls="both pulls" />
         </div>
         <BentoPanel as="h3" title="Share of damage">
           <ul className={COMPARISON_LIST}>

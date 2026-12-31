@@ -12,9 +12,10 @@ it. Why it looks the way it does is in `REDESIGN-SPEC.md`.
 | Screen | The question it answers first |
 |---|---|
 | Player | Whose pull is this, how did it go, and what is the one thing to change? |
-| Raid | Who do I need to talk to? Awards, then the least prepared, the roster, deaths, healers and buffs. |
+| Raid | Who do I need to talk to? Awards, then the least prepared, the roster, who keeps missing buffs, deaths, healers and buffs. |
 | Buff & gear audit | How many raiders have something to fix, and who, on this pull or across the boss kills? |
 | Home, TBC audit, WoW Forever | Where do I paste my link? |
+| Support | What do I get, and is it on? |
 | Guild | Which night do I open? The last raid night first, then the ones before it. |
 
 The player result puts the number, the comparison and "Fix this first" in one box: side by side from `lg`,
@@ -37,6 +38,7 @@ The name of the raider, the boss or the audit is there before the result is, and
 | A landing page's opening result | `FindingStage` with `RaidFrames` or `OneInFour` | The count, what it counts, and which logs it came from. The numbers are real: `lib/demo-audit.ts` for the example raid. |
 | A raider's result | `PlayerStage`, then `PlayerPanels` | Their name, class and boss from the first paint. The panels hold the fixes that didn't fit. |
 | A pull's result | `RaidStage`, then the panels in `RaidPanels.tsx` | Lit in gold on a kill, unlit on a wipe. `TalkToThese` goes by prep only, which a raider can change. |
+| Who keeps missing buffs | `MissedBuffs` | A count over every boss pull, judged the way the roster judges one. Asked for with a button, because it covers the whole log. A pull someone sat out is never held against them. |
 | The audit's result | `AuditStage` with `AuditFinding` | The count, and the raid as frames. A frame with something to fix is a button to it. |
 | Which pull a stage is about | `StagePull`, `BossPortrait` | The boss's portrait from the dungeon journal, beside its name. A boss without one, such as all the new ones in WoW Forever, gets its icon. |
 | Bosses in a list | `BossIcon` with the pull's `encounterID` | An icon for every boss, the same size, so the names line up. A skull where Warcraft Logs has none. |
@@ -69,6 +71,7 @@ The name of the raider, the boss or the audit is there before the result is, and
 | Which slots need an enchant | `GearSlots` | The character pane in real gear. The gold slots come from the audit's own list, so it can't go stale. |
 | A guide | `GuidePage`, `GuideSection`, `GuideFigures` | Its sections become its action bar. The Discord bot's help text is read from these files: run `node scripts/build-bot-data.mjs` after an edit. |
 | Privacy, terms | `LegalPage`, `LegalSection` | Plain reading, with the section names down the side. Change `updated` when the meaning changes, not when the look does. |
+| What supporters get | `SupporterStage` | The perks as buffs, grey until they are on for the person looking. Signing in and out happens here and nowhere else. |
 | A pull in words | `describePull` | Boss, pull number, kill or wipe with its percentage, and length. |
 | A raid in words | `describeRaid` | What died and on which pull, what didn't, and who came. Nothing the log doesn't show. |
 | A way to tell us something | `DiscordCta` with a `placement` | One invite, from `lib/cross-promo.ts`. Every click is a `cross_promo_click` that says where it was. |

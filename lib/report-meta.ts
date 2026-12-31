@@ -71,6 +71,8 @@ export type ReportMetaResult =
   | { status: "ok"; meta: ReportMeta; report: WCLReportData }
   | { status: "not_found" }
   | { status: "private" }
+  | { status: "archived" }
+  /** No answer this time, such as over the rate limit. It may work on the next try. */
   | { status: "error" };
 // `report` is the raw server-only WCL payload, kept alongside `meta` because
 // `mapReportMeta` drops each fight's `startTime` — the announce trigger's
@@ -87,7 +89,8 @@ export function isAnonymousReport(code: string): boolean {
 type ReportAnswer =
   | { status: "ok"; report: WCLReportData }
   | { status: "not_found" }
-  | { status: "private" };
+  | { status: "private" }
+  | { status: "archived" };
 
 /** Asks Warcraft Logs. Throws when it gives no answer, such as over its rate limit. */
 async function askForReport(code: string): Promise<ReportAnswer> {
@@ -99,7 +102,7 @@ async function askForReport(code: string): Promise<ReportAnswer> {
     const report = data.reportData.report;
     return report ? { status: "ok", report } : { status: "not_found" };
   } catch (err) {
-    if (err instanceof WCLError && (err.kind === "not_found" || err.kind === "private")) {
+    if (err instanceof WCLError && (err.kind === "not_found" || err.kind === "private" || err.kind === "archived")) {
       return { status: err.kind };
     }
     throw err;
@@ -107,8 +110,19 @@ async function askForReport(code: string): Promise<ReportAnswer> {
 }
 
 const DAY_SEC = 24 * 60 * 60;
+const MINUTE_SEC = 60;
 // A log this long past its last event is not going to gain another pull.
 const FINISHED_AFTER_MS = 12 * 60 * 60 * 1000;
+
+interface SavedAnswer {
+  answer: ReportAnswer;
+  /** When Warcraft Logs gave it, in epoch ms. */
+  askedAt: number;
+}
+
+function isFinished(report: WCLReportData, askedAt: number): boolean {
+  return askedAt - report.endTime > FINISHED_AFTER_MS;
+}
 
 /**
  * The report, from Next's shared cache when that copy can be trusted.
@@ -117,28 +131,44 @@ const FINISHED_AFTER_MS = 12 * 60 * 60 * 1000;
  * so without this one crawl spends the Warcraft Logs quota every visitor shares.
  * Next's cache, not Redis: it has to hold when Redis is over its own quota.
  *
- * Only a finished log is trusted. One that may still be recording, or that was
- * missing or private, is asked for again, since the next visitor may be its
- * uploader. The query is part of the key because saved reports outlive a deploy.
+ * Only a finished log is trusted for the day. One that may still be recording is
+ * asked for again every minute, however many people are watching it, and its last
+ * copy is used while Warcraft Logs refuses. One that was missing or private is
+ * asked for each time, since the next visitor may be its uploader. The query is
+ * part of the key because saved reports outlive a deploy.
  */
-async function findReport(code: string): Promise<ReportAnswer> {
+async function findReport(code: string): Promise<SavedAnswer> {
   const startedAt = Date.now();
-  const { answer, askedAt } = await unstable_cache(
-    async () => ({ answer: await askForReport(code), askedAt: Date.now() }),
-    ["report-meta", REPORT_META_QUERY, code],
-    { revalidate: DAY_SEC },
-  )();
+  const ask = async (): Promise<SavedAnswer> => ({ answer: await askForReport(code), askedAt: Date.now() });
+  let saved = await unstable_cache(ask, ["report-meta", REPORT_META_QUERY, code], { revalidate: DAY_SEC })();
 
-  if (askedAt >= startedAt) return answer;
-  if (answer.status !== "ok") return askForReport(code);
-  if (askedAt - answer.report.endTime > FINISHED_AFTER_MS) return answer;
+  if (saved.askedAt >= startedAt) return saved;
+  if (saved.answer.status !== "ok") return ask();
+  if (isFinished(saved.answer.report, saved.askedAt)) return saved;
 
   try {
-    return await askForReport(code);
+    saved = await unstable_cache(ask, ["report-meta", REPORT_META_QUERY, code, "recording"], {
+      revalidate: MINUTE_SEC,
+    })();
+    // Next hands out a copy of any age while it asks for a new one. With nobody
+    // watching for a while, that copy could be missing half the raid.
+    if (saved.answer.status === "ok" && startedAt - saved.askedAt < 2 * MINUTE_SEC * 1000) return saved;
+    return await ask();
   } catch (err) {
     console.error(`[report-meta] ${code} reload failed, using the saved copy: ${(err as Error).message}`);
-    return answer;
+    return saved;
   }
+}
+
+/**
+ * The report for an API route, which answers a failure with an error rather
+ * than a page. `settled` says no more pulls are coming, so what Warcraft Logs
+ * says about this log can be saved (lib/saved-query.ts).
+ */
+export async function loadReport(code: string): Promise<{ report: WCLReportData; settled: boolean }> {
+  const { answer, askedAt } = await findReport(code);
+  if (answer.status !== "ok") throw new WCLError(answer.status);
+  return { report: answer.report, settled: isFinished(answer.report, askedAt) };
 }
 
 /**
@@ -158,15 +188,15 @@ export const getReportMeta = cache(
     if (!isValidReportCode(code)) return { status: "not_found" };
 
     try {
-      const answer = await findReport(code);
+      const { answer } = await findReport(code);
       if (answer.status !== "ok") return answer;
       const { report } = answer;
       // Record this public report so the sitemap can surface it for crawling.
       if (!isAnonymousReport(code)) await listReport(code, report);
       return { status: "ok", meta: mapReportMeta(report), report };
     } catch (err) {
-      // Transient (rate limit / timeout / upstream) — don't 404 or index, let
-      // the client retry.
+      // Transient (rate limit / timeout / upstream). Don't 404: let the client
+      // retry, and let the page ask search engines to come back.
       console.error(`[report-meta] ${code} lookup failed: ${(err as Error).message}`);
       return { status: "error" };
     }
