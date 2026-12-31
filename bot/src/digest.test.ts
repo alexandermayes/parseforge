@@ -252,13 +252,13 @@ describe("runBackfill (D-09: single filing entry point, never double-files)", ()
     expect(fileCalls.map((c) => c.messageId).sort()).toEqual(
       ["already-filed-msg", "unfiled-msg"].sort(),
     );
-    expect(result).toEqual({ scanned: 2, filed: 1 });
+    expect(result).toEqual({ scanned: 2, filed: 1, failed: 0 });
   });
 
   it("returns {scanned:0, filed:0} when FEEDBACK_CHANNEL_ID is unset or the channel can't be fetched", async () => {
     delete process.env.FEEDBACK_CHANNEL_ID;
     const client: DigestClient = { channels: { fetch: async () => null } };
-    expect(await runBackfill(client)).toEqual({ scanned: 0, filed: 0 });
+    expect(await runBackfill(client)).toEqual({ scanned: 0, filed: 0, failed: 0 });
   });
 });
 
@@ -269,7 +269,7 @@ describe("buildDigestMessage", () => {
       reaction: 1,
       backfill: 1,
       openCount: 9,
-      backfillResult: { scanned: 4, filed: 1 },
+      backfillResult: { scanned: 4, filed: 1, failed: 0 },
     });
 
     expect(message).toContain("5"); // total filed (3+1+1)
@@ -289,7 +289,7 @@ describe("buildDigestMessage", () => {
       reaction: 0,
       backfill: 0,
       openCount: null,
-      backfillResult: { scanned: 0, filed: 0 },
+      backfillResult: { scanned: 0, filed: 0, failed: 0 },
     });
     expect(message).toContain("Open total: unavailable");
   });
