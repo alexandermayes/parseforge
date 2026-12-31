@@ -13,6 +13,7 @@ import { RaidNightList, RaidNightStage } from "@/app/components/RaidNights";
 import { ApiError, describeGuildError, fetchJson } from "@/lib/api-error";
 import { realmLabel, type GuildRef, type LogsSite } from "@/lib/guild-links";
 import type { GuildPage } from "@/lib/guild";
+import { useEarlyRequest } from "@/lib/use-early-request";
 import { ART } from "@/lib/game-art";
 
 // A failed load waits for the visitor to try again, as a report does.
@@ -27,7 +28,9 @@ export default function GuildRaidNights({ guildRef, site }: { guildRef: GuildRef
     name: guildRef.name,
     ...(site && { site }),
   });
-  const { data, error, isLoading, isValidating, mutate } = useSWR<GuildPage>(`/api/guild?${query}`, fetcher, OPTIONS);
+  const url = `/api/guild?${query}`;
+  useEarlyRequest({ url });
+  const { data, error, isLoading, isValidating, mutate } = useSWR<GuildPage>(url, fetcher, OPTIONS);
   const guild = data?.guild;
   const failed = !data && error;
 

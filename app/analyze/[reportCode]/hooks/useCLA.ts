@@ -5,6 +5,7 @@ import { errorMessage, postJson } from "@/lib/api-error";
 import type { Outcome } from "@/lib/latest-request";
 import { MAX_CLA_FIGHTS } from "@/lib/constants";
 import posthog from "@/lib/analytics";
+import { useEarlyRequest } from "@/lib/use-early-request";
 import { useLatestRequest } from "./useLatestRequest";
 
 /**
@@ -24,8 +25,11 @@ export function useCLA(
   const allKills = useMemo(() => (report?.fights ?? []).filter((f) => f.kill).map((f) => f.id), [report]);
   const killIds = allKills.slice(0, MAX_CLA_FIGHTS);
 
-  const load = (fightIds: number[]) => (signal: AbortSignal) =>
-    postJson<CLAResult>("/api/cla", { reportCode, fightIds }, signal);
+  const requestFor = (fightIds: number[]) => ({ url: "/api/cla", body: { reportCode, fightIds } });
+  const load = (fightIds: number[]) => (signal: AbortSignal) => {
+    const { url, body } = requestFor(fightIds);
+    return postJson<CLAResult>(url, body, signal);
+  };
   const settled = (fightCount: number) => (outcome: Outcome<CLAResult>) => {
     if ("data" in outcome) {
       posthog.capture("cla_complete", { report_code: reportCode, fight_count: fightCount });
@@ -34,9 +38,11 @@ export function useCLA(
     }
   };
 
+  const wantsPull = enabled && !!report && !showingKills;
+  useEarlyRequest(wantsPull && fightId !== null ? requestFor([fightId]) : null);
   const pull = useLatestRequest<CLAResult>(
     fightId !== null ? `pull:${fightId}` : null,
-    enabled && !!report && !showingKills,
+    wantsPull,
     load(fightId === null ? [] : [fightId]),
     settled(1),
   );
