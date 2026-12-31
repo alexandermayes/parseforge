@@ -114,6 +114,23 @@ const HTTP_CLIENT_PATTERN =
 const GENERIC_CONTACT_URL_PATTERN = /\+https?:\/\//i;
 const GENERIC_BOT_TOKEN_PATTERN = /[\w.-]*(?:bot|crawler|spider|scraper)\/v?\d/i;
 
+// The ones that keep a copy of a page and decide from each visit whether to go
+// on listing it. Link previews and AI crawlers are left out on purpose.
+const SEARCH_ENGINES: ReadonlySet<CrawlerLabel | undefined> = new Set<CrawlerLabel>([
+  "google",
+  "bing",
+  "duckduckgo",
+  "yandex",
+  "baidu",
+  "yahoo",
+  "apple",
+]);
+
+/** Whether a search engine's crawler is asking. */
+export function isSearchEngine(ua: string | null | undefined): boolean {
+  return SEARCH_ENGINES.has(classifyUserAgent(ua).bot);
+}
+
 /**
  * Classify a request's user-agent string for the Discord announce trigger.
  * Only a `human` result may schedule an announcement (D-11 (a)).

@@ -200,6 +200,11 @@ describe("getReportMeta", () => {
     expect(serverMock.after).not.toHaveBeenCalled();
   });
 
+  it("tells an archived log, which is gone for good, from one that failed this time", async () => {
+    wclClientMock.wclQuery.mockRejectedValueOnce(new WCLError("archived"));
+    expect((await getReportMeta("ARCHIVEDCODE1")).status).toBe("archived");
+  });
+
   it("opens a raid without a boss kill, but takes it off the sitemap and the homepage", async () => {
     const fights = [
       makeFight({ id: 1, name: "Trash", encounterID: 0, kill: true }),
