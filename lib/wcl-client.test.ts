@@ -117,6 +117,40 @@ describe("wclQuery", () => {
     expect(mockFetch).toHaveBeenCalledTimes(4);
   });
 
+  it("Test 3b: once Warcraft Logs has refused a call for good, the next calls are sent once, until a minute has passed", async () => {
+    vi.useFakeTimers();
+    const { wclQuery } = await import("./wcl-client");
+    const mockFetch = fetch as unknown as ReturnType<typeof vi.fn>;
+    mockFetch.mockImplementation(async (url: string) =>
+      url.includes("oauth") ? tokenResponse() : mockResponse({ ok: false, status: 429, text: async () => "rate limited" }),
+    );
+    /** How many times one refused query is sent. */
+    const sends = async (query: string) => {
+      const before = mockFetch.mock.calls.filter(([url]) => !url.includes("oauth")).length;
+      const pending = wclQuery(query).catch((err) => err);
+      await vi.runAllTimersAsync();
+      expect(await pending).toMatchObject({ kind: "rate_limited" });
+      return mockFetch.mock.calls.filter(([url]) => !url.includes("oauth")).length - before;
+    };
+
+    expect(await sends("query Test3b1 { first }")).toBe(3);
+    expect(await sends("query Test3b2 { next }")).toBe(1);
+    vi.advanceTimersByTime(61_000);
+    expect(await sends("query Test3b3 { later }")).toBe(3);
+  });
+
+  it("Test 3c: the same query asked for twice at once is sent once, and a failure isn't kept", async () => {
+    const { wclQuery } = await import("./wcl-client");
+    const mockFetch = fetch as unknown as ReturnType<typeof vi.fn>;
+    mockFetch.mockResolvedValueOnce(tokenResponse()).mockResolvedValueOnce(graphqlErrors(["Report does not exist"]));
+    const both = await Promise.allSettled([wclQuery("query Test3c { same }"), wclQuery("query Test3c { same }")]);
+    expect(both.map((r) => r.status)).toEqual(["rejected", "rejected"]);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+
+    mockFetch.mockResolvedValueOnce(graphqlSuccess({ now: "there" }));
+    await expect(wclQuery("query Test3c { same }")).resolves.toEqual({ now: "there" });
+  });
+
   it("Test 4: a 500 on every attempt throws a WCLError whose kind is upstream", async () => {
     vi.useFakeTimers();
     const { wclQuery } = await import("./wcl-client");

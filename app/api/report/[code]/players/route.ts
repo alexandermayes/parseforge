@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { wclQuery } from "@/lib/wcl-client";
 import { errorResponse, isValidReportCode } from "@/lib/api-utils";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { loadReport } from "@/lib/report-meta";
+import { savedWclQuery } from "@/lib/saved-query";
 import type { WCLPlayerDetails } from "@/lib/wcl-types";
 
 interface PlayerDetailsResponse {
@@ -44,10 +45,12 @@ export async function GET(
   if (limited) return limited;
 
   try {
-    const data = await wclQuery<PlayerDetailsResponse>(QUERY, {
-      code,
-      fightIDs: [parseInt(fightId, 10)],
-    });
+    const { settled } = await loadReport(code);
+    const data = await savedWclQuery<PlayerDetailsResponse>(
+      QUERY,
+      { code, fightIDs: [parseInt(fightId, 10)] },
+      { settled },
+    );
 
     const allPlayers = Object.values(
       data.reportData.report.playerDetails.data.playerDetails

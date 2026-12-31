@@ -167,11 +167,18 @@ async function getAccessToken(): Promise<string> {
 const MAX_RETRIES = 3;
 const RETRY_BACKOFF_MS = [1000, 2000, 4000];
 const REQUEST_TIMEOUT_MS = 30_000;
+// Warcraft Logs refuses everything once the hour's points are gone. A call it
+// has just refused three times is a good sign of that, so for this long the
+// next ones are sent once: repeating them only makes the visitor wait longer.
+const REFUSED_FOR_MS = 60_000;
 const QUERY_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 const QUERY_CACHE_MAX_SIZE = 500;
 
+let refusedAt = -Infinity;
+
 function isRetryable(status: number): boolean {
-  return status === 429 || status >= 500;
+  if (status === 429) return Date.now() - refusedAt > REFUSED_FOR_MS;
+  return status >= 500;
 }
 
 // Query-level cache: deduplicates identical WCL queries across routes
@@ -204,6 +211,10 @@ function setQueryCache(key: string, data: unknown): void {
   queryCache.set(key, { data, expiresAt: Date.now() + QUERY_CACHE_TTL_MS });
 }
 
+// Queries on their way right now, so that asking for the same thing twice at
+// once spends the points once.
+const inFlight = new Map<string, Promise<unknown>>();
+
 /**
  * `apiUrl` picks the Warcraft Logs site. Reports open on the default one
  * whatever game they come from, but a guild or a character is found only on
@@ -219,6 +230,20 @@ export async function wclQuery<T>(
   const cached = getQueryCache<T>(cacheKey);
   if (cached !== undefined) return cached;
 
+  let request = inFlight.get(cacheKey) as Promise<T> | undefined;
+  if (!request) {
+    request = sendQuery<T>(query, variables, apiUrl, cacheKey).finally(() => inFlight.delete(cacheKey));
+    inFlight.set(cacheKey, request);
+  }
+  return request;
+}
+
+async function sendQuery<T>(
+  query: string,
+  variables: Record<string, unknown>,
+  apiUrl: string,
+  cacheKey: string,
+): Promise<T> {
   let lastError: Error | null = null;
 
   for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
@@ -256,6 +281,7 @@ export async function wclQuery<T>(
           await new Promise((r) => setTimeout(r, RETRY_BACKOFF_MS[attempt]));
           continue;
         }
+        if (res.status === 429) refusedAt = Date.now();
         throw new WCLError(
           res.status === 429 ? "rate_limited" : "upstream",
           `HTTP ${res.status}: ${text}`,
