@@ -25,6 +25,7 @@ import RaidStage from "@/app/components/RaidStage";
 import RotatingHeadline from "@/app/components/RotatingHeadline";
 import Stage from "@/app/components/Stage";
 import StatHero from "@/app/components/StatHero";
+import SupporterStage from "@/app/components/SupporterStage";
 import { displayFont } from "@/app/fonts";
 import { Button } from "@/components/ui/button";
 import { CLASS_COLORS, classColor, type PerformanceGrade } from "@/lib/constants";
@@ -284,6 +285,7 @@ export default function StyleguidePage() {
         >
           <p className="text-stage-muted">A wipe has no light. A kill is lit in gold.</p>
         </RaidStage>
+        <SupporterStage />
         <Stage aria-label="A long number on the stage">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-6 sm:gap-x-10">
             <StatHero value="12,345" unit="HPS" />

@@ -15,6 +15,7 @@ it. Why it looks the way it does is in `REDESIGN-SPEC.md`.
 | Raid | Who do I need to talk to? Awards, then the least prepared, the roster, who keeps missing buffs, deaths, healers and buffs. |
 | Buff & gear audit | How many raiders have something to fix, and who, on this pull or across the boss kills? |
 | Home, TBC audit, WoW Forever | Where do I paste my link? |
+| Support | What do I get, and is it on? |
 | Guild | Which night do I open? The last raid night first, then the ones before it. |
 
 The player result puts the number, the comparison and "Fix this first" in one box: side by side from `lg`,
@@ -69,7 +70,9 @@ The name of the raider, the boss or the audit is there before the result is, and
 | Which slots need an enchant | `GearSlots` | The character pane in real gear. The gold slots come from the audit's own list, so it can't go stale. |
 | A guide | `GuidePage`, `GuideSection`, `GuideFigures` | Its sections become its action bar. The Discord bot's help text is read from these files: run `node scripts/build-bot-data.mjs` after an edit. |
 | Privacy, terms | `LegalPage`, `LegalSection` | Plain reading, with the section names down the side. Change `updated` when the meaning changes, not when the look does. |
+| What supporters get | `SupporterStage` | The perks as buffs, grey until they are on for the person looking. Signing in and out happens here and nowhere else. |
 | A pull in words | `describePull` | Boss, pull number, kill or wipe with its percentage, and length. |
+| A raid in words | `describeRaid` | What died and on which pull, what didn't, and who came. Nothing the log doesn't show. |
 | A way to tell us something | `DiscordCta` with a `placement` | One invite, from `lib/cross-promo.ts`. Every click is a `cross_promo_click` that says where it was. |
 
 Report state in the URL goes through `useReportUrl`: one call changes every related parameter together.

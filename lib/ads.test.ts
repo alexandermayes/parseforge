@@ -7,6 +7,8 @@ import {
   isTerminalRefusal,
   adsConfigured,
   normalizeRoute,
+  nextReportAdsShown,
+  type ReportTabShowing,
 } from "./ads";
 
 // Deliberately imported from consent.ts, not re-implemented here: this test
@@ -181,6 +183,46 @@ describe("AD_SLOTS", () => {
     for (const [slotId, spec] of Object.entries(AD_SLOTS)) {
       expect(spec.collapsible).toBe(slotId.endsWith("-end"));
     }
+  });
+
+  // Closing a box moves everything under it. `analyze-mid` sits after the
+  // report's tab body with only the guide links below; `tbc-audit-mid` has a
+  // whole section below it, so it must keep its box. Adding a slot here means
+  // checking what sits under it first.
+  it("only analyze-mid closes its box on an unfilled answer", () => {
+    const closing = Object.entries(AD_SLOTS)
+      .filter(([, spec]) => spec.collapseUnfilled)
+      .map(([slotId]) => slotId);
+    expect(closing).toEqual(["analyze-mid"]);
+  });
+});
+
+describe("nextReportAdsShown", () => {
+  // Walks a visit through a list of tab states and returns where the ad was.
+  const walk = (states: ReportTabShowing[]) => {
+    let shown = false;
+    return states.map((s) => (shown = nextReportAdsShown(shown, s)));
+  };
+
+  it("stays out until the first result, then comes in", () => {
+    expect(walk(["loading", "loading", "result"])).toEqual([false, false, true]);
+  });
+
+  it("stays in while later pulls load, so it isn't asked for again", () => {
+    expect(walk(["result", "loading", "result", "loading", "result"])).toEqual([true, true, true, true, true]);
+  });
+
+  it("goes when the tab shows an error or an empty pull, even straight after a result", () => {
+    expect(walk(["result", "nothing"])).toEqual([true, false]);
+    expect(walk(["result", "loading", "nothing"])).toEqual([true, true, false]);
+  });
+
+  it("stays out after a failure while the next pull loads, and comes back with its result", () => {
+    expect(walk(["result", "nothing", "loading", "loading", "result"])).toEqual([true, false, false, false, true]);
+  });
+
+  it("never comes in when the first thing the tab shows is a failure", () => {
+    expect(walk(["loading", "nothing", "loading", "nothing"])).toEqual([false, false, false, false]);
   });
 });
 

@@ -36,6 +36,14 @@ describe("fetchJson", () => {
     });
   });
 
+  it("keeps whether a supporter would have got through", async () => {
+    const answer = (extra: object) => Response.json({ kind: "rate_limited", ...extra }, { status: 429 });
+    respondWith(answer({ supportersPass: true }));
+    expect((await failure(fetchJson("/x"))).supportersPass).toBe(true);
+    respondWith(answer({}));
+    expect((await failure(fetchJson("/x"))).supportersPass).toBe(false);
+  });
+
   it("recognises our own limiter, which sends a 429 without a kind", async () => {
     respondWith(Response.json({ error: "Too many requests" }, { status: 429 }));
     expect(await failure(fetchJson("/x"))).toMatchObject({ kind: "rate_limited", retryAfter: null });
@@ -98,6 +106,7 @@ describe("describeReportError", () => {
       describeReportError(new ApiError("x", { status: 429, kind: "rate_limited", retryAfter })).body;
     expect(limited(42)).toMatch(/42 seconds/);
     expect(limited(1)).toMatch(/1 second\b/);
+    expect(limited(900)).toMatch(/15 minutes/);
     expect(limited(null)).not.toMatch(/\d/);
   });
 

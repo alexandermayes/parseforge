@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import discordRoles from "./discord-roles.json";
 
 const REPO_ROOT = path.dirname(fileURLToPath(new URL(".", import.meta.url)));
 
@@ -22,4 +23,9 @@ describe("bot-data drift check", () => {
       });
     }).not.toThrow();
   });
+});
+
+// Anything in this file can be picked in #welcome, and the supporter role is paid for.
+it("the role picker never offers the supporter role", () => {
+  expect(JSON.stringify(discordRoles)).not.toMatch(/supporter/i);
 });

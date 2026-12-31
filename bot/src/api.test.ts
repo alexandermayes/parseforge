@@ -21,6 +21,7 @@ afterEach(() => {
   }
 });
 
+const CALLER = { id: "999999999999999999", supporter: false };
 const TEST_KEY = "s3cr3t-bot-internal-key-should-never-leak";
 
 describe("api.ts — bot-lane headers", () => {
@@ -35,10 +36,14 @@ describe("api.ts — bot-lane headers", () => {
       );
     }) as unknown as FetchLike;
 
-    await fetchReportMeta("ABC1234567", "999999999999999999", fetchImpl);
+    await fetchReportMeta("ABC1234567", CALLER, fetchImpl);
 
     expect(capturedHeaders?.["x-parseforge-bot-key"]).toBe(TEST_KEY);
     expect(capturedHeaders?.["x-discord-user-id"]).toBe("999999999999999999");
+    expect(capturedHeaders?.["x-parseforge-supporter"]).toBeUndefined();
+
+    await fetchReportMeta("ABC1234567", { ...CALLER, supporter: true }, fetchImpl);
+    expect(capturedHeaders?.["x-parseforge-supporter"]).toBe("1");
   });
 
   it("sends neither header when BOT_INTERNAL_API_KEY is unset", async () => {
@@ -51,7 +56,7 @@ describe("api.ts — bot-lane headers", () => {
       );
     }) as unknown as FetchLike;
 
-    await fetchReportMeta("ABC1234567", "999999999999999999", fetchImpl);
+    await fetchReportMeta("ABC1234567", CALLER, fetchImpl);
 
     expect(capturedHeaders?.["x-parseforge-bot-key"]).toBeUndefined();
     expect(capturedHeaders?.["x-discord-user-id"]).toBeUndefined();
@@ -67,7 +72,7 @@ describe("api.ts — error contracts", () => {
       })) as unknown as FetchLike;
 
     await expect(
-      fetchReportMeta("ABC1234567", "999999999999999999", fetchImpl),
+      fetchReportMeta("ABC1234567", CALLER, fetchImpl),
     ).rejects.toMatchObject({
       status: 500,
       message: "Something went wrong. Please try again.",
@@ -80,7 +85,7 @@ describe("api.ts — error contracts", () => {
     }) as unknown as FetchLike;
 
     await expect(
-      fetchReportMeta("ABC1234567", "999999999999999999", fetchImpl),
+      fetchReportMeta("ABC1234567", CALLER, fetchImpl),
     ).rejects.toMatchObject({
       status: 504,
       message: "ParseForge took too long to answer — try again in a minute.",
@@ -93,7 +98,7 @@ describe("api.ts — error contracts", () => {
       new Response(JSON.stringify({ error: "nope" }), { status: 403 })) as unknown as FetchLike;
 
     try {
-      await fetchReportMeta("ABC1234567", "999999999999999999", fetchImpl);
+      await fetchReportMeta("ABC1234567", CALLER, fetchImpl);
       throw new Error("expected fetchReportMeta to reject");
     } catch (err) {
       expect(String((err as Error).message)).not.toContain(TEST_KEY);
