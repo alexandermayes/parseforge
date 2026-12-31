@@ -268,9 +268,12 @@ export const RAID_COMBATANT_INFO_QUERY = `
 
 // ─── Raid Prep Queries ───────────────────────────────────────────────
 
+// 16 pulls of a 25-player raid, so most nights are one request. A saved answer
+// (lib/saved-query.ts) can't be over 2 MB, and this many events is about 1.6.
+const RAID_PREP_PAGE_SIZE = 400;
+
 // Everyone's gear and buffs at the start of every pull asked about, with who
-// they are. 1000 events is 40 pulls of a 25-player raid, so a night of raiding
-// is one request.
+// they are.
 export const RAID_PREP_QUERY = `
   query RaidPrep($code: String!, $fightIDs: [Int!]!) {
     reportData {
@@ -285,7 +288,7 @@ export const RAID_PREP_QUERY = `
         combatantInfo: events(
           fightIDs: $fightIDs
           dataType: CombatantInfo
-          limit: 1000
+          limit: ${RAID_PREP_PAGE_SIZE}
         ) {
           data
           nextPageTimestamp
@@ -304,7 +307,7 @@ export const RAID_PREP_PAGE_QUERY = `
           fightIDs: $fightIDs
           dataType: CombatantInfo
           startTime: $startTime
-          limit: 1000
+          limit: ${RAID_PREP_PAGE_SIZE}
         ) {
           data
           nextPageTimestamp

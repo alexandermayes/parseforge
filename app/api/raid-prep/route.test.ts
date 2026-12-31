@@ -6,7 +6,20 @@ import { NextRequest } from "next/server";
 
 vi.mock("@/lib/wcl-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/wcl-client")>()),
+  // The result cache is lib/api-utils.ts's business, and would hide the cost.
+  getCached: async () => null,
+  setCache: async () => {},
   wclQuery: vi.fn(),
+}));
+vi.mock("@/lib/report-meta", () => ({ loadReport: async () => ({ settled: true }) }));
+
+const saved = vi.hoisted(() => new Map<string, unknown>());
+vi.mock("next/cache", () => ({
+  unstable_cache: (load: () => Promise<unknown>, keyParts: string[]) => async () => {
+    const key = JSON.stringify(keyParts);
+    if (!saved.has(key)) saved.set(key, await load());
+    return saved.get(key);
+  },
 }));
 
 import { MAX_PREP_PULLS } from "@/lib/constants";
@@ -47,6 +60,7 @@ const post = (body: unknown) =>
 describe("/api/raid-prep", () => {
   beforeEach(() => {
     vi.mocked(wclQuery).mockReset();
+    saved.clear();
   });
 
   it("covers every pull with one request, and leaves out fights that aren't bosses", async () => {
@@ -80,6 +94,17 @@ describe("/api/raid-prep", () => {
       [RAID_PREP_PAGE_QUERY, 900],
     ]);
     expect(body.raiders[0].pulls).toBe(3);
+  });
+
+  it("asks once about a finished log, however many people check it", async () => {
+    const fights = [1, 2].map((id) => ({ id, encounterID: 100 }));
+    vi.mocked(wclQuery)
+      .mockResolvedValueOnce(firstPage(fights, [bare(1)], 500))
+      .mockResolvedValueOnce(nextPage([bare(2)], null));
+
+    const check = async () => (await post({ reportCode: "PREPCODE000006", fightIds: [1, 2] })).json();
+    expect(await check()).toEqual(await check());
+    expect(wclQuery).toHaveBeenCalledTimes(2);
   });
 
   it("fails rather than count part of a log that never stops paging", async () => {

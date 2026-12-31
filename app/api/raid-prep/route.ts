@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { wclQuery, WCLError } from "@/lib/wcl-client";
+import { WCLError } from "@/lib/wcl-client";
 import { RAID_PREP_PAGE_QUERY, RAID_PREP_QUERY } from "@/lib/wcl-queries";
 import { buildRaidPrep } from "@/lib/raid-prep";
 import { MAX_PREP_PULLS } from "@/lib/constants";
@@ -7,6 +7,8 @@ import { reportGameVersion } from "@/lib/game-versions";
 import { flattenPlayerDetails } from "@/lib/wcl-helpers";
 import { badRequest, cachedApiHandler, isValidReportCode, parseBody } from "@/lib/api-utils";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { loadReport } from "@/lib/report-meta";
+import { savedWclQuery } from "@/lib/saved-query";
 import type { WCLCombatantInfoEvent, WCLFight, WCLPlayerDetails, WCLReportData } from "@/lib/wcl-types";
 
 interface EventPage {
@@ -29,8 +31,8 @@ interface RaidPrepPageResponse {
   reportData: { report: { combatantInfo?: EventPage | null } };
 }
 
-// MAX_PREP_PULLS of a 40-player raid is four pages.
-const MAX_PAGES = 8;
+// MAX_PREP_PULLS of a 40-player raid is ten pages.
+const MAX_PAGES = 12;
 
 /** How many boss pulls each raider started without a flask, food or a weapon buff. */
 export async function POST(request: NextRequest) {
@@ -52,8 +54,10 @@ export async function POST(request: NextRequest) {
 
   // The pulls are part of the key, so a log still being recorded is counted
   // again once it has another one.
-  return cachedApiHandler(`prep-${reportCode}-${wanted.join(",")}`, async () => {
-    const first = await wclQuery<RaidPrepResponse>(RAID_PREP_QUERY, { code: reportCode, fightIDs: wanted });
+  return cachedApiHandler(request, `prep-${reportCode}-${wanted.join(",")}`, async () => {
+    const { settled } = await loadReport(reportCode);
+    const pulls = { code: reportCode, fightIDs: wanted };
+    const first = await savedWclQuery<RaidPrepResponse>(RAID_PREP_QUERY, pulls, { settled });
     const report = first.reportData.report;
     const bossPulls = report.fights.filter((f) => f.encounterID > 0).map((f) => f.id);
     if (bossPulls.length === 0) {
@@ -65,11 +69,11 @@ export async function POST(request: NextRequest) {
     for (let page = 1; next !== null; page++) {
       // Part of the pulls would read as raiders who missed fewer buffs than they did.
       if (page >= MAX_PAGES) throw new WCLError("upstream", `raid prep needs more than ${MAX_PAGES} pages`);
-      const more = await wclQuery<RaidPrepPageResponse>(RAID_PREP_PAGE_QUERY, {
-        code: reportCode,
-        fightIDs: wanted,
-        startTime: next,
-      });
+      const more = await savedWclQuery<RaidPrepPageResponse>(
+        RAID_PREP_PAGE_QUERY,
+        { ...pulls, startTime: next },
+        { settled },
+      );
       const info = more.reportData.report.combatantInfo;
       events.push(...(info?.data ?? []));
       next = info?.nextPageTimestamp ?? null;
