@@ -1,4 +1,4 @@
-import { wclQuery } from "./wcl-client";
+import { savedWclQuery } from "./saved-query";
 import {
   TOP_PLAYER_DATA_QUERY,
   TOP_PLAYER_DATA_QUERY_HEALING,
@@ -67,7 +67,7 @@ export async function fetchTopPlayers(
     // Fetch actors for each unique report in parallel
     const actorResults = await Promise.all(
       reportCodes.map((code) =>
-        wclQuery<ReportActorsResponse>(REPORT_ACTORS_QUERY, { code })
+        savedWclQuery<ReportActorsResponse>(REPORT_ACTORS_QUERY, { code }, { settled: true })
           .then((res) => ({ code, actors: res.reportData.report.masterData?.actors ?? [] }))
           .catch(() => ({ code, actors: [] as Array<{ id: number; name: string; type: string }> }))
       )
@@ -87,13 +87,14 @@ export async function fetchTopPlayers(
           const actor = actors.find((a) => a.name === ranking.name);
           if (!actor) return null;
 
-          const data = await wclQuery<TopPlayerDataResponse>(
+          const data = await savedWclQuery<TopPlayerDataResponse>(
             topPlayerQuery,
             {
               code: ranking.report.code,
               fightIDs: [ranking.report.fightID],
               sourceID: actor.id,
-            }
+            },
+            { settled: true },
           );
 
           const topReport = data.reportData.report;

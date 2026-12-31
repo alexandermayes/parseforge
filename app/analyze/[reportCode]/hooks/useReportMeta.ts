@@ -18,7 +18,12 @@ export function useReportMeta(reportCode: string, initial?: ReportMeta) {
     isLoading,
     isValidating,
     mutate,
-  } = useSWR<ReportMeta>(`/api/report/${reportCode}`, fetcher, { ...OPTIONS, fallbackData: initial });
+  } = useSWR<ReportMeta>(`/api/report/${reportCode}`, fetcher, {
+    ...OPTIONS,
+    fallbackData: initial,
+    // The server has only just asked. Coming back to the tab still checks for new pulls.
+    revalidateOnMount: !initial,
+  });
 
   useEffect(() => {
     if (report) {
@@ -53,7 +58,8 @@ export function useFightPlayers(reportCode: string, fightId: number | null) {
   const { data } = useSWR<{ players: FightPlayer[] }>(
     fightId !== null ? `/api/report/${reportCode}/players?fightId=${fightId}` : null,
     fetcher,
-    OPTIONS,
+    // Who was in a pull doesn't change while someone is in another tab.
+    { ...OPTIONS, revalidateOnFocus: false },
   );
   return data?.players;
 }
