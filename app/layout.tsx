@@ -6,6 +6,7 @@ import Script from "next/script";
 import "./globals.css";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
+import MemberCheck from "./components/MemberCheck";
 import PostHogProvider from "./components/PostHogProvider";
 import ThemeProvider from "./components/ThemeProvider";
 
@@ -128,6 +129,7 @@ export default function RootLayout({
               {children}
             </div>
             <Footer />
+            <MemberCheck />
           </PostHogProvider>
         </ThemeProvider>
         <Analytics />

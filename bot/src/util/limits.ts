@@ -55,6 +55,8 @@ export function utcDayKey(now: Date): string {
 export interface CheckCommandAllowedInput {
   command: string;
   userId: string;
+  /** The analysis cap doesn't apply to them, and their commands don't use it up. */
+  supporter?: boolean;
   now: Date;
 }
 
@@ -94,6 +96,8 @@ export async function checkCommandAllowed(
       logEvent("limit_hit", { bucket, scope: "cooldown" });
       return { ok: false, reason: "cooldown", message: COOLDOWN_MESSAGE };
     }
+
+    if (input.supporter && bucket === "analysis") return { ok: true };
 
     const dayKey = utcDayKey(input.now);
     const count = await store.incrementWithExpiry(["cap", bucket, dayKey], DAILY_CAP_TTL_SECONDS);

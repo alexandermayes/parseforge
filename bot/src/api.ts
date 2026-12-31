@@ -1,9 +1,11 @@
 import type { ReportMeta, RaidOverviewResult, AnalysisResult } from "./types.js";
+import type { Caller } from "./util/caller.js";
 
 const API_URL = process.env.PARSEFORGE_API_URL || "https://parseforge.gg";
 const REQUEST_TIMEOUT_MS = 30_000;
 const BOT_KEY_HEADER = "x-parseforge-bot-key";
 const BOT_CALLER_HEADER = "x-discord-user-id";
+const BOT_SUPPORTER_HEADER = "x-parseforge-supporter";
 
 export type FetchLike = typeof fetch;
 
@@ -20,7 +22,7 @@ export class ApiError extends Error {
 
 async function apiFetch<T>(
   path: string,
-  callerId: string,
+  caller: Caller,
   options?: RequestInit,
   fetchImpl: FetchLike = fetch,
 ): Promise<T> {
@@ -37,7 +39,8 @@ async function apiFetch<T>(
   const botKey = process.env.BOT_INTERNAL_API_KEY;
   if (botKey) {
     headers[BOT_KEY_HEADER] = botKey;
-    headers[BOT_CALLER_HEADER] = callerId;
+    headers[BOT_CALLER_HEADER] = caller.id;
+    if (caller.supporter) headers[BOT_SUPPORTER_HEADER] = "1";
   }
 
   let res: Response;
@@ -85,21 +88,21 @@ export function describeApiError(err: unknown): string {
 
 export function fetchReportMeta(
   reportCode: string,
-  callerId: string,
+  caller: Caller,
   fetchImpl?: FetchLike,
 ): Promise<ReportMeta> {
-  return apiFetch<ReportMeta>(`/api/report/${reportCode}`, callerId, undefined, fetchImpl);
+  return apiFetch<ReportMeta>(`/api/report/${reportCode}`, caller, undefined, fetchImpl);
 }
 
 export function fetchRaidOverview(
   reportCode: string,
   fightId: number,
-  callerId: string,
+  caller: Caller,
   fetchImpl?: FetchLike,
 ): Promise<RaidOverviewResult> {
   return apiFetch<RaidOverviewResult>(
     "/api/raid-overview",
-    callerId,
+    caller,
     {
       method: "POST",
       body: JSON.stringify({ reportCode, fightId }),
@@ -112,12 +115,12 @@ export function fetchAnalysis(
   reportCode: string,
   fightId: number,
   sourceId: number,
-  callerId: string,
+  caller: Caller,
   fetchImpl?: FetchLike,
 ): Promise<AnalysisResult> {
   return apiFetch<AnalysisResult>(
     "/api/analyze",
-    callerId,
+    caller,
     {
       method: "POST",
       body: JSON.stringify({ reportCode, fightId, sourceId }),

@@ -19,16 +19,24 @@ export class ApiError extends Error {
   readonly kind: LoadErrorKind;
   /** Seconds, only when the server said so. */
   readonly retryAfter: number | null;
+  /** Whether a supporter's request would have gone through. */
+  readonly supportersPass: boolean;
 
   constructor(
     message: string,
-    { status, kind, retryAfter = null }: { status: number; kind: LoadErrorKind; retryAfter?: number | null },
+    {
+      status,
+      kind,
+      retryAfter = null,
+      supportersPass = false,
+    }: { status: number; kind: LoadErrorKind; retryAfter?: number | null; supportersPass?: boolean },
   ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.kind = kind;
     this.retryAfter = retryAfter;
+    this.supportersPass = supportersPass;
   }
 }
 
@@ -42,7 +50,11 @@ export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> 
     throw new ApiError("Couldn't reach ParseForge.", { status: 0, kind: "offline" });
   }
 
-  const body = (await res.json().catch(() => null)) as { error?: string; kind?: string } | null;
+  const body = (await res.json().catch(() => null)) as {
+    error?: string;
+    kind?: string;
+    supportersPass?: boolean;
+  } | null;
   if (res.ok && body !== null) return body as T;
 
   // Our own limiter answers 429 without a kind.
@@ -57,6 +69,7 @@ export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> 
     status: res.status,
     kind,
     retryAfter: Number.isInteger(retryAfter) && retryAfter > 0 ? retryAfter : null,
+    supportersPass: body?.supportersPass === true,
   });
 }
 
@@ -82,6 +95,19 @@ export interface LoadErrorCopy {
   action: "retry" | "edit" | "open-log";
 }
 
+/**
+ * How long to wait. ParseForge's own limit always says. Warcraft Logs often
+ * doesn't, and then it is the hour's quota that has run out.
+ */
+function describeWait(error: unknown): string {
+  const seconds = error instanceof ApiError ? error.retryAfter : null;
+  if (!seconds) {
+    return "ParseForge has used up its Warcraft Logs lookups for now. They come back every hour, so try again in a few minutes.";
+  }
+  const [count, unit] = seconds < 90 ? [seconds, "second"] : [Math.ceil(seconds / 60), "minute"];
+  return `Wait ${count} ${unit}${count === 1 ? "" : "s"}, then try again.`;
+}
+
 /** What to tell someone whose report, player or audit didn't load. */
 export function describeReportError(error: unknown): LoadErrorCopy {
   const kind = error instanceof ApiError ? error.kind : "unknown";
@@ -104,16 +130,12 @@ export function describeReportError(error: unknown): LoadErrorCopy {
         body: "It may have been deleted, or part of the link is missing.",
         action: "edit",
       };
-    case "rate_limited": {
-      const seconds = error instanceof ApiError ? error.retryAfter : null;
+    case "rate_limited":
       return {
         title: "Too many requests right now",
-        body: seconds
-          ? `Your log is fine. Wait ${seconds} ${seconds === 1 ? "second" : "seconds"}, then try again.`
-          : "Your log is fine. Wait a moment, then try again.",
+        body: `Your log is fine. ${describeWait(error)}`,
         action: "retry",
       };
-    }
     case "timeout":
       return {
         title: "Warcraft Logs took too long to answer",
@@ -151,16 +173,12 @@ export function describeGuildError(error: unknown): LoadErrorCopy {
         body: "Check the realm and the region, or paste a link to one of the guild's logs.",
         action: "edit",
       };
-    case "rate_limited": {
-      const seconds = error instanceof ApiError ? error.retryAfter : null;
+    case "rate_limited":
       return {
         title: "Too many requests right now",
-        body: seconds
-          ? `Wait ${seconds} ${seconds === 1 ? "second" : "seconds"}, then try again.`
-          : "Wait a moment, then try again.",
+        body: describeWait(error),
         action: "retry",
       };
-    }
     case "timeout":
       return {
         title: "Warcraft Logs took too long to answer",

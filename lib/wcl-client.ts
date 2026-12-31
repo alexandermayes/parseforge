@@ -1,6 +1,7 @@
 import { WCL_API_URL, WCL_TOKEN_URL, TOKEN_EXPIRY_BUFFER } from "./constants";
 import { logEvent } from "./observability";
 import { cacheGet, cacheSet, cacheDelete } from "./kv-cache";
+import { laneWait, noteQuota, quotaWait, QUOTA_FIELDS } from "./quota";
 
 // ─── Typed errors ────────────────────────────────────────────────────
 // wclQuery throws WCLError so routes can map failures to clean, actionable
@@ -47,14 +48,24 @@ export class WCLError extends Error {
   readonly kind: WCLErrorKind;
   readonly status: number;
   readonly userMessage: string;
-  constructor(kind: WCLErrorKind, detail?: string) {
+  /** Seconds until asking again can work, when Warcraft Logs says. */
+  readonly retryAfter: number | null;
+  constructor(kind: WCLErrorKind, detail?: string, retryAfter: number | null = null) {
     const info = WCL_ERROR_INFO[kind];
     super(detail ?? info.message);
     this.name = "WCLError";
     this.kind = kind;
     this.status = info.status;
     this.userMessage = info.message;
+    this.retryAfter = retryAfter;
   }
+}
+
+/** The error for an HTTP status Warcraft Logs refused with. */
+function refusal(res: Response, detail: string): WCLError {
+  if (res.status !== 429) return new WCLError("upstream", detail);
+  const seconds = Number(res.headers.get("Retry-After"));
+  return new WCLError("rate_limited", detail, Number.isInteger(seconds) && seconds > 0 ? seconds : quotaWait());
 }
 
 function classifyGraphQLError(message: string): WCLErrorKind {
@@ -139,10 +150,7 @@ async function getAccessToken(): Promise<string> {
 
   if (!res.ok) {
     const text = await res.text();
-    throw new WCLError(
-      res.status === 429 ? "rate_limited" : "upstream",
-      `WCL OAuth token request failed (${res.status}): ${text}`,
-    );
+    throw refusal(res, `WCL OAuth token request failed (${res.status}): ${text}`);
   }
 
   const data = await res.json();
@@ -170,8 +178,10 @@ const REQUEST_TIMEOUT_MS = 30_000;
 const QUERY_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 const QUERY_CACHE_MAX_SIZE = 500;
 
+// Not 429: the points come back on the hour, so asking again seconds later only
+// keeps the visitor waiting for the same answer.
 function isRetryable(status: number): boolean {
-  return status === 429 || status >= 500;
+  return status >= 500;
 }
 
 // Query-level cache: deduplicates identical WCL queries across routes
@@ -204,6 +214,15 @@ function setQueryCache(key: string, data: unknown): void {
   queryCache.set(key, { data, expiresAt: Date.now() + QUERY_CACHE_TTL_MS });
 }
 
+// Queries on their way right now, so that asking for the same thing twice at
+// once spends the points once.
+const inFlight = new Map<string, Promise<unknown>>();
+
+/** The query, also asking how much of the hour's quota is spent. */
+function withQuota(query: string): string {
+  return query.replace(/\}\s*$/, `  ${QUOTA_FIELDS}\n}`);
+}
+
 /**
  * `apiUrl` picks the Warcraft Logs site. Reports open on the default one
  * whatever game they come from, but a guild or a character is found only on
@@ -219,6 +238,26 @@ export async function wclQuery<T>(
   const cached = getQueryCache<T>(cacheKey);
   if (cached !== undefined) return cached;
 
+  let request = inFlight.get(cacheKey) as Promise<T> | undefined;
+  if (!request) {
+    // Only for a query that would spend points. A refusal is this caller's
+    // alone: the next one to ask may be in a lane that can still go ahead.
+    const wait = laneWait();
+    if (wait !== null) throw new WCLError("rate_limited", "this lane's share of the hour is spent", wait);
+
+    request = sendQuery<T>(query, variables, apiUrl, cacheKey).finally(() => inFlight.delete(cacheKey));
+    inFlight.set(cacheKey, request);
+  }
+  return request;
+}
+
+async function sendQuery<T>(
+  query: string,
+  variables: Record<string, unknown>,
+  apiUrl: string,
+  cacheKey: string,
+): Promise<T> {
+  const body = JSON.stringify({ query: withQuota(query), variables });
   let lastError: Error | null = null;
 
   for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
@@ -233,7 +272,7 @@ export async function wclQuery<T>(
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ query, variables }),
+        body,
         signal: controller.signal,
       });
 
@@ -250,19 +289,17 @@ export async function wclQuery<T>(
       if (!res.ok) {
         const text = await res.text();
         if (isRetryable(res.status) && attempt < MAX_RETRIES - 1) {
-          // Rare by design — a spike here signals WCL rate-limit/budget pressure.
+          // Rare by design — a spike here means Warcraft Logs is having trouble.
           logEvent("wcl_retry", { status: res.status, attempt: attempt + 1 });
           lastError = new Error(`WCL ${res.status}`);
           await new Promise((r) => setTimeout(r, RETRY_BACKOFF_MS[attempt]));
           continue;
         }
-        throw new WCLError(
-          res.status === 429 ? "rate_limited" : "upstream",
-          `HTTP ${res.status}: ${text}`,
-        );
+        throw refusal(res, `HTTP ${res.status}: ${text}`);
       }
 
       const json = await res.json();
+      noteQuota(json.data?.rateLimitData, query);
 
       if (json.errors && json.errors.length > 0) {
         const detail = json.errors.map((e: { message: string }) => e.message).join(", ");

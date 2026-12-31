@@ -68,6 +68,8 @@ export interface WCLTalent {
 export interface WCLCombatantInfoEvent {
   timestamp: number;
   type: string;
+  /** The pull it was recorded on. */
+  fight?: number;
   sourceID: number;
   gear: Array<{
     id: number;
