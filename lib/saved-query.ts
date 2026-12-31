@@ -25,7 +25,7 @@ interface SaveOptions<T> {
    * again. Anything else is asked for again every ten minutes.
    */
   settled: boolean;
-  /** An answer that fails this is used, but not saved. */
+  /** A settled answer that fails this is used, but not saved for the day. */
   complete?: (answer: T) => boolean;
 }
 
@@ -54,7 +54,7 @@ export async function savedWclQuery<T>(
     })();
   const ask = async () => {
     const answer = await wclQuery<T>(query, variables);
-    if (!complete(answer)) throw new Incomplete(answer);
+    if (settled && !complete(answer)) throw new Incomplete(answer);
     return answer;
   };
 

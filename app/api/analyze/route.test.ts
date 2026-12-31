@@ -22,7 +22,7 @@ vi.mock("next/cache", () => ({
   },
 }));
 
-import { wclQuery } from "@/lib/wcl-client";
+import { wclQuery, WCLError } from "@/lib/wcl-client";
 import { POST } from "./route";
 
 const NOW = Date.UTC(2026, 11, 30, 12);
@@ -118,6 +118,14 @@ describe("what switching raiders asks Warcraft Logs", () => {
     const asked = warcraftLogs({ endedAgo: 24 * HOUR, ranked: false });
     await analyze(1);
     expect(await cost(asked, () => analyze(1))).toEqual(["PlayerFullData"]);
+  });
+
+  it("keeps a kill that isn't ranked yet open while Warcraft Logs refuses", async () => {
+    warcraftLogs({ endedAgo: 0, ranked: false });
+    await analyze(1);
+    vi.mocked(wclQuery).mockRejectedValue(new WCLError("rate_limited"));
+    vi.setSystemTime(NOW + 15 * 60_000);
+    await analyze(1);
   });
 
   it("stops looking once a kill is too old to be ranked", async () => {
