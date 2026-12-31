@@ -14,6 +14,7 @@ import { spacedName } from "@/lib/utils";
 import type { RaidOverviewResult, RaidPlayerMetrics, RaidRole } from "@/lib/wcl-types";
 import CopyButton from "./CopyButton";
 import GameSlot from "./GameSlot";
+import MissedBuffs, { type MissedBuffsProps } from "./MissedBuffs";
 import PosterHeading from "./PosterHeading";
 import { DeathLog, HealerPanel, RaidBuffs, TalkToThese } from "./RaidPanels";
 import RaidStage from "./RaidStage";
@@ -84,6 +85,7 @@ export default function RaidOverview({
   onPlayerClick,
   reportCode,
   fight,
+  prep,
   openAwards,
 }: {
   data: RaidOverviewResult;
@@ -92,6 +94,8 @@ export default function RaidOverview({
   onPlayerClick: (sourceId: number) => void;
   reportCode: string;
   fight: Pull | null;
+  /** Buffs over the whole log, not only this pull. */
+  prep: MissedBuffsProps;
   openAwards?: boolean;
 }) {
   const roles = ROLE_WORDS.flatMap(([role, one, many]) => {
@@ -119,8 +123,11 @@ export default function RaidOverview({
     );
   }
 
+  // Over a single pull it would only repeat the roster.
+  const hasMorePulls = prep.pullCount > 1;
   const sections = [
     { id: "roster", label: "Roster", shown: true },
+    { id: "all-pulls", label: "Buffs on every pull", shown: hasMorePulls },
     { id: "deaths", label: "Deaths", shown: data.deathTimeline.length > 0 },
     { id: "healers", label: "Healers", shown: data.healerMetrics.length > 0 },
     { id: "raid-buffs", label: "Raid buffs", shown: data.raidBuffCoverage.length > 0 },
@@ -153,6 +160,8 @@ export default function RaidOverview({
         onSort={onSort}
         onPlayerClick={onPlayerClick}
       />
+
+      {hasMorePulls && <MissedBuffs {...prep} />}
 
       <div className="grid grid-cols-1 gap-5 pt-5 lg:grid-cols-2">
         {data.deathTimeline.length > 0 && <DeathLog deaths={data.deathTimeline} fightDuration={data.fightDuration} />}

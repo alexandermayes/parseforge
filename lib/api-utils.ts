@@ -3,6 +3,7 @@ import { getCached, setCache, WCLError } from "./wcl-client";
 import { cacheLock, cacheUnlock } from "./kv-cache";
 import { ANALYSIS_CACHE_TTL } from "./constants";
 import { logEvent, routeFromCacheKey } from "./observability";
+import { inLane, laneFor, supportersPass } from "./quota";
 
 // Single-flight wait tuning: a request that lost the lock polls the cache this
 // long before giving up and computing itself, checking this often.
@@ -32,8 +33,15 @@ export function errorResponse(error: unknown, context: string): NextResponse {
   if (error instanceof WCLError) {
     console.error(`[${context}] WCLError(${error.kind}): ${error.message}`);
     return NextResponse.json(
-      { error: error.userMessage, kind: error.kind },
-      { status: error.status },
+      {
+        error: error.userMessage,
+        kind: error.kind,
+        ...(error.kind === "rate_limited" && supportersPass() && { supportersPass: true }),
+      },
+      {
+        status: error.status,
+        headers: error.retryAfter === null ? undefined : { "Retry-After": String(error.retryAfter) },
+      },
     );
   }
   const detail = error instanceof Error ? error.message : String(error);
@@ -67,8 +75,19 @@ const RESULT_VERSION = 2;
  * Wraps an API route handler with cache check and error handling.
  * Returns cached result if available, otherwise runs the handler,
  * caches the result, and returns it. Catches errors and returns 500.
+ *
+ * What it asks Warcraft Logs counts against the lane `request` belongs in
+ * (lib/quota.ts).
  */
-export async function cachedApiHandler<T>(
+export function cachedApiHandler<T>(
+  request: Request,
+  resultKey: string,
+  handler: () => Promise<T | NextResponse>,
+): Promise<NextResponse> {
+  return inLane(laneFor(request.headers), () => answerFromCache(resultKey, handler));
+}
+
+async function answerFromCache<T>(
   resultKey: string,
   handler: () => Promise<T | NextResponse>,
 ): Promise<NextResponse> {
@@ -88,8 +107,8 @@ export async function cachedApiHandler<T>(
     try {
       const result = await handler();
 
-      // If handler returned a NextResponse directly (e.g. 404), pass it through
-      // (and don't cache it).
+      // If handler returned a NextResponse directly (a 404, or a result with
+      // something missing), pass it through (and don't cache it).
       if (result instanceof NextResponse) {
         logEvent("api_request", {
           route,

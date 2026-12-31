@@ -28,6 +28,7 @@ import posthog from "posthog-js";
 import { useReportMeta, useFightPlayers } from "./hooks/useReportMeta";
 import { pushParams, replaceParams, useReportSelection } from "./hooks/useReportUrl";
 import { useRaidOverview } from "./hooks/useRaidOverview";
+import { useRaidPrep } from "./hooks/useRaidPrep";
 import { usePlayerAnalysis } from "./hooks/usePlayerAnalysis";
 import { useCLA } from "./hooks/useCLA";
 import { errorMessage, isArchived, isRaiderAbsent } from "@/lib/api-error";
@@ -105,6 +106,7 @@ export default function AnalyzeClient({
 
   // ─── Results, one per tab ─────────────────────────────────────────
   const raid = useRaidOverview(reportCode, fightId, tab === "raid" || (tab === "player" && source === null));
+  const prep = useRaidPrep(reportCode, report, tab === "raid");
   const player = usePlayerAnalysis(reportCode, fightId, source, tab === "player" && !notInRoster);
   const raiderAbsent = notInRoster || isRaiderAbsent(player.error);
   const cla = useCLA(reportCode, report, fightId, tab === "cla");
@@ -447,6 +449,7 @@ export default function AnalyzeClient({
                 onPlayerClick={openPlayer}
                 reportCode={reportCode}
                 fight={fight}
+                prep={prep}
                 openAwards={searchParams.get("view") === "awards"}
               />
             ) : (

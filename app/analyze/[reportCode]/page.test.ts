@@ -16,6 +16,9 @@ vi.mock("@/app/components/ReportLoading", () => ({ default: () => null }));
 const userAgent = vi.hoisted(() => ({ current: "" }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "user-agent": userAgent.current }) }));
 
+const inLane = vi.hoisted(() => vi.fn((_lane: string, work: () => unknown) => work()));
+vi.mock("@/lib/quota", async (original) => ({ ...(await original<typeof import("@/lib/quota")>()), inLane }));
+
 import AnalyzePage, { generateMetadata } from "./page";
 
 const CODE = "ZjKgNYxVcAqR8pGJ";
@@ -85,6 +88,15 @@ describe("a report Warcraft Logs is slow to send", () => {
     const startedAt = performance.now();
     expect((await openAs(CHROME)).type).toBe(Suspense);
     expect(performance.now() - startedAt).toBeLessThan(SLOW_MS);
+  });
+
+  it("counts every lookup against the visitor's share of the quota, the one behind the loading screen too", async () => {
+    slowly(loaded([{ id: 1 }]));
+    inLane.mockClear();
+    const { type: Report, props } = (await openAs(CHROME)).props.children;
+    await Report(props);
+    expect(getReportMeta).toHaveBeenCalledTimes(2);
+    expect(inLane.mock.calls.map(([lane]) => lane)).toEqual(["visitor", "visitor"]);
   });
 
   it("skips the loading screen when the report is quick", async () => {

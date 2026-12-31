@@ -15,6 +15,7 @@ import {
   type AdSlotId,
 } from "@/lib/ads";
 import { subscribeConsentGatePath, getConsentGatePath } from "@/lib/consent";
+import { useMemberState } from "@/lib/use-member";
 
 // AdSense's push queue is the one browser global this file needs beyond what
 // TypeScript's lib.dom.d.ts already types — requestIdleCallback and
@@ -75,7 +76,9 @@ export default function AdSlot({ id, className }: { id: AdSlotId; className?: st
   const [closed, setClosed] = useState(false);
   const insRef = useRef<HTMLModElement>(null);
 
-  const boxReserved = adsEnabled();
+  // Supporters get no ads: no box, and nothing requested.
+  const supporter = useMemberState() === "supporter";
+  const boxReserved = adsEnabled() && !supporter;
   const readyToRequest = adsConfigured(id);
 
   // Consent subscription -> idle-scheduled admission. Only runs when the

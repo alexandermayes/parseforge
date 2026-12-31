@@ -1,5 +1,7 @@
+import Link from "next/link";
 import LegalPage, { LegalSection } from "@/app/components/LegalPage";
 import { pageMetadata } from "@/lib/page-metadata";
+import { patreonUrl, supporterTierOn } from "@/lib/supporter-config";
 
 export const metadata = pageMetadata({
   title: "Terms of Service",
@@ -14,7 +16,7 @@ export default function TermsOfServicePage() {
       title="Terms of Service"
       icon="inv_scroll_11"
       path="/terms"
-      updated="2026-09-06"
+      updated={patreonUrl() ? "2026-12-30" : "2026-09-06"}
       intro={
         <>
           Short and plain-language, because ParseForge is a small free tool, not a business you&apos;re signing a
@@ -44,6 +46,24 @@ export default function TermsOfServicePage() {
           situation. Use them at your own risk.
         </p>
       </LegalSection>
+
+      {patreonUrl() && (
+        <LegalSection title="Supporting ParseForge" icon="inv_misc_coin_02">
+          <p>
+            Supporting ParseForge is optional. Patreon takes the payment, and its terms cover billing and cancelling.
+          </p>
+          {supporterTierOn() && (
+            <p>
+              Supporters get the perks listed on the{" "}
+              <Link href="/support" className="link">
+                support page
+              </Link>{" "}
+              for as long as they hold the Supporter role in our Discord server. The perks can change, and like the rest
+              of the service they come &quot;as is&quot;: they can&apos;t help when Warcraft Logs or ParseForge is down.
+            </p>
+          )}
+        </LegalSection>
+      )}
 
       <LegalSection title="Acceptable use" icon="spell_holy_sealofprotection">
         <p>

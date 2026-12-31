@@ -9,10 +9,11 @@ vi.mock("@/lib/wcl-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/wcl-client")>()),
   // The result cache is lib/api-utils.ts's business, and would hide the cost.
   getCached: async () => null,
-  setCache: async () => {},
+  setCache,
   wclQuery: vi.fn(),
 }));
 
+const setCache = vi.hoisted(() => vi.fn(async () => {}));
 const saved = vi.hoisted(() => new Map<string, unknown>());
 vi.mock("next/cache", () => ({
   unstable_cache: (load: () => Promise<unknown>, keyParts: string[]) => async () => {
@@ -91,6 +92,7 @@ async function cost(asked: string[], run: () => Promise<void>) {
 
 beforeEach(() => {
   saved.clear();
+  setCache.mockClear();
   vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
 });
 afterEach(() => {
@@ -132,5 +134,41 @@ describe("what switching raiders asks Warcraft Logs", () => {
     const asked = warcraftLogs({ endedAgo: 100 * HOUR, ranked: false });
     await analyze(1);
     expect(await cost(asked, () => analyze(1))).toEqual([]);
+  });
+});
+
+describe("an analysis whose top players Warcraft Logs refused", () => {
+  /** Refuses `queryName` with `kind` and answers everything else. */
+  function refuse(queryName: string, kind: "rate_limited" | "private") {
+    const answer = vi.mocked(wclQuery).getMockImplementation()!;
+    vi.mocked(wclQuery).mockImplementation(async (query, variables) => {
+      if (query.includes(`query ${queryName}`)) throw new WCLError(kind);
+      return answer(query, variables);
+    });
+  }
+
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    warcraftLogs({ endedAgo: 100 * HOUR });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("is saved for the next visitor when it is whole", async () => {
+    await analyze(1);
+    expect(setCache).toHaveBeenCalledOnce();
+  });
+
+  it.each(["EncounterRankings", "ReportActors", "TopPlayerData"])("isn't saved when %s was refused", async (name) => {
+    refuse(name, "rate_limited");
+    await analyze(1);
+    expect(setCache).not.toHaveBeenCalled();
+  });
+
+  it("is saved when a top player's log is private, because asking again won't change that", async () => {
+    refuse("ReportActors", "private");
+    await analyze(1);
+    expect(setCache).toHaveBeenCalledOnce();
   });
 });

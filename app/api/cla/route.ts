@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
   // Sort a copy numerically — sort() is in-place and lexicographic, which would
   // mutate the caller's array and order [2,10] as "10,2".
   const cacheFightIds = [...uniqueFightIds].sort((a, b) => a - b);
-  return cachedApiHandler(`cla-${reportCode}-${cacheFightIds.join(",")}`, async () => {
+  return cachedApiHandler(request, `cla-${reportCode}-${cacheFightIds.join(",")}`, async () => {
     // Step 1: Fetch report metadata (fights + players)
     const { report, settled } = await loadReport(reportCode);
 

@@ -8,6 +8,7 @@ import ReportSummary from "./ReportSummary";
 import { getReportMeta, announceAnalyzeRender, isAnonymousReport } from "@/lib/report-meta";
 import { classifyUserAgent, isSearchEngine } from "@/lib/crawler-ua";
 import { reportHeadline, reportPageTitle, reportSubject } from "@/lib/report-title";
+import { inLane, laneFor } from "@/lib/quota";
 
 type Params = Promise<{ reportCode: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -19,6 +20,11 @@ function first(v: string | string[] | undefined): string | undefined {
 /** Next hands a page its params still encoded, so an anonymous `a:CODE` arrives as `a%3ACODE`. */
 async function readReportCode(params: Params): Promise<string> {
   return (await params).reportCode.replace("%3A", ":");
+}
+
+async function loadReportMeta(reportCode: string) {
+  const lane = laneFor(await headers());
+  return inLane(lane, () => getReportMeta(reportCode));
 }
 
 // generateMetadata fetches report meta via the request-cached getReportMeta, so
@@ -46,7 +52,7 @@ export async function generateMetadata({
   if (view) ogParams.set("view", view);
   const ogUrl = `/og?${ogParams.toString()}`;
 
-  const result = await getReportMeta(reportCode);
+  const result = await loadReportMeta(reportCode);
   const canonical = `https://parseforge.gg/analyze/${reportCode}`;
 
   const generic =
@@ -117,7 +123,7 @@ export default async function AnalyzePage({ params }: { params: Params }) {
   if (classifyUserAgent((await headers()).get("user-agent")).uaClass === "bot") return Report({ reportCode });
 
   // Shared with the render below and with generateMetadata: one lookup in all.
-  const lookup = getReportMeta(reportCode).then(() => true);
+  const lookup = loadReportMeta(reportCode).then(() => true);
   const isQuick = await Promise.race([lookup, new Promise<false>((done) => setTimeout(done, QUICK_MS, false))]);
   if (isQuick) return Report({ reportCode });
 
@@ -129,7 +135,7 @@ export default async function AnalyzePage({ params }: { params: Params }) {
 }
 
 async function Report({ reportCode }: { reportCode: string }) {
-  const result = await getReportMeta(reportCode);
+  const result = await loadReportMeta(reportCode);
 
   // A report that genuinely doesn't exist (usually deleted) returns a real 404
   // so search engines drop it cleanly instead of indexing an error shell.
