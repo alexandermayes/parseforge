@@ -12,7 +12,7 @@ it. Why it looks the way it does is in `REDESIGN-SPEC.md`.
 | Screen | The question it answers first |
 |---|---|
 | Player | Whose pull is this, how did it go, and what is the one thing to change? |
-| Raid | Who do I need to talk to? Awards, then the least prepared, the roster, deaths, healers and buffs. |
+| Raid | Who do I need to talk to? Awards, then the least prepared, the roster, who keeps missing buffs, deaths, healers and buffs. |
 | Buff & gear audit | How many raiders have something to fix, and who, on this pull or across the boss kills? |
 | Home, TBC audit, WoW Forever | Where do I paste my link? |
 | Support | What do I get, and is it on? |
@@ -38,6 +38,7 @@ The name of the raider, the boss or the audit is there before the result is, and
 | A landing page's opening result | `FindingStage` with `RaidFrames` or `OneInFour` | The count, what it counts, and which logs it came from. The numbers are real: `lib/demo-audit.ts` for the example raid. |
 | A raider's result | `PlayerStage`, then `PlayerPanels` | Their name, class and boss from the first paint. The panels hold the fixes that didn't fit. |
 | A pull's result | `RaidStage`, then the panels in `RaidPanels.tsx` | Lit in gold on a kill, unlit on a wipe. `TalkToThese` goes by prep only, which a raider can change. |
+| Who keeps missing buffs | `MissedBuffs` | A count over every boss pull, judged the way the roster judges one. Asked for with a button, because it covers the whole log. A pull someone sat out is never held against them. |
 | The audit's result | `AuditStage` with `AuditFinding` | The count, and the raid as frames. A frame with something to fix is a button to it. |
 | Which pull a stage is about | `StagePull`, `BossPortrait` | The boss's portrait from the dungeon journal, beside its name. A boss without one, such as all the new ones in WoW Forever, gets its icon. |
 | Bosses in a list | `BossIcon` with the pull's `encounterID` | An icon for every boss, the same size, so the names line up. A skull where Warcraft Logs has none. |

@@ -95,6 +95,7 @@ export const RATE_LIMITS: Record<string, number> = {
   analyze: 30,
   "raid-overview": 30,
   cla: 10,
+  "raid-prep": 10,
   report: 60,
   "report-players": 60,
   timeline: 20,
@@ -120,6 +121,10 @@ export const SUPPORTER_RATE_MULTIPLIER = 3;
 // WCL queries (buff batches + combatant info), so this bounds the worst-case
 // WCL spend a single request can trigger.
 export const MAX_CLA_FIGHTS = 15;
+
+// Cap on pulls per /api/raid-prep request. They all come back in one query, or
+// a few for a very long log, so this bounds the size of the answer.
+export const MAX_PREP_PULLS = 100;
 
 // ─── Raid Overview (RPB) Constants ───────────────────────────────────
 
