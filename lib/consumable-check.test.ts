@@ -55,11 +55,35 @@ describe("what each spec is checked for in WoW Forever", () => {
     [{ ...HUNTER, className: "Rogue" }, ["flask", "agility", "attackPower", "crit", "food", "weapon"]],
     [{ ...TANK, spec: "Fury", role: "Physical" }, ["flask", "strength", "attackPower", "crit", "food", "weapon"]],
     [{ ...HUNTER, className: "Druid" }, ["flask", "strengthOrAgility", "attackPower", "crit", "food", "weapon"]],
+    [
+      { className: "Paladin", spec: "Retribution", role: "Physical" },
+      ["flask", "strength", "attackPower", "spellPower", "crit", "food", "weapon"],
+    ],
     [FROST_MAGE, ["flask", "spellPower", "crit", "food", "weapon"]],
     [PRIEST, ["flask", "healing", "manaRegen", "crit", "food", "weapon"]],
     [TANK, ["flask", "health", "armor", "food", "weapon"]],
   ] as [Kind, string[]][])("%o", (kind, keys) => {
     expect(forever(kind, []).needs.map((n) => n.key)).toEqual(keys);
+  });
+});
+
+describe("what it says an item gives", () => {
+  const gives = (guid: number) =>
+    buildConsumableChecks("forever", [raider(HUNTER, [[{ ...buff("forever", "Elixir of the Mongoose"), guid }]])])[0]
+      .used[0].gives;
+
+  it("names the stat alone for food whose amount the game data doesn't have", () => {
+    expect(gives(1248406)).toBe("stamina");
+    expect(gives(1249523)).toBe("crit");
+    expect(gives(24870)).toBe("stamina, spirit");
+  });
+
+  it("gives the amount for food that has one", () => {
+    expect(gives(1225779)).toBe("25 agility, 10 stamina");
+  });
+
+  it("adds what the newer flasks give in the current raids", () => {
+    expect(gives(1293741)).toBe("30 stamina, 2% crit in Hyjal and Barrow Deeps");
   });
 });
 

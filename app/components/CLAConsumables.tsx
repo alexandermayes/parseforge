@@ -62,7 +62,7 @@ function Summary({ state, gameVersion }: { state: ConsumableState; gameVersion: 
   };
   return (
     <span className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-6">
-      <span className="flex shrink-0 gap-1.5 lg:w-50">
+      <span className="flex shrink-0 flex-wrap gap-1.5 lg:w-59">
         {state.needs.map((need) => (
           <GameSlot
             key={need.key}

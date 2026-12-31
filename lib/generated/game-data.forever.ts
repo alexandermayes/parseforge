@@ -6,7 +6,7 @@
 // Product: wowf
 // Build: 1.60.1.71427 (resolution: offline-fallback)
 // Source tables: SpellItemEnchantment, SpellName, SpellEffect, ItemSparse, Item, ItemEffect, ItemXItemEffect, TraitNode, TraitNodeEntry, TraitNodeXTraitNodeEntry, TraitDefinition
-// Generated: 2026-12-30T23:20:14.790Z
+// Generated: 2026-12-31T00:20:33.153Z
 //
 // Re-run `npm run regen-game-data` to refresh this file. Hand edits are
 // silently overwritten on the next run.
@@ -1958,9 +1958,9 @@ export const ENCHANT_NAME_FOREVER = new Map<number, string>([
   [7655, "Spell Power (+12 Spell Power)"],
   [7656, "Agility (+9 Agility)"],
   [7657, "Obsidian Scope (Scope (+10 Damage))"],
-  [7659, "Hand - Superior Intellect (+9 Intellect)"],
-  [7660, "Hand - Excellent Spirit (+12 Spirit)"],
-  [7661, "Hand - Wisdom (+6 Intellect and +5 Spirit)"],
+  [7659, "Superior Intellect (+9 Intellect)"],
+  [7660, "Excellent Spirit (+12 Spirit)"],
+  [7661, "Wisdom (+6 Intellect and +5 Spirit)"],
   [7662, "Spellblasting (+65 Spell Power)"],
   [7663, "Excellent Stamina (+12 Stamina)"],
   [7664, "Critical Strike"],

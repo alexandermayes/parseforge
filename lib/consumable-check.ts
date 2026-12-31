@@ -74,6 +74,10 @@ function schools(className: string, spec: string): ConsumableEffect[] {
   return byClass[className] ?? [];
 }
 
+function spellPower(className: string, spec: string): Need {
+  return stat("spellPower", "Spell power", ["spellPower", "damagePercent", ...schools(className, spec)]);
+}
+
 function statNeeds({ role, className, spec }: ConsumableCheckRaider): Need[] {
   switch (role) {
     case "Tank":
@@ -88,13 +92,15 @@ function statNeeds({ role, className, spec }: ConsumableCheckRaider): Need[] {
       ];
     }
     case "Caster":
-      return [stat("spellPower", "Spell power", ["spellPower", "damagePercent", ...schools(className, spec)]), CRIT];
+      return [spellPower(className, spec), CRIT];
     case "Physical":
       if (className === "Hunter") return [AGILITY, CRIT];
       if (className === "Rogue") return [AGILITY, ATTACK_POWER, CRIT];
       if (className === "Shaman" || className === "Druid") {
         return [stat("strengthOrAgility", "Strength or agility", ["strength", "agility"]), ATTACK_POWER, CRIT];
       }
+      // Seals and judgements hit with spell power: most top Retribution Paladins enchant for it.
+      if (className === "Paladin") return [STRENGTH, ATTACK_POWER, spellPower(className, spec), CRIT];
       return [STRENGTH, ATTACK_POWER, CRIT];
   }
 }
@@ -171,6 +177,27 @@ const IN_WORDS: Record<ConsumableEffect, (n: number) => string> = {
 };
 
 const entries = (effects: Effects) => Object.entries(effects) as [ConsumableEffect, number][];
+
+// These add 2% of something in the current raids only. The game data has the
+// percentage and what it goes to, but not that the two belong together.
+const IN_RAID: Record<number, string> = {
+  1293740: "2% hit",
+  1293741: "2% crit",
+  1293742: "2% expertise",
+  1293743: "2% haste",
+};
+
+/** "25 agility, 2% crit" */
+function inWords({ spellId, category, effects }: Pick<Active, "spellId" | "category" | "effects">): string {
+  const given = entries(effects);
+  // How much the newer food gives is up to the dish, which a log doesn't name. The game data says 1.
+  const isAmountKnown = category !== "food" || given.every(([, amount]) => amount !== 1);
+  const words = given.map(([effect, amount]) =>
+    isAmountKnown ? IN_WORDS[effect](amount) : IN_WORDS[effect](1).replace(/^1%? /, ""),
+  );
+  if (IN_RAID[spellId]) words.push(`${IN_RAID[spellId]} in Hyjal and Barrow Deeps`);
+  return words.join(", ");
+}
 
 // Where the log has no icon for it.
 const CATEGORY_ICON: Partial<Record<ConsumableCategory, string>> = {
@@ -298,9 +325,7 @@ export function buildConsumableChecks(
           spellId: item.spellId,
           icon: item.icon,
           category: item.category,
-          gives: entries(item.effects)
-            .map(([effect, amount]) => IN_WORDS[effect](amount))
-            .join(", "),
+          gives: inWords(item),
           covers: needs.filter((need) => covers(need, item.category, item.effects)).map((need) => need.key),
           fightIds,
           outdoneBy: outdone.size === 1 ? [...outdone][0] : null,

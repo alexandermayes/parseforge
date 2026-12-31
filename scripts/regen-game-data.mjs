@@ -422,7 +422,8 @@ async function fetchAllTables(build, opts, tableNames = TABLES) {
 
 // ─── Derivation ─────────────────────────────────────────────────────────────
 
-const ENCHANT_SLOT_PREFIX_RE = /^Enchant\s+[^-]+-\s*/i;
+// "Off-Hand" is the one slot with a hyphen of its own.
+const ENCHANT_SLOT_PREFIX_RE = /^Enchant\s+(?:Off-Hand|[^-]+)\s*-\s*/i;
 
 /**
  * Forever's client writes some enchant text with placeholders ("Agility +$k1")
