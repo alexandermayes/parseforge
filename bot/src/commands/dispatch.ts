@@ -3,6 +3,7 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "discord.js";
 import { handleAnalyze } from "./analyze.js";
 import { handleRaid } from "./raid.js";
 import { handleHelp, type HelpInteraction } from "../help.js";
+import { callerOf } from "../util/caller.js";
 import { checkCommandAllowed } from "../util/limits.js";
 import { getStore, type BotStore } from "../util/store.js";
 import { parseWCLUrl } from "../util/parse-url.js";
@@ -27,8 +28,9 @@ export async function handleChatInput(
   const store = deps.store !== undefined ? deps.store : getStore();
   const now = deps.now ? deps.now() : new Date();
 
+  const { id: userId, supporter } = callerOf(interaction);
   const allowed = await checkCommandAllowed(
-    { command: interaction.commandName, userId: interaction.user.id, now },
+    { command: interaction.commandName, userId, supporter, now },
     { store },
   );
 

@@ -6,6 +6,7 @@ import ReportSummary from "./ReportSummary";
 import { isSearchEngine } from "@/lib/crawler-ua";
 import { getReportMeta, announceAnalyzeRender, isAnonymousReport } from "@/lib/report-meta";
 import { reportHeadline, reportPageTitle, reportSubject } from "@/lib/report-title";
+import { inLane, laneFor } from "@/lib/quota";
 
 type Params = Promise<{ reportCode: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -17,6 +18,11 @@ function first(v: string | string[] | undefined): string | undefined {
 /** Next hands a page its params still encoded, so an anonymous `a:CODE` arrives as `a%3ACODE`. */
 async function readReportCode(params: Params): Promise<string> {
   return (await params).reportCode.replace("%3A", ":");
+}
+
+async function loadReportMeta(reportCode: string) {
+  const lane = laneFor(await headers());
+  return inLane(lane, () => getReportMeta(reportCode));
 }
 
 // generateMetadata fetches report meta via the request-cached getReportMeta, so
@@ -44,7 +50,7 @@ export async function generateMetadata({
   if (view) ogParams.set("view", view);
   const ogUrl = `/og?${ogParams.toString()}`;
 
-  const result = await getReportMeta(reportCode);
+  const result = await loadReportMeta(reportCode);
   const canonical = `https://parseforge.gg/analyze/${reportCode}`;
 
   const generic =
@@ -103,7 +109,7 @@ export async function generateMetadata({
 
 export default async function AnalyzePage({ params }: { params: Params }) {
   const reportCode = await readReportCode(params);
-  const result = await getReportMeta(reportCode);
+  const result = await loadReportMeta(reportCode);
 
   // A report that genuinely doesn't exist (usually deleted) returns a real 404
   // so search engines drop it cleanly instead of indexing an error shell.

@@ -2,6 +2,7 @@ import { ChatInputCommandInteraction } from "discord.js";
 import { parseWCLUrl } from "../util/parse-url.js";
 import { fetchReportMeta, fetchRaidOverview, describeApiError } from "../api.js";
 import { buildRaidEmbed } from "../embeds/raid-embed.js";
+import { callerOf } from "../util/caller.js";
 import { logEvent } from "../util/log.js";
 import { describeFightPick, pickDefaultFight } from "./pick-fight.js";
 
@@ -10,7 +11,7 @@ export async function handleRaid(
 ): Promise<void> {
   await interaction.deferReply();
 
-  const callerId = interaction.user.id;
+  const caller = callerOf(interaction);
   const url = interaction.options.getString("url", true);
   const parsed = parseWCLUrl(url);
 
@@ -30,7 +31,7 @@ export async function handleRaid(
     let fightId = parsed.fightId;
 
     if (fightId === undefined) {
-      const meta = await fetchReportMeta(parsed.code, callerId);
+      const meta = await fetchReportMeta(parsed.code, caller);
       const pick = pickDefaultFight(meta.fights);
       if (pick === null) {
         logEvent("command_run", { command: "raid", outcome: "no_fights" });
@@ -42,7 +43,7 @@ export async function handleRaid(
       fightPick = pick.reason;
     }
 
-    const result = await fetchRaidOverview(parsed.code, fightId, callerId);
+    const result = await fetchRaidOverview(parsed.code, fightId, caller);
     const reply = buildRaidEmbed(result, parsed.code, fightId);
     await interaction.editReply(
       pickNote === undefined ? reply : { ...reply, content: pickNote },

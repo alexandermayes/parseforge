@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import LegalPage, { LegalSection } from "@/app/components/LegalPage";
 import { pageMetadata } from "@/lib/page-metadata";
+import { patreonUrl, supporterTierOn } from "@/lib/supporter-config";
 
 export const metadata = pageMetadata({
   title: "Privacy Policy",
@@ -8,6 +9,10 @@ export const metadata = pageMetadata({
     "How ParseForge handles your data — Warcraft Logs report processing, Upstash caching, PostHog analytics, consent choices, and your privacy rights.",
   path: "/privacy",
 });
+
+// What this page says about signing in and paying is only there once the site offers it.
+const SIGN_IN = supporterTierOn();
+const PATREON = patreonUrl() !== "";
 
 function Code({ children }: { children: ReactNode }) {
   return <code className="rounded bg-surface-2 px-1.5 py-0.5 text-sm break-all">{children}</code>;
@@ -43,6 +48,12 @@ const THIRD_PARTIES: { name: string; does: ReactNode }[] = [
       </>
     ),
   },
+  ...(SIGN_IN
+    ? [{ name: "Discord", does: "Signs supporters in and tells us who holds the Supporter role, described above." }]
+    : []),
+  ...(PATREON
+    ? [{ name: "Patreon", does: "Takes payments from supporters on its own site, under its own privacy policy." }]
+    : []),
 ];
 
 export default function PrivacyPolicyPage() {
@@ -84,10 +95,31 @@ export default function PrivacyPolicyPage() {
           ) that we use to build our sitemap and power the &quot;recent reports&quot; links on the homepage. We never
           store private report data this way.
         </p>
-        <p>
-          ParseForge has no user accounts. There is no login, no password, and no payment processing anywhere on the
-          site. We don&apos;t collect or store that kind of data because we don&apos;t have anywhere to put it.
-        </p>
+        {SIGN_IN ? (
+          <>
+            <p>
+              You don&apos;t need an account to use ParseForge, and it has no passwords. Supporters can sign in with
+              Discord. Discord then sends us your profile, without your email address, and we keep two things from it:
+              your user id and your name. We also ask Discord whether you hold the Supporter role in the ParseForge
+              server.
+            </p>
+            <p>
+              That is stored in a signed cookie in your browser, not in a database of ours. The cookie lasts up to 30
+              days after your last visit, and signing out deletes it. While you use the site, your Discord user id also
+              counts your requests against our rate limits, in a counter that expires within minutes.
+            </p>
+          </>
+        ) : (
+          <p>
+            ParseForge has no user accounts. There is no login, no password, and no payment processing anywhere on the
+            site. We don&apos;t collect or store that kind of data because we don&apos;t have anywhere to put it.
+          </p>
+        )}
+        {PATREON && (
+          <p>
+            Payments from supporters happen on Patreon. ParseForge never sees your card or bank details.
+          </p>
+        )}
         <p>
           The report data shown on the site (player names, gear, buffs, parses, and rankings) comes from the public
           Warcraft Logs API and belongs to Warcraft Logs and the report&apos;s uploader. ParseForge only fetches a
@@ -125,6 +157,7 @@ export default function PrivacyPolicyPage() {
           We use Google Privacy &amp; Messaging as our consent management platform, implementing the IAB Transparency
           &amp; Consent Framework (TCF) v2.2. Google AdSense serves display ads on the report-analysis pages
           (parseforge.gg/analyze/&hellip;) and the raid-audit page (parseforge.gg/tbc-audit). No other page carries ads.
+          {SIGN_IN && " Signed-in supporters don't get ads, and the ad script isn't loaded for them."}
         </p>
         <p>
           The ad script can see the page URL and the general browser information any third-party script on a page
