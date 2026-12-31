@@ -20,27 +20,36 @@ interface Props {
   onSelect: (sourceId: number) => void;
 }
 
+function RaiderName({ player }: { player: PlayerEntry }) {
+  return (
+    <>
+      <GameSlot size="sm" icon={classIcon(player.type)} className="max-sm:in-data-[slot=select-value]:hidden" />
+      <span className="min-w-0 truncate">
+        <span className="font-medium" style={{ color: classColor(player.type) }}>
+          {player.name}
+        </span>
+        <span className="ml-2 text-muted-foreground">{spacedName(player.type)}</span>
+      </span>
+    </>
+  );
+}
+
 export default function PlayerSelector({ label, players, selectedSourceId, onSelect }: Props) {
   // An id outside the list would leave the field blank instead of asking.
-  const selected = players.some((p) => p.id === selectedSourceId) ? String(selectedSourceId) : "";
+  const picked = players.find((p) => p.id === selectedSourceId);
 
   const byName = [...players].sort((a, b) => a.name.localeCompare(b.name));
 
   return (
-    <Select value={selected} onValueChange={(v) => onSelect(Number(v))}>
+    <Select value={picked ? String(picked.id) : ""} onValueChange={(v) => onSelect(Number(v))}>
       <SelectTrigger aria-label={label} className="w-full data-[size=default]:h-11">
-        <SelectValue placeholder="Pick a raider" />
+        {/* Written out here, because the list it would copy from isn't in the server's HTML. */}
+        <SelectValue placeholder="Pick a raider">{picked && <RaiderName player={picked} />}</SelectValue>
       </SelectTrigger>
       <SelectContent position="popper">
         {byName.map((p) => (
           <SelectItem key={p.id} value={p.id.toString()} className="min-h-10">
-            <GameSlot size="sm" icon={classIcon(p.type)} className="max-sm:in-data-[slot=select-value]:hidden" />
-            <span className="min-w-0 truncate">
-              <span className="font-medium" style={{ color: classColor(p.type) }}>
-                {p.name}
-              </span>
-              <span className="ml-2 text-muted-foreground">{spacedName(p.type)}</span>
-            </span>
+            <RaiderName player={p} />
           </SelectItem>
         ))}
       </SelectContent>

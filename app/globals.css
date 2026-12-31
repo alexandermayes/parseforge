@@ -159,6 +159,8 @@
      near-white needs an edge to be seen, so light has one and dark doesn't. */
   --panel: oklch(1 0 0);
   --panel-edge: oklch(0.2 0.02 270 / 10%);
+  /* The light that crosses a skeleton. */
+  --shine: oklch(1 0 0 / 70%);
 
   /* The stage is dark in both themes, so these are declared once, here, and never
      in .dark. theme-parity.mjs checks that. */
@@ -279,6 +281,7 @@
 
   --panel: oklch(0.2 0.012 270);
   --panel-edge: transparent;
+  --shine: oklch(1 0 0 / 7%);
 
   --status-good: oklch(0.72 0.19 145);
   --status-warn: oklch(0.75 0.18 75);
@@ -643,6 +646,121 @@ a.q5 {
     background: radial-gradient(50% 100% at 50% 100%, oklch(from var(--primary) l c h / 32%), transparent);
   }
 
+  /* ─── The loader ───────────────────────────────────────────────────── */
+
+  /* The hammer over a hot blank: see ForgeLoader. All of it is placed in shares of
+     --forge, so it scales as one picture. What is written here is the picture at
+     rest, hammer raised, which is what someone who asks for less motion gets. */
+  .forge-loader {
+    --forge: 9rem;
+    position: relative;
+    isolation: isolate;
+    display: block;
+    flex: none;
+    width: var(--forge);
+    aspect-ratio: 1 / 0.94;
+  }
+
+  .forge-loader > * {
+    position: absolute;
+    pointer-events: none;
+  }
+
+  .forge-loader-heat {
+    inset: -8% 8% -24% -26%;
+    z-index: -1;
+    background: radial-gradient(closest-side, oklch(from var(--primary) l c 55 / 42%), transparent);
+    opacity: 0.7;
+    animation: forge-heat 1.5s linear infinite;
+  }
+
+  .forge-loader-blank {
+    bottom: 0;
+    left: 0;
+    width: 64%;
+    animation: forge-hit 1.5s linear infinite;
+  }
+
+  .forge-loader-blank > img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .forge-loader-blank > .forge-loader-hot {
+    position: absolute;
+    inset: 0;
+    opacity: 0.85;
+    animation: forge-heat 1.5s linear infinite;
+  }
+
+  /* On the hammer's handle, which is what it turns on. */
+  .forge-loader > .forge-loader-hammer {
+    top: -4%;
+    left: 33%;
+    width: 68%;
+    max-width: none;
+    height: auto;
+    rotate: 8deg;
+    transform-origin: 88% 92%;
+    animation: forge-strike 1.5s infinite;
+  }
+
+  .forge-loader-flash,
+  .forge-loader-spark {
+    top: 62%;
+    left: 35%;
+    opacity: 0;
+  }
+
+  .forge-loader-flash {
+    width: 56%;
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    background: radial-gradient(closest-side, var(--forge-hi), oklch(from var(--forge-mid) l c h / 45%) 40%, transparent);
+    animation: forge-flash 1.5s linear infinite;
+  }
+
+  .forge-loader-spark {
+    width: 11%;
+    height: 2.2%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, transparent, var(--forge-mid) 45%, var(--forge-hi));
+    transform-origin: 0 50%;
+    animation: forge-spark 1.5s linear infinite;
+  }
+
+  /* Metal poured along the foot of the header while the next page is on its way. A
+     quick page never shows it. */
+  .forge-line {
+    position: absolute;
+    right: 0;
+    bottom: -2px;
+    left: 0;
+    height: 3px;
+    overflow: hidden;
+    background: oklch(from var(--forge-lo) l c h / 55%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .forge-line::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 60%;
+    background: linear-gradient(90deg, transparent, var(--forge-mid) 60%, var(--forge-hi) 90%, transparent);
+  }
+
+  html:has([data-route-pending]) .forge-line {
+    opacity: 1;
+    transition: opacity var(--duration-base) var(--ease-standard) 150ms;
+  }
+
+  html:has([data-route-pending]) .forge-line::before {
+    animation: forge-pour 1.2s linear infinite;
+  }
+
   /* ─── From the game ────────────────────────────────────────────────── */
 
   /* A bag slot or an action button. The frame is two stacked metals, because a
@@ -749,7 +867,7 @@ a.q5 {
   .game-slot[data-cooldown]::after {
     --sweep: 240deg;
     background: conic-gradient(transparent var(--sweep), oklch(from var(--stage) l c h / 75%) 0);
-    animation: cooldown 1.4s linear infinite;
+    animation: cooldown 1.4s linear var(--cooldown-delay, 0ms) infinite;
   }
 
   .game-slot[data-lit]::before,
@@ -931,6 +1049,137 @@ a.q5 {
   }
 }
 
+/* The loader, one blow every 1.5s. The hammer lands at 40%, and everything it sets
+   off starts there. */
+@keyframes forge-strike {
+  0% {
+    rotate: 8deg;
+    animation-timing-function: ease-out;
+  }
+  24% {
+    rotate: 24deg;
+    animation-timing-function: cubic-bezier(0.7, 0, 0.95, 0.5);
+  }
+  40% {
+    rotate: -31deg;
+    animation-timing-function: ease-out;
+  }
+  48% {
+    rotate: -21deg;
+    animation-timing-function: ease-in;
+  }
+  55% {
+    rotate: -27deg;
+    animation-timing-function: var(--ease-standard);
+  }
+  100% {
+    rotate: 8deg;
+  }
+}
+
+@keyframes forge-hit {
+  0%,
+  39% {
+    scale: 1;
+    translate: 0 0;
+  }
+  42% {
+    scale: 1.03 0.95;
+    translate: 0 3%;
+  }
+  50% {
+    scale: 0.99 1.01;
+    translate: 0 -1%;
+  }
+  58%,
+  100% {
+    scale: 1;
+    translate: 0 0;
+  }
+}
+
+/* Struck metal lights up, then cools until the next blow. */
+@keyframes forge-heat {
+  0% {
+    opacity: 0.62;
+  }
+  39% {
+    opacity: 0.5;
+  }
+  42% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.62;
+  }
+}
+
+/* The same without the blow, for someone who asks for less motion. */
+@keyframes forge-breathe {
+  from {
+    opacity: 0.55;
+  }
+}
+
+@keyframes forge-flash {
+  0%,
+  39% {
+    opacity: 0;
+    scale: 0.4;
+  }
+  42% {
+    opacity: 0.95;
+    scale: 1;
+  }
+  58%,
+  100% {
+    opacity: 0;
+    scale: 1.15;
+  }
+}
+
+/* Out along its angle, falling a little as it goes. */
+@keyframes forge-spark {
+  0%,
+  40% {
+    opacity: 0;
+    transform: rotate(var(--angle)) translateX(0) scaleX(0.5);
+  }
+  44% {
+    opacity: 1;
+  }
+  58% {
+    opacity: 1;
+    transform: translateY(calc(var(--forge) * 0.03)) rotate(var(--angle))
+      translateX(calc(var(--forge) * var(--distance) * 0.85)) scaleX(1);
+  }
+  74%,
+  100% {
+    opacity: 0;
+    transform: translateY(calc(var(--forge) * 0.12)) rotate(var(--angle))
+      translateX(calc(var(--forge) * var(--distance))) scaleX(0.3);
+  }
+}
+
+@keyframes forge-pour {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 167% 0;
+  }
+}
+
+@keyframes shine {
+  from {
+    translate: -100% 0;
+  }
+  60%,
+  to {
+    translate: 100% 0;
+  }
+}
+
 /* ─── Animation Classes ─────────────────────────────────────────────── */
 
 /* A grade or a hero number landing, once per result. */
@@ -993,6 +1242,28 @@ a.q5 {
   animation: shimmer 1.5s ease-in-out infinite;
 }
 
+/* Several skeletons that load together. One light crosses all of them, instead of
+   each blinking for itself, and moving it costs no repaint. */
+.skeleton-group {
+  position: relative;
+  overflow: hidden;
+}
+
+.skeleton-group .animate-shimmer {
+  background: var(--surface-3);
+  animation: none;
+}
+
+.skeleton-group::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  translate: -100% 0;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 25%, var(--shine) 50%, transparent 75%);
+  animation: shine 2s var(--ease-standard) infinite;
+}
+
 /* ─── Reduced Motion ────────────────────────────────────────────────── */
 
 /* Visitors who ask their system for less motion get the finished state with no
@@ -1013,5 +1284,12 @@ a.q5 {
     animation-iteration-count: 1 !important;
     transition-property: none !important;
     scroll-behavior: auto !important;
+  }
+
+  /* The one exception. The hammer stays up and nothing flies, but the metal still
+     glows and dims, slowly, or a page that is loading looks like one that hung. */
+  .forge-loader-blank > .forge-loader-hot,
+  .forge-loader-heat {
+    animation: forge-breathe 1.8s ease-in-out infinite alternate !important;
   }
 }
