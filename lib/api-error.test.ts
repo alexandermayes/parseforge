@@ -23,6 +23,19 @@ async function describeRouteError(kind: WCLErrorKind) {
   return describeReportError(await failure(fetchJson("/api/report/x")));
 }
 
+describe("errorResponse", () => {
+  it("says so when the one turned away is a crawler, and only then", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { inLane } = await import("./quota");
+    const body = (lane: "crawler" | "visitor", kind: WCLErrorKind) =>
+      inLane(lane, () => errorResponse(new WCLError(kind), "test")).json() as Promise<object>;
+
+    expect(await body("crawler", "rate_limited")).toMatchObject({ kind: "rate_limited", crawler: true });
+    expect(await body("visitor", "rate_limited")).not.toHaveProperty("crawler");
+    expect(await body("crawler", "private")).not.toHaveProperty("crawler");
+  });
+});
+
 describe("fetchJson", () => {
   it("keeps the status, kind, message and retry delay the API sent", async () => {
     respondWith(
@@ -42,6 +55,14 @@ describe("fetchJson", () => {
     expect((await failure(fetchJson("/x"))).supportersPass).toBe(true);
     respondWith(answer({}));
     expect((await failure(fetchJson("/x"))).supportersPass).toBe(false);
+  });
+
+  it("keeps whether it was turned away as a crawler", async () => {
+    const answer = (extra: object) => Response.json({ kind: "rate_limited", ...extra }, { status: 429 });
+    respondWith(answer({ crawler: true }));
+    expect((await failure(fetchJson("/x"))).crawler).toBe(true);
+    respondWith(answer({}));
+    expect((await failure(fetchJson("/x"))).crawler).toBe(false);
   });
 
   it("recognises our own limiter, which sends a 429 without a kind", async () => {

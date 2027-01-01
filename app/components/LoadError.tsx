@@ -28,6 +28,10 @@ export default function LoadError({
   copy?: LoadErrorCopy;
   children?: ReactNode;
 }) {
+  // A crawler is answered from what is saved or not at all. Telling it to wait
+  // would only put this message in a search result where the page should be.
+  if (error instanceof ApiError && error.crawler) return null;
+
   const { title, body, action } = copy ?? describeReportError(error);
   const handleRetry = (e: MouseEvent<HTMLButtonElement>) => {
     if (retrying) return;

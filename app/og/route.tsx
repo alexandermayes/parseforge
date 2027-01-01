@@ -18,6 +18,10 @@ import { loadIcons, renderCard } from "./kit";
 // (Discord/Reddit/etc.) and by the raid view's preview of its own card, so the
 // analysis fetch here is fine: it reuses the shared result cache, so a
 // freshly-viewed report is warm.
+//
+// The API is told who wants the image. Left unsaid, this server's own request
+// looks like a visitor's, and a link preview could spend Warcraft Logs points
+// that crawlers are never meant to (lib/quota.ts).
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T | null> {
   try {
@@ -51,6 +55,8 @@ export async function GET(request: NextRequest) {
         ? "https://parseforge.gg"
         : new URL(request.url).origin;
 
+    const asker = { "user-agent": request.headers.get("user-agent") ?? "" };
+
     // Invalid/absent code → the site's own card, and no fetch for a report.
     if (!isValidReportCode(reportCode)) {
       return await siteCard(headers);
@@ -66,10 +72,10 @@ export async function GET(request: NextRequest) {
       const [overview, meta] = await Promise.all([
         fetchJson<RaidOverviewResult>(`${origin}/api/raid-overview`, {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: { ...asker, "content-type": "application/json" },
           body: JSON.stringify({ reportCode, fightId }),
         }),
-        fetchJson<ReportMeta>(`${origin}/api/report/${reportCode}`),
+        fetchJson<ReportMeta>(`${origin}/api/report/${reportCode}`, { headers: asker }),
       ]);
       const fightMeta = meta?.fights.find((f) => f.id === fightId);
       const outcome = fightMeta ? { kill: fightMeta.kill, bossPercentage: fightMeta.bossPercentage } : null;
@@ -95,10 +101,10 @@ export async function GET(request: NextRequest) {
       const [data, meta] = await Promise.all([
         fetchJson<AnalysisResult>(`${origin}/api/analyze`, {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: { ...asker, "content-type": "application/json" },
           body: JSON.stringify({ reportCode, fightId, sourceId }),
         }),
-        fetchJson<ReportMeta>(`${origin}/api/report/${reportCode}`),
+        fetchJson<ReportMeta>(`${origin}/api/report/${reportCode}`, { headers: asker }),
       ]);
       if (data?.playerName) {
         const fightMeta = meta?.fights.find((f) => f.id === fightId);
@@ -111,7 +117,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Otherwise (raid/cla view, or analysis unavailable): report-level card.
-    const meta = await fetchJson<ReportMeta>(`${origin}/api/report/${reportCode}`);
+    const meta = await fetchJson<ReportMeta>(`${origin}/api/report/${reportCode}`, { headers: asker });
     if (!meta) return await siteCard(fallbackHeaders);
     const wantedScorecard = view === "awards" || Number.isInteger(sourceId);
     const icons = await loadIcons(reportIcons(meta));

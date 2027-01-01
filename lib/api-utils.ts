@@ -3,7 +3,7 @@ import { getCached, setCache, WCLError } from "./wcl-client";
 import { cacheLock, cacheUnlock } from "./kv-cache";
 import { ANALYSIS_CACHE_TTL } from "./constants";
 import { logEvent, routeFromCacheKey } from "./observability";
-import { inLane, laneFor, supportersPass } from "./quota";
+import { inCrawlerLane, inLane, laneFor, supportersPass } from "./quota";
 
 // Single-flight wait tuning: a request that lost the lock polls the cache this
 // long before giving up and computing itself, checking this often.
@@ -37,6 +37,7 @@ export function errorResponse(error: unknown, context: string): NextResponse {
         error: error.userMessage,
         kind: error.kind,
         ...(error.kind === "rate_limited" && supportersPass() && { supportersPass: true }),
+        ...(error.kind === "rate_limited" && inCrawlerLane() && { crawler: true }),
       },
       {
         status: error.status,

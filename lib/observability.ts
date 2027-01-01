@@ -8,7 +8,8 @@
 //
 // Extension point: to also stream these into PostHog (project 337485) alongside
 // the client events, forward from `logEvent` via posthog-node here, flushing in
-// a Vercel `after()` callback so it never blocks the response.
+// a Vercel `after()` callback so it never blocks the response. What is asked of
+// Warcraft Logs already goes there, added up: lib/spend-log.ts.
 
 type LogValue = string | number | boolean | null | undefined;
 export type LogProps = Record<string, LogValue>;
