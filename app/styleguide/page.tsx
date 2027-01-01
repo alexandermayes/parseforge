@@ -25,7 +25,14 @@ import PosterHeading from "@/app/components/PosterHeading";
 import ProofCapsule from "@/app/components/ProofCapsule";
 import RaidStage from "@/app/components/RaidStage";
 import RotatingHeadline from "@/app/components/RotatingHeadline";
-import { type KnownRaider, PanelSkeleton, RaiderGridSkeleton, RaidFramesSkeleton } from "@/app/components/Skeletons";
+import { AuditStageLoading } from "@/app/components/ReportLoading";
+import {
+  type KnownRaider,
+  PanelSkeleton,
+  PlayerStageLoading,
+  PlayerStageSkeleton,
+  RaiderGridSkeleton,
+} from "@/app/components/Skeletons";
 import Stage from "@/app/components/Stage";
 import StatHero from "@/app/components/StatHero";
 import SupporterStage from "@/app/components/SupporterStage";
@@ -610,16 +617,21 @@ export default function StyleguidePage() {
       <Section
         id="loading"
         title="Loading looks like work"
-        rule="The hammer strikes a blank coin, and the grade is stamped when the result lands. Everything already known is on the page: the boss, the raiders, their class."
+        rule="The hammer strikes a blank coin, and the grade is stamped when the result lands. Everything already known is on the page: the boss, the raiders, their class. The rest is the result's own boxes, empty, so nothing moves when it lands."
       >
         <Stage className="sm:p-8 lg:p-10">
-          <div className="grid items-center gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <AuditStageLoading raiders={RAIDERS}>
             <ForgeLoading notes={LOADING_NOTES.audit} className="lg:flex-col lg:items-start">
               Checking buffs and gear.
             </ForgeLoading>
-            <RaidFramesSkeleton raiders={RAIDERS} />
-          </div>
+          </AuditStageLoading>
         </Stage>
+        {/* A raider before the report has named them: the result's boxes, empty. */}
+        <PlayerStageSkeleton>
+          <PlayerStageLoading>
+            <ForgeLoading notes={LOADING_NOTES.report}>Opening the log.</ForgeLoading>
+          </PlayerStageLoading>
+        </PlayerStageSkeleton>
         <div className="panel">
           <RaiderGridSkeleton raiders={RAIDERS.slice(0, 6)} />
         </div>

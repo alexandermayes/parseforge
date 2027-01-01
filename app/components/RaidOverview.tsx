@@ -134,7 +134,7 @@ export default function RaidOverview({
   ].filter((s) => s.shown);
 
   return (
-    <div className="space-y-5">
+    <div className="arrive space-y-5">
       <RaidStage fight={pull} facts={roles.join(", ")}>
         {/* Awards come first: the link people share opens here. */}
         <AwardsPanel data={data} reportCode={reportCode} fight={fight} openAwards={openAwards} />

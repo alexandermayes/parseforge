@@ -997,6 +997,13 @@ a.q5 {
   }
 }
 
+/* The same without the travel, for someone who asks for less motion. */
+@keyframes switch-still {
+  from {
+    opacity: 0.35;
+  }
+}
+
 /* The coin and the hammer beside home's headline, never quite still. */
 @keyframes forge-idle {
   from {
@@ -1199,6 +1206,16 @@ a.q5 {
   animation: switch var(--duration-base) var(--ease-standard);
 }
 
+/* A result taking the place of its loader. The stage and the name on it were
+   there while it loaded, so they stay put: what settles is what the stage now
+   holds and everything under it. Something that settles its own insides, as a
+   set of tabs does, is left to do that. `.settle` is for one element by itself. */
+.settle,
+.arrive > :not(.stage, :has(.animate-switch)),
+.arrive > .stage > :not(:first-child) {
+  animation: switch var(--duration-base) var(--ease-standard);
+}
+
 .forge-idle {
   animation: forge-idle 3.4s ease-in-out infinite alternate;
 }
@@ -1286,10 +1303,19 @@ a.q5 {
     scroll-behavior: auto !important;
   }
 
-  /* The one exception. The hammer stays up and nothing flies, but the metal still
-     glows and dims, slowly, or a page that is loading looks like one that hung. */
+  /* The two exceptions, and neither moves anything. The hammer stays up and
+     nothing flies, but the metal still glows and dims, slowly, or a page that is
+     loading looks like one that hung. */
   .forge-loader-blank > .forge-loader-hot,
   .forge-loader-heat {
     animation: forge-breathe 1.8s ease-in-out infinite alternate !important;
+  }
+
+  /* And a result fades in where it is. Cut straight from its loader, a whole
+     screen changes in one frame, which reads as a flicker. */
+  .settle,
+  .arrive > :not(.stage, :has(.animate-switch)),
+  .arrive > .stage > :not(:first-child) {
+    animation: switch-still 180ms ease-out 1 !important;
   }
 }
