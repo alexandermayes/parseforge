@@ -15,6 +15,7 @@
 
 import type { GameVersionId } from "./game-versions";
 import type { RaidRole } from "./wcl-types";
+import type { ForeverConsumableEffect } from "./generated/game-data.forever";
 import {
   ENCHANT_NAME_DB as GENERATED_ENCHANT_NAME_DB,
   GEM_NAME_DB as GENERATED_GEM_NAME_DB,
@@ -36,11 +37,17 @@ export type ConsumableCategory =
   | "guardian_elixir"
   | "food"
   | "weapon_enhancement"
-  | "scroll";
+  | "scroll"
+  | "potion"
+  | "other"; // jujus, Blasted Lands buffs and drinks, which are none of the above
+
+export type ConsumableEffect = ForeverConsumableEffect;
 
 export interface ConsumableInfo {
   name: string;
   category: ConsumableCategory;
+  /** What it gives and how much. Only WoW Forever's data says. */
+  effects?: Partial<Record<ConsumableEffect, number>>;
   isSuboptimal: boolean;
   betterAlternative?: string;
 }
