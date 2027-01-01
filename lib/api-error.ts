@@ -1,3 +1,4 @@
+import { jsonPost, takeEarlyRequest } from "./early-request";
 import type { WCLErrorKind } from "./wcl-client";
 
 /** The API's own kinds, plus the two only the browser can tell. */
@@ -43,7 +44,7 @@ export class ApiError extends Error {
 export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(url, init);
+    res = await (takeEarlyRequest(url, init) ?? fetch(url, init));
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
     throw new ApiError("Couldn't reach ParseForge.", { status: 0, kind: "offline" });
@@ -74,12 +75,7 @@ export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> 
 
 /** POSTs JSON to our API. */
 export function postJson<T>(url: string, body: unknown, signal?: AbortSignal): Promise<T> {
-  return fetchJson<T>(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal,
-  });
+  return fetchJson<T>(url, { ...jsonPost(body), signal });
 }
 
 /** The analysis answers 404, without a kind, for a raider who sat the pull out. */

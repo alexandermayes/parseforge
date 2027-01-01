@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 import { ExternalLink } from "lucide-react";
 import GameSlot from "@/app/components/GameSlot";
 import GuildSearchForm from "@/app/components/GuildSearchForm";
@@ -15,6 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, describeGuildError, fetchJson } from "@/lib/api-error";
 import { realmLabel, type GuildRef, type LogsSite } from "@/lib/guild-links";
 import type { GuildPage } from "@/lib/guild";
+import { useEarlyRequest } from "@/lib/use-early-request";
 import { ART } from "@/lib/game-art";
 import { LOADING_NOTES } from "@/lib/loading-notes";
 import { cn } from "@/lib/utils";
@@ -31,7 +32,9 @@ export default function GuildRaidNights({ guildRef, site }: { guildRef: GuildRef
     name: guildRef.name,
     ...(site && { site }),
   });
-  const { data, error, isLoading, isValidating, mutate } = useSWR<GuildPage>(`/api/guild?${query}`, fetcher, OPTIONS);
+  const url = `/api/guild?${query}`;
+  useEarlyRequest({ url });
+  const { data, error, isLoading, isValidating, mutate } = useSWR<GuildPage>(url, fetcher, OPTIONS);
   const guild = data?.guild;
   const failed = !data && error;
 

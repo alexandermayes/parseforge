@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import type { CastTimelineResult } from "@/lib/wcl-types";
 import { errorMessage, postJson } from "@/lib/api-error";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 import { useLatestRequest } from "./useLatestRequest";
 
 /** Asks for nothing until the timeline is open: it is the costliest request here (D-01). */

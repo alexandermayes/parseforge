@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 import { errorMessage, postJson } from "@/lib/api-error";
 import { MAX_PREP_PULLS } from "@/lib/constants";
 import type { RaidPrepResult } from "@/lib/raid-prep";

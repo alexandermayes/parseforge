@@ -1,7 +1,8 @@
 import type { AnalysisResult } from "@/lib/wcl-types";
 import { errorMessage, postJson } from "@/lib/api-error";
 import { buildSnapshot, getHistory, saveSnapshot, type AnalysisSnapshot } from "@/lib/analysis-history";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
+import { useEarlyRequest } from "@/lib/use-early-request";
 import { useLatestRequest } from "./useLatestRequest";
 
 export interface PlayerAnalysis {
@@ -16,11 +17,13 @@ export function usePlayerAnalysis(
   sourceId: number | null,
   enabled: boolean,
 ) {
+  const request = { url: "/api/analyze", body: { reportCode, fightId, sourceId } };
+  useEarlyRequest(enabled && fightId !== null && sourceId !== null ? request : null);
   return useLatestRequest<PlayerAnalysis>(
     fightId !== null && sourceId !== null ? `player:${fightId}:${sourceId}` : null,
     enabled,
     async (signal) => {
-      const result = await postJson<AnalysisResult>("/api/analyze", { reportCode, fightId, sourceId }, signal);
+      const result = await postJson<AnalysisResult>(request.url, request.body, signal);
       // Not from this report: looking at the same pull twice isn't progress.
       const previous =
         getHistory(result.playerName, result.encounterName).find((s) => s.reportCode !== reportCode) ?? null;

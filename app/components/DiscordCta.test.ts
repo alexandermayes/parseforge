@@ -9,7 +9,7 @@ import {
 } from "@/lib/cross-promo";
 
 const capture = vi.hoisted(() => vi.fn());
-vi.mock("posthog-js", () => ({ default: { capture } }));
+vi.mock("@/lib/analytics", () => ({ default: { capture } }));
 
 import DiscordCta, { DiscordLink, captureCrossPromoClick } from "./DiscordCta";
 

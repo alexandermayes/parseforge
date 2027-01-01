@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import { Pause, Play } from "lucide-react";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 import { Button } from "@/components/ui/button";
 import { classColor, percentileColor } from "@/lib/constants";
 import { DEMO_BOSS, DEMO_RAIDERS, type DemoRaider } from "@/lib/demo-pull";
