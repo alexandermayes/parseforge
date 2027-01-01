@@ -1,16 +1,25 @@
 "use client";
 
-import { emptySlotIcon, iconName, itemQuality } from "@/lib/game-art";
+import { ART, emptySlotIcon, iconName, itemQuality } from "@/lib/game-art";
 import type { GameVersionId } from "@/lib/game-versions";
 import { useWowheadTooltips } from "@/lib/use-wowhead";
-import type { GearAnalysis, GearPopularityAnalysis, GearSlotComparison } from "@/lib/wcl-types";
+import type {
+  GearAnalysis,
+  GearPopularityAnalysis,
+  GearSlotComparison,
+  TopEnchant,
+  TopEnchantsAnalysis,
+} from "@/lib/wcl-types";
 import BentoPanel from "./BentoPanel";
 import GameSlot from "./GameSlot";
 import ItemLink, { GemLinks } from "./ItemLink";
 
-// Below this, a top player's item is their own odd choice.
+// Below this, a top player's item or enchant is their own odd choice.
 const MIN_PERCENT = 5;
 const MAX_PICKS = 3;
+const MAX_ENCHANTS = 2;
+// A share of fewer players than this says more than it knows, so give the count.
+const MIN_FOR_PERCENT = 10;
 
 interface Pick {
   id: number;
@@ -32,14 +41,28 @@ function topPicks({ slot, topItem }: GearSlotComparison, popularity?: GearPopula
   return topItem ? [{ ...topItem, percent: null }] : [];
 }
 
-/** What the raider wore, slot by slot, beside what the top players wear there. */
+function topEnchants(slot: number, { slots, sampleSize }: TopEnchantsAnalysis): (TopEnchant & { share: string })[] {
+  const enchants = slots.find((s) => s.slot === slot)?.enchants ?? [];
+  return enchants
+    .map((enchant) => ({ ...enchant, percent: Math.round((enchant.count / sampleSize) * 100) }))
+    .filter(({ percent }, i) => i === 0 || percent >= MIN_PERCENT)
+    .slice(0, MAX_ENCHANTS)
+    .map(({ percent, ...enchant }) => ({
+      ...enchant,
+      share: sampleSize < MIN_FOR_PERCENT ? `${enchant.count} of top ${sampleSize}` : `${percent}%`,
+    }));
+}
+
+/** What the raider wore, slot by slot, beside what the top players wear there and enchant it with. */
 export default function GearComparison({
   data,
   popularity,
+  enchants,
   gameVersion,
 }: {
   data: GearAnalysis;
   popularity?: GearPopularityAnalysis;
+  enchants: TopEnchantsAnalysis;
   gameVersion: GameVersionId;
 }) {
   useWowheadTooltips([data, popularity]);
@@ -88,6 +111,7 @@ export default function GearComparison({
             {slots.map((slot) => {
               const { playerItem } = slot;
               const picks = topPicks(slot, popularity);
+              const slotEnchants = topEnchants(slot.slot, enchants);
               return (
                 <li key={slot.slot} className="grid grid-cols-1 gap-x-10 gap-y-3 py-4 last:pb-0 md:grid-cols-2">
                   <div className="flex min-w-0 items-start gap-3">
@@ -120,24 +144,42 @@ export default function GearComparison({
                       </p>
                     </div>
                   </div>
-                  {picks.length > 0 && (
-                    <ul
-                      aria-label={`${slot.slotName}, top players`}
-                      className="space-y-2 self-center text-sm max-md:pl-14"
-                    >
-                      {picks.map(({ id, name, icon, quality, percent }) => (
-                        <li key={id} className="flex min-w-0 items-center gap-2.5">
-                          <GameSlot size="sm" icon={iconName(icon)} quality={itemQuality(quality)} />
-                          <span className="min-w-0">
-                            <ItemLink id={id} name={name} gameVersion={gameVersion} icon={false} />
-                            {playerItem?.id === id && <span className="font-medium text-status-good"> Yours</span>}
-                          </span>
-                          {percent !== null && (
-                            <span className="ml-auto text-muted-foreground tabular-nums">{percent}%</span>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
+                  {(picks.length > 0 || slotEnchants.length > 0) && (
+                    <div className="space-y-3 self-center text-sm max-md:pl-14">
+                      {picks.length > 0 && (
+                        <ul aria-label={`${slot.slotName}, top players`} className="space-y-2">
+                          {picks.map(({ id, name, icon, quality, percent }) => (
+                            <li key={id} className="flex min-w-0 items-center gap-2.5">
+                              <GameSlot size="sm" icon={iconName(icon)} quality={itemQuality(quality)} />
+                              <span className="min-w-0">
+                                <ItemLink id={id} name={name} gameVersion={gameVersion} icon={false} />
+                                {playerItem?.id === id && <span className="font-medium text-status-good"> Yours</span>}
+                              </span>
+                              {percent !== null && (
+                                <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">{percent}%</span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {slotEnchants.length > 0 && (
+                        <div className="space-y-2">
+                          <p className="text-muted-foreground">Top enchants</p>
+                          <ul aria-label={`${slot.slotName}, top enchants`} className="space-y-2">
+                            {slotEnchants.map(({ name, isPlayers, share }) => (
+                              <li key={name} className="flex min-w-0 items-center gap-2.5">
+                                <GameSlot size="sm" icon={ART.enchants} />
+                                <span className="min-w-0">
+                                  {name}
+                                  {isPlayers && <span className="font-medium text-status-good"> Yours</span>}
+                                </span>
+                                <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">{share}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </li>
               );

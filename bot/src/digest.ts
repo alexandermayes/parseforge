@@ -13,7 +13,7 @@ import {
 } from "./feedback.js";
 import { countOpenIssues as ghCountOpenIssues } from "./util/github.js";
 import { logEvent } from "./util/log.js";
-import { getStore, type BotStore } from "./util/store.js";
+import { getStore, tryStore, type BotStore } from "./util/store.js";
 
 const BACKFILL_HOURS = 48;
 const DIGEST_LOOKBACK_MS = 24 * 60 * 60 * 1000;
@@ -59,6 +59,8 @@ export interface DigestDeps extends FileFeedbackDeps {
 export interface BackfillResult {
   scanned: number;
   filed: number;
+  /** Posts that should have been filed and weren't. */
+  failed: number;
 }
 
 /**
@@ -73,11 +75,11 @@ export async function runBackfill(
   deps: DigestDeps = {},
 ): Promise<BackfillResult> {
   const channelId = process.env.FEEDBACK_CHANNEL_ID;
-  if (!channelId) return { scanned: 0, filed: 0 };
+  if (!channelId) return { scanned: 0, filed: 0, failed: 0 };
 
   const channel = await client.channels.fetch(channelId).catch(() => null);
   if (!channel || !("threads" in channel)) {
-    return { scanned: 0, filed: 0 };
+    return { scanned: 0, filed: 0, failed: 0 };
   }
 
   const cutoff = Date.now() - BACKFILL_HOURS * 60 * 60 * 1000;
@@ -85,6 +87,7 @@ export async function runBackfill(
 
   let scanned = 0;
   let filed = 0;
+  let failed = 0;
 
   try {
     const active = await channel.threads.fetchActive().catch(() => ({ threads: new Map() }));
@@ -102,15 +105,17 @@ export async function runBackfill(
         { message: starter, source: "backfill", labels: forumLabelsFor(starter) },
         deps,
       );
-      if (result && !result.deduped) filed += 1;
+      if (!result) failed += 1;
+      else if (!result.deduped) filed += 1;
     }
   } catch {
-    logEvent("backfill_run", { scanned, filed, error: true });
-    return { scanned, filed };
+    failed += 1;
+    logEvent("backfill_run", { scanned, filed, failed, error: true });
+    return { scanned, filed, failed };
   }
 
-  logEvent("backfill_run", { scanned, filed });
-  return { scanned, filed };
+  logEvent("backfill_run", { scanned, filed, failed });
+  return { scanned, filed, failed };
 }
 
 export interface DigestMessageInput {
@@ -119,6 +124,8 @@ export interface DigestMessageInput {
   backfill: number;
   openCount: number | null;
   backfillResult: BackfillResult;
+  /** The store refused the counts, so the numbers above mean nothing. */
+  storeDown?: boolean;
 }
 
 /** Renders the daily #ops digest — counts only, never a Discord id. */
@@ -126,12 +133,19 @@ export function buildDigestMessage(input: DigestMessageInput): string {
   const total = input.forum + input.reaction + input.backfill;
   const lines = [
     "📋 ParseForge feedback digest — last 24h",
-    `Filed: ${total} (${input.forum} from the forum, ${input.reaction} from Zev's reactions, ${input.backfill} from backfill)`,
+    input.storeDown
+      ? "⚠️ The bot's storage isn't answering, so there are no counts today. New reports still file. Check the Upstash quota."
+      : `Filed: ${total} (${input.forum} from the forum, ${input.reaction} from Zev's reactions, ${input.backfill} from backfill)`,
     input.openCount !== null ? `Open total: ${input.openCount}` : "Open total: unavailable",
     input.backfillResult.filed > 0
       ? `Backfill: caught ${input.backfillResult.filed} missed post(s) out of ${input.backfillResult.scanned} scanned`
-      : `Backfill: scanned ${input.backfillResult.scanned}, nothing missed`,
+      : `Backfill: scanned ${input.backfillResult.scanned}, ${input.backfillResult.failed > 0 ? "filed none" : "nothing missed"}`,
   ];
+  if (input.backfillResult.failed > 0) {
+    lines.push(
+      `⚠️ Couldn't file ${input.backfillResult.failed} #feedback post(s). The bot retries for 48 hours after a post goes up.`,
+    );
+  }
   return lines.join("\n");
 }
 
@@ -160,11 +174,14 @@ export async function runDigest(client: DigestClient, deps: DigestDeps = {}): Pr
 
   const now = Date.now();
   const since = now - DIGEST_LOOKBACK_MS;
-  const [forumCount, reactionCount, backfillCount] = await Promise.all([
-    countFiledSince(store, "forum", since, now),
-    countFiledSince(store, "reaction", since, now),
-    countFiledSince(store, "backfill", since, now),
-  ]);
+  const counts = await tryStore("digest_counts", () =>
+    Promise.all([
+      countFiledSince(store, "forum", since, now),
+      countFiledSince(store, "reaction", since, now),
+      countFiledSince(store, "backfill", since, now),
+    ]),
+  );
+  const [forumCount, reactionCount, backfillCount] = counts.ok ? counts.value : [0, 0, 0];
 
   const countOpen = deps.countOpenIssues ?? ghCountOpenIssues;
   let openCount: number | null;
@@ -180,6 +197,7 @@ export async function runDigest(client: DigestClient, deps: DigestDeps = {}): Pr
     backfill: backfillCount,
     openCount,
     backfillResult,
+    storeDown: !counts.ok,
   });
 
   const opsChannelId = process.env.OPS_CHANNEL_ID;
@@ -198,7 +216,9 @@ export async function runDigest(client: DigestClient, deps: DigestDeps = {}): Pr
     }
   }
 
-  await store.setString(["digest", "last_run"], new Date(now).toISOString());
+  await tryStore("digest_last_run", () =>
+    store.setString(["digest", "last_run"], new Date(now).toISOString()),
+  );
   logEvent("digest_run", {
     ok: true,
     forum: forumCount,
@@ -206,6 +226,7 @@ export async function runDigest(client: DigestClient, deps: DigestDeps = {}): Pr
     backfill: backfillCount,
     scanned: backfillResult.scanned,
     filed: backfillResult.filed,
+    failed: backfillResult.failed,
   });
 }
 
@@ -247,7 +268,7 @@ export function scheduleDigest(client: DigestClient): void {
 export function scheduleBootBackfill(client: DigestClient): void {
   setTimeout(() => {
     runBackfill(client).catch(() => {
-      logEvent("backfill_run", { scanned: 0, filed: 0, error: true });
+      logEvent("backfill_run", { scanned: 0, filed: 0, failed: 0, error: true });
     });
   }, BOOT_BACKFILL_DELAY_MS);
 }

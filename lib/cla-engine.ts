@@ -19,6 +19,7 @@ import { GEAR_SLOTS } from "./constants";
 import { CLASS_BUFF_FAMILIES } from "./cla-constants";
 import { pullAuraIds, temporaryWeaponEnchant, unspentTalents, wornItems } from "./combatant";
 import { getGameData, type GameData } from "./game-data";
+import { buildConsumableChecks } from "./consumable-check";
 import { getGameVersion, toWowheadDomain, type GameVersionId } from "./game-versions";
 import { parsePlayerSpec, playerRole } from "./wcl-helpers";
 
@@ -314,18 +315,31 @@ export function analyzeClassBuffs(
 export function buildCLAResult(input: CLAEngineInput): CLAResult {
   const { gameVersion, playerDetails, fights, buffData, combatantData } = input;
 
-  const players: CLAPlayerResult[] = playerDetails.map((player) => {
-    const role = playerRole(player);
-
-    // Each pull is judged on what the player had on that pull. A pull with
-    // neither gear nor buffs recorded for them is one they sat out.
-    const attended = fights
+  // Each pull is judged on what the player had on that pull. A pull with
+  // neither gear nor buffs recorded for them is one they sat out.
+  const raid = playerDetails.map((player) => ({
+    player,
+    role: playerRole(player),
+    attended: fights
       .map((fight) => ({
         fight,
         info: combatantData[fight.id]?.find((event) => event.sourceID === player.id),
         buffs: buffData[fight.id]?.[player.id] ?? [],
       }))
-      .filter(({ info, buffs }) => info || buffs.length > 0);
+      .filter(({ info, buffs }) => info || buffs.length > 0),
+  }));
+  // All at once, because what one raider could have used is what the others did.
+  const consumableChecks = buildConsumableChecks(
+    gameVersion,
+    raid.map(({ player, role, attended }) => ({
+      className: player.type,
+      spec: parsePlayerSpec(player),
+      role,
+      pulls: attended.map(({ fight, info, buffs }) => ({ fight, buffs, gear: info?.gear })),
+    })),
+  );
+
+  const players: CLAPlayerResult[] = raid.map(({ player, role, attended }, i) => {
     const gearInfo = attended.find(({ info }) => info)?.info;
     const detailsGear = player.combatantInfo?.gear;
 
@@ -339,6 +353,7 @@ export function buildCLAResult(input: CLAEngineInput): CLAResult {
         fightId: fight.id,
         consumables: analyzeConsumables(gameVersion, buffs, fight.duration, info?.gear),
       })),
+      consumableCheck: consumableChecks[i],
       gearIssues: analyzeGearIssues(gameVersion, gearInfo, role, detailsGear),
       gearSnapshot: buildGearSnapshot(gameVersion, gearInfo, detailsGear),
       classBuffs: analyzeClassBuffs(

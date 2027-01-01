@@ -19,7 +19,7 @@ interface GearPiece {
   /** Absent on raw events, where the array position is the slot. */
   slot?: number;
   itemLevel?: number;
-  permanentEnchant?: number;
+  permanentEnchant?: number | string;
   temporaryEnchant?: number;
 }
 
@@ -61,16 +61,23 @@ function hasAny(ids: ReadonlySet<number>, wanted: ReadonlySet<number>): boolean 
 }
 
 /**
- * The enchant id of the oil, stone, poison or weapon buff on either weapon.
- * These are enchants on the item rather than buffs on the player, so the gear
- * list is where they reliably appear.
+ * The enchant ids of the oil, stone, poison or weapon buff on each weapon, main
+ * hand first. These are enchants on the item rather than buffs on the player,
+ * so the gear list is where they reliably appear.
  */
+export function temporaryWeaponEnchants(
+  gear: ReadonlyArray<GearPiece | null | undefined> | undefined,
+): number[] {
+  return wornItems(gear).flatMap(({ slot, item }) =>
+    (slot === MAIN_HAND_SLOT || slot === OFF_HAND_SLOT) && item.temporaryEnchant ? [item.temporaryEnchant] : [],
+  );
+}
+
+/** The first of them, which is enough to know a weapon buff was there. */
 export function temporaryWeaponEnchant(
   gear: ReadonlyArray<GearPiece | null | undefined> | undefined,
 ): number | undefined {
-  return wornItems(gear).find(
-    ({ slot, item }) => (slot === MAIN_HAND_SLOT || slot === OFF_HAND_SLOT) && item.temporaryEnchant,
-  )?.item.temporaryEnchant;
+  return temporaryWeaponEnchants(gear)[0];
 }
 
 /**

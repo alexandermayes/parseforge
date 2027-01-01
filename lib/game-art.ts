@@ -4,6 +4,7 @@
  * none of them is in this repo.
  */
 
+import type { ConsumableNeedKey } from "./cla-types";
 import { FOREVER_RAIDS } from "./game-versions";
 
 /** Logs give an icon as a file, "inv_helmet_19.jpg", and `GameSlot` takes its name. */
@@ -50,6 +51,31 @@ const BUFF_ICONS: Record<string, string> = {
   "Commanding Shout": "ability_warrior_rallyingcry",
   "Heroism / Bloodlust": "spell_nature_bloodlust",
 };
+
+// An elixir that gives it, for each thing a raider can get from one.
+const NEED_ICONS: Record<ConsumableNeedKey, string> = {
+  flask: ART.flask,
+  elixirs: "inv_potion_32",
+  battle: "inv_potion_127",
+  guardian: "inv_potion_155",
+  strength: "inv_potion_61",
+  agility: "inv_potion_94",
+  strengthOrAgility: "inv_potion_61",
+  attackPower: "inv_potion_92",
+  spellPower: "inv_potion_25",
+  healing: ART.healing,
+  manaRegen: "inv_potion_45",
+  crit: "inv_potion_32",
+  health: "inv_potion_43",
+  armor: "inv_potion_66",
+  food: ART.food,
+  weapon: ART.weapon,
+};
+
+/** The icon for something a raider could have used and didn't. */
+export function needIcon(key: ConsumableNeedKey): string {
+  return NEED_ICONS[key];
+}
 
 /** A raid buff's icon, by the name the engines give it. */
 export function buffIcon(name: string): string {

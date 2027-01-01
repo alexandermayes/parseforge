@@ -180,11 +180,11 @@ rollback until plan 05.1-10 removes it).
 
 Railway service `parseforge-bot` (project `wholesome-stillness`), built from the unchanged
 `bot/Dockerfile` (the hardened non-root image) using `bot/railway.json`'s config-as-code:
-`DOCKERFILE` builder, `ON_FAILURE` restart policy with 10 max retries (D-06). The service predates
-this phase; plan 05.1-03 disconnected its GitHub source and cleared its Root Directory so every
-deploy is now CLI-only — `railway up --detach` run from `bot/` — and manual. Every Railway deploy
-is a production deploy and runs only after the developer's explicit go-ahead in that session, the
-same as a Vercel deploy. Never run the bot locally with the production `DISCORD_TOKEN` while the
+`DOCKERFILE` builder, `ON_FAILURE` restart policy with 10 max retries (D-06). **Every merge
+to `main` deploys the bot**, whether or not it changed anything under `bot/`: Railway builds from the
+GitHub repo (seen in its deployment history on 2026-12-30). Plan 05.1-03 had made deploys manual, with
+`railway up --detach` run from `bot/`, and that is no longer how it works. Merging a bot change is a
+production deploy, so it needs the developer's go-ahead. Never run the bot locally with the production `DISCORD_TOKEN` while the
 Railway service is up — two gateway connections on the same token double-handle every event
 (duplicate replies, duplicate feedback filings).
 
@@ -214,6 +214,24 @@ caller (`lib/rate-limit.ts`).
   `@everyone`. **Opened to `@everyone` 2026-10-02** by plan 05.1-08 Task 3
   (`feedback-forum --open --execute`); the old text channel (id `1552413587094376620`) was
   archived the same day — renamed `#feedback-archive`, read-only — rather than deleted.
+
+### Filing from any channel
+
+React to any member's message in the ParseForge server and the bot files it as a GitHub issue:
+
+| Reaction | Files as | Labels |
+|---|---|---|
+| 🐛 | Bug | `bug`, `user-feedback`, `discord-source` |
+| 💡 | Feature request | `enhancement`, `user-feedback`, `discord-source` |
+
+- Only the `Developer` role ("Parse God" in Discord) can do this. Anyone else's reaction is ignored.
+- The bot replies to the flagged message with the issue link and adds ✅. When the issue closes, it
+  posts the outcome in the same channel.
+- A message with no text the bot can read (a screenshot, a sticker, a forward) is filed as
+  "Discord report in #channel" with the Discord link.
+- Each message is filed once. Adding the other emoji later changes the labels instead of filing again.
+- If filing fails, the bot replies to say so. Remove the reaction and add it again to retry.
+- The issue is public and never names the member. Messages from bots are never filed.
 
 ### Permissions
 
@@ -250,14 +268,23 @@ Every key the bot writes lives in the existing Upstash Redis under the `pf:bot:`
   `fight_pick` — `explicit`, `last_kill` or `last_pull` — recording whether the member named the
   fight or the bot chose it, never who asked).
 
+**When Redis is down** (Upstash refuses every request once its monthly quota is spent, which stopped
+all filing from about 15 to 30 December 2026), feedback still files. The bot looks for the message's
+Discord link in the `discord-source` issues on GitHub to see whether it was filed already, and the
+closure sweep rebuilds the missing record from that link later. If GitHub doesn't answer either, it
+files nothing. Two things are lost: who reported it, so the fix nudge can't name them, and that day's
+counts. The `#ops` digest says when Redis is down and when a `#feedback` post couldn't be filed.
+
 The bot never reads or writes `pf:recent_reports` or any key the sitemap pipeline or
 `usingSharedCache` gate depends on.
 
 ### Limits (D-16)
 
-Every command and surface below fails closed on a Redis error — a metered action never runs
-unmetered, it's refused with a plain-language message instead. Daily caps reset at 00:00 UTC
-(`utcDayKey`, `bot/src/util/limits.ts`).
+A metered action never runs unmetered. When Redis is missing or errors, the slash-command
+cooldown and daily caps are counted in the bot's own memory instead, and each fall back logs
+`limit_store_fallback`. The bot runs as one process, so memory meters it as well as Redis does,
+except that a restart forgets the counts. Daily caps reset at 00:00 UTC (`utcDayKey`,
+`bot/src/util/limits.ts`).
 
 - **Every slash command:** a cooldown of 10 seconds per member, checked before any daily cap so
   a spam burst never spends it (`COMMAND_COOLDOWN_MS`).
@@ -280,10 +307,11 @@ adding PostHog would mean a new dependency and a new consent surface for zero be
 measures crawled pages, which a bot has none of. Instead: one flat, low-cardinality JSON log line
 per event on Railway's own log stream, filtered by `"metric":` (the same convention as
 `lib/observability.ts`). Metric names shipped through plan 05.1-07: `feedback_filed`,
-`feedback_skipped`, `feedback_error`, `feedback_relabeled`, `closure_announced`,
+`feedback_skipped`, `feedback_error`, `feedback_relabeled`, `feedback_store_error`,
+`feedback_recovered`, `closure_announced`,
 `closure_reopened`, `closure_sweep_error`, `thread_rename_failed`, `fix_nudge_sent`, `digest_run`,
 `backfill_run`, `config_missing`, `bot_ready`, `commands_registered`, `command_run`, `limit_hit`,
-`link_reply`, `role_toggle`, `claude_call`, `help_answered`, `help_deferred`,
+`limit_store_fallback`, `link_reply`, `role_toggle`, `claude_call`, `help_answered`, `help_deferred`,
 `help_draft_queued`, `help_review`, `help_seeded`. `help_answered` carries
 `via=rule|model` on a redirect (`rule` means the gameplay-advice filter answered without calling
 Claude), and `help_deferred` gives a `reason`: `no_claude`, `no_answer`, `unknown_coverage` or
