@@ -6,6 +6,7 @@ import { ChevronDown } from "lucide-react";
 import { GAME_PAGES } from "@/lib/games";
 import { cn } from "@/lib/utils";
 import GameSlot from "./GameSlot";
+import LinkPending from "./LinkPending";
 
 /**
  * The game pages behind one word. A `details`, so the links are in the HTML of
@@ -52,6 +53,7 @@ export default function GamesMenu({ pathname, className }: { pathname: string; c
             >
               <GameSlot icon={icon} className="[--slot:2.25rem]" />
               {label}
+              <LinkPending />
             </Link>
           </li>
         ))}

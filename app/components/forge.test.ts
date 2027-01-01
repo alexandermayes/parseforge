@@ -10,16 +10,21 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 import type { PerformanceGrade } from "@/lib/constants";
 import { ART } from "@/lib/game-art";
 import { GUIDES, LOG_GUIDE_ICONS } from "@/lib/guides";
+import { LOADING_NOTES } from "@/lib/loading-notes";
 import LogGuide from "@/app/guides/how-to-analyze-wow-classic-logs/page";
 import BentoPanel from "./BentoPanel";
 import BossIcon from "./BossIcon";
 import BossPortrait from "./BossPortrait";
+import FightSelector from "./FightSelector";
+import ForgeLoading from "./ForgeLoading";
 import GameSlot from "./GameSlot";
 import GradeStamp from "./GradeStamp";
 import PlayerStage from "./PlayerStage";
 import PosterHeading from "./PosterHeading";
 import RaidStage from "./RaidStage";
+import ReportLoading from "./ReportLoading";
 import RollingStat from "./RollingStat";
+import { RaiderGridSkeleton, RaidFramesSkeleton, RosterSkeleton } from "./Skeletons";
 import Stage from "./Stage";
 import StatHero from "./StatHero";
 
@@ -164,6 +169,71 @@ describe("a guide's action bar", () => {
 
   it("shows a different icon for each guide in the list", () => {
     expect(new Set(GUIDES.map((g) => g.icon)).size).toBe(GUIDES.length);
+  });
+});
+
+describe("the loader", () => {
+  // Children go in createElement's third argument, which the props type can't see.
+  type LoadingProps = ComponentProps<typeof ForgeLoading>;
+  const html = renderToStaticMarkup(
+    createElement(ForgeLoading, { notes: LOADING_NOTES.raid } as unknown as LoadingProps, "Loading the raid."),
+  );
+
+  it("tells a screen reader what is loading, and nothing about the hammer", () => {
+    expect(html).toMatch(/<p role="status"[^>]*>Loading the raid\.<\/p>/);
+    expect(html).toMatch(/<span aria-hidden="true" class="forge-loader/);
+    expect(html).toMatch(/<p aria-hidden="true"[^>]*>Counting flasks and food\.<\/p>/);
+  });
+
+  it("has a few lines for every wait, each short enough for a phone", () => {
+    for (const notes of Object.values(LOADING_NOTES)) {
+      expect(notes.length).toBeLessThanOrEqual(3);
+      for (const note of notes) expect(note).toMatch(/^[A-Z].{8,45}\.$/);
+    }
+  });
+
+  it("keeps the metal glowing for someone who asks for less motion, and moves nothing", () => {
+    const rule = readFileSync("app/globals.css", "utf8").split("@media (prefers-reduced-motion: reduce)")[1];
+    expect(rule).toMatch(/\.forge-loader-heat \{\s*animation: forge-breathe/);
+    expect(rule).not.toMatch(/forge-(strike|spark|hit)/);
+  });
+});
+
+describe("a report on its way", () => {
+  const raiders = [
+    { id: 1, name: "Ninthstalker", type: "Hunter", icon: "Hunter-BeastMastery" },
+    { id: 2, name: "Warark", type: "Priest" },
+  ];
+
+  it("shows who was there as soon as that is known", () => {
+    for (const skeleton of [RosterSkeleton, RaiderGridSkeleton, RaidFramesSkeleton]) {
+      const html = renderToStaticMarkup(createElement(skeleton, { raiders, size: 25 }));
+      expect(html).toContain("Ninthstalker");
+      expect(html).toContain("Warark");
+    }
+    expect(renderToStaticMarkup(createElement(RaiderGridSkeleton, { raiders }))).toContain("Beast Mastery Hunter");
+  });
+
+  it("keeps a place for each of them until then", () => {
+    const shimmers = (size: number) =>
+      renderToStaticMarkup(createElement(RaidFramesSkeleton, { size })).split("animate-shimmer").length - 1;
+    expect(shimmers(1)).toBeGreaterThan(0);
+    expect(shimmers(25)).toBe(25 * shimmers(1));
+  });
+
+  it("has the report's three tabs in place, and no ads", () => {
+    const html = renderToStaticMarkup(createElement(ReportLoading));
+    for (const tab of ["Raid", "Player", "Buff &amp; gear audit"]) expect(html).toContain(`>${tab}</span>`);
+    expect(html).not.toContain("adsbygoogle");
+  });
+
+  it("names the picked pull in the server's HTML, not only once the page's scripts have run", () => {
+    const fights = [{ id: 23, name: "The Lurker Below", encounterID: 100624, kill: true, startTime: 0, endTime: 346000 }];
+    const props = { label: "Pull", fights, selectedFightId: 23, onSelect: () => {} };
+    const html = renderToStaticMarkup(
+      createElement(FightSelector, props as unknown as ComponentProps<typeof FightSelector>),
+    );
+    expect(html).toContain("The Lurker Below");
   });
 });
 

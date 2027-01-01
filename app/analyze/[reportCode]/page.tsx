@@ -1,10 +1,12 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import ReportLoading from "@/app/components/ReportLoading";
 import AnalyzeClient from "./AnalyzeClient";
 import ReportSummary from "./ReportSummary";
-import { isSearchEngine } from "@/lib/crawler-ua";
 import { getReportMeta, announceAnalyzeRender, isAnonymousReport } from "@/lib/report-meta";
+import { classifyUserAgent, isSearchEngine } from "@/lib/crawler-ua";
 import { reportHeadline, reportPageTitle, reportSubject } from "@/lib/report-title";
 import { inLane, laneFor } from "@/lib/quota";
 
@@ -107,8 +109,32 @@ export async function generateMetadata({
   };
 }
 
+/** A report that is ready this soon is shown at once, without the loading screen flashing by. */
+const QUICK_MS = 200;
+
+/**
+ * Shows the loading screen while Warcraft Logs answers. Doing that sends the
+ * status code before the report is known, so a missing one can't be a 404 any
+ * more, nor one that didn't load a server error. That matters only to a crawler,
+ * so crawlers wait for the report instead.
+ */
 export default async function AnalyzePage({ params }: { params: Params }) {
   const reportCode = await readReportCode(params);
+  if (classifyUserAgent((await headers()).get("user-agent")).uaClass === "bot") return Report({ reportCode });
+
+  // Shared with the render below and with generateMetadata: one lookup in all.
+  const lookup = loadReportMeta(reportCode).then(() => true);
+  const isQuick = await Promise.race([lookup, new Promise<false>((done) => setTimeout(done, QUICK_MS, false))]);
+  if (isQuick) return Report({ reportCode });
+
+  return (
+    <Suspense fallback={<ReportLoading />}>
+      <Report reportCode={reportCode} />
+    </Suspense>
+  );
+}
+
+async function Report({ reportCode }: { reportCode: string }) {
   const result = await loadReportMeta(reportCode);
 
   // A report that genuinely doesn't exist (usually deleted) returns a real 404

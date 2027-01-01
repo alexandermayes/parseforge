@@ -8,13 +8,15 @@ import { ExternalLink } from "lucide-react";
 import GameSlot from "@/app/components/GameSlot";
 import GuildSearchForm from "@/app/components/GuildSearchForm";
 import LoadError from "@/app/components/LoadError";
-import LoadingStatus from "@/app/components/LoadingStatus";
+import ForgeLoading from "@/app/components/ForgeLoading";
+import { PanelSkeleton, StageSkeleton } from "@/app/components/Skeletons";
 import { RaidNightList, RaidNightStage } from "@/app/components/RaidNights";
 import { ApiError, describeGuildError, fetchJson } from "@/lib/api-error";
 import { realmLabel, type GuildRef, type LogsSite } from "@/lib/guild-links";
 import type { GuildPage } from "@/lib/guild";
 import { useEarlyRequest } from "@/lib/use-early-request";
 import { ART } from "@/lib/game-art";
+import { LOADING_NOTES } from "@/lib/loading-notes";
 
 // A failed load waits for the visitor to try again, as a report does.
 const OPTIONS = { shouldRetryOnError: false, revalidateOnFocus: false };
@@ -77,7 +79,16 @@ export default function GuildRaidNights({ guildRef, site }: { guildRef: GuildRef
         )}
       </header>
 
-      {isLoading && <LoadingStatus icon={ART.guild}>{`Finding ${name}'s logs on Warcraft Logs.`}</LoadingStatus>}
+      {isLoading && (
+        <>
+          <StageSkeleton>
+            <ForgeLoading notes={LOADING_NOTES.guild} slow="Still working. This one is taking a while.">
+              {`Finding ${name}'s logs on Warcraft Logs.`}
+            </ForgeLoading>
+          </StageSkeleton>
+          <PanelSkeleton rows={5} />
+        </>
+      )}
 
       {failed && (
         <LoadError

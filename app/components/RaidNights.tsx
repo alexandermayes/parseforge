@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import BentoPanel from "./BentoPanel";
 import BossIcon from "./BossIcon";
 import GameSlot from "./GameSlot";
+import LinkPending from "./LinkPending";
 import PosterHeading from "./PosterHeading";
 import Stage from "./Stage";
 
@@ -62,6 +63,7 @@ function AlsoLogged({ logs, onStage = false }: { logs: GuildLog[]; onStage?: boo
           {i > 0 && (i === logs.length - 1 ? " and " : ", ")}
           <Link href={raidPath(log.code)} prefetch={false} className="link" onClick={() => opened("also", log)}>
             {log.owner}
+            <LinkPending />
           </Link>
         </span>
       ))}
@@ -94,6 +96,7 @@ export function RaidNightStage({ night }: { night: RaidNight }) {
         <Button asChild size="lg" className="press">
           <Link href={raidPath(main.code)} prefetch={false} onClick={() => opened("stage", main)}>
             Analyze raid
+            <LinkPending />
           </Link>
         </Button>
       </div>
@@ -141,6 +144,7 @@ export function RaidNightList({ nights }: { nights: RaidNight[] }) {
             <Button asChild variant="outline" className="press col-start-2 justify-self-start sm:col-start-auto">
               <Link href={raidPath(night.main.code)} prefetch={false} onClick={() => opened("list", night.main)}>
                 Analyze
+                <LinkPending />
               </Link>
             </Button>
           </li>

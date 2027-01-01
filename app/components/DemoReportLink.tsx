@@ -4,6 +4,7 @@ import Link from "next/link";
 import posthog from "@/lib/analytics";
 import { Button } from "@/components/ui/button";
 import { DEMO_REPORT, demoReportPath } from "@/lib/demo-report";
+import LinkPending from "./LinkPending";
 
 /** Opens the example report: on one of its raiders, on the raid or on the audit. */
 export default function DemoReportLink({
@@ -28,6 +29,7 @@ export default function DemoReportLink({
         onClick={() => posthog.capture("demo_report_clicked", { report_code: DEMO_REPORT.code, placement, tab })}
       >
         {children}
+        <LinkPending />
       </Link>
     </Button>
   );

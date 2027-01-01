@@ -21,6 +21,7 @@ import GearComparison from "./GearComparison";
 import Hint from "./Hint";
 import PlayerPanels from "./PlayerPanels";
 import PlayerStage, { type StageRaider } from "./PlayerStage";
+import { PanelSkeleton } from "./Skeletons";
 import TalentComparison from "./TalentComparison";
 
 /** Who the buff, cast and ability sections are averaged over. */
@@ -55,6 +56,7 @@ export default function AnalysisView({
   reportCode,
   fightId,
   sourceId,
+  loading = false,
   children,
 }: {
   raider: StageRaider | null;
@@ -65,6 +67,8 @@ export default function AnalysisView({
   reportCode: string;
   fightId: number | null;
   sourceId: number | null;
+  /** A result is on its way, so its panels are drawn empty. */
+  loading?: boolean;
   /** What the stage says while there is no result. */
   children?: ReactNode;
 }) {
@@ -106,6 +110,13 @@ export default function AnalysisView({
           children
         )}
       </PlayerStage>
+
+      {loading && !data && (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <PanelSkeleton rows={4} />
+          <PanelSkeleton icons={[ART.casts, ART.flask, ART.enchants, ART.talents]} />
+        </div>
+      )}
 
       {data && (
         <>

@@ -96,7 +96,12 @@ export default function GuildSearchForm({
   return (
     // Laid out by the room it has, not the window: it also sits inside a narrow
     // error panel when a guild isn't found.
-    <form onSubmit={handleSubmit} noValidate className="@container w-full space-y-2">
+    <form
+      onSubmit={handleSubmit}
+      noValidate
+      data-route-pending={busy || undefined}
+      className="@container w-full space-y-2"
+    >
       <div className="grid gap-x-2 gap-y-4 @lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_7rem] @3xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_7rem_auto]">
         <div className="space-y-2 @lg:col-span-3 @3xl:col-span-1">
           <label htmlFor={guildId} className="block text-sm font-medium">

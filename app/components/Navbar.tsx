@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import DiscordCta, { DiscordLink } from "./DiscordCta";
 import GameSlot from "./GameSlot";
 import GamesMenu from "./GamesMenu";
+import LinkPending from "./LinkPending";
 import ThemeToggle from "./ThemeToggle";
 
 const ITEM =
@@ -45,6 +46,7 @@ export default function Navbar() {
         <Link href="/" className="-ml-1 flex h-11 items-center gap-2 px-1">
           <Image src="/logo.png" alt="" width={20} height={20} />
           <span className={cn(displayFont.variable, "type-logo text-gold-from")}>ParseForge</span>
+          <LinkPending />
         </Link>
 
         <div className="flex items-center gap-1">
@@ -52,6 +54,7 @@ export default function Navbar() {
             {newReport && (
               <Link href={newReport.href} className={item(false)}>
                 {newReport.label}
+                <LinkPending />
               </Link>
             )}
             <GamesMenu pathname={pathname} className={item(GAME_PAGES.some(({ href }) => inSection(href)))} />
@@ -61,6 +64,7 @@ export default function Navbar() {
               className={item(inSection(guilds.href))}
             >
               {guilds.label}
+              <LinkPending />
             </Link>
             <Link
               href={guides.href}
@@ -68,6 +72,7 @@ export default function Navbar() {
               className={item(inSection(guides.href))}
             >
               {guides.label}
+              <LinkPending />
             </Link>
             <DiscordCta placement="nav" className="mx-2" />
           </div>
@@ -83,7 +88,10 @@ export default function Navbar() {
             <DropdownMenuContent align="end" className="w-60">
               {newReport && (
                 <DropdownMenuItem asChild className="min-h-11">
-                  <Link href={newReport.href}>{newReport.label}</Link>
+                  <Link href={newReport.href}>
+                    {newReport.label}
+                    <LinkPending />
+                  </Link>
                 </DropdownMenuItem>
               )}
               {GAME_PAGES.map(({ href, icon, label }) => (
@@ -91,17 +99,20 @@ export default function Navbar() {
                   <Link href={href} aria-current={inSection(href) ? "page" : undefined}>
                     <GameSlot icon={icon} size="sm" />
                     {label}
+                    <LinkPending />
                   </Link>
                 </DropdownMenuItem>
               ))}
               <DropdownMenuItem asChild className="min-h-11">
                 <Link href={guilds.href} aria-current={inSection(guilds.href) ? "page" : undefined}>
                   {guilds.label}
+                  <LinkPending />
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild className="min-h-11">
                 <Link href={guides.href} aria-current={inSection(guides.href) ? "page" : undefined}>
                   {guides.label}
+                  <LinkPending />
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
@@ -115,6 +126,7 @@ export default function Navbar() {
           </DropdownMenu>
         </div>
       </nav>
+      <span aria-hidden className="forge-line" />
     </header>
   );
 }

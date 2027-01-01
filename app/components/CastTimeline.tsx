@@ -11,6 +11,7 @@ import BentoPanel from "./BentoPanel";
 import GameSlot from "./GameSlot";
 import LoadError from "./LoadError";
 import LoadingStatus from "./LoadingStatus";
+import { SkeletonGroup } from "./Skeletons";
 import SpellLink from "./SpellLink";
 import type { GameVersionId } from "@/lib/game-versions";
 import { useWowheadTooltips } from "@/lib/use-wowhead";
@@ -196,11 +197,11 @@ export default function CastTimeline({
         {open && loading && (
           <div className="space-y-3">
             <LoadingStatus>Loading casts.</LoadingStatus>
-            <div aria-hidden className="space-y-2">
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-            </div>
+            <SkeletonGroup className="space-y-2">
+              {Array.from({ length: 8 }, (_, i) => (
+                <Skeleton key={i} className="h-10 w-full" />
+              ))}
+            </SkeletonGroup>
           </div>
         )}
 

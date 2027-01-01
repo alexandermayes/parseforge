@@ -9,6 +9,7 @@ import { auditSummary } from "@/lib/audit-summary";
 import type { CLAResult } from "@/lib/cla-types";
 import { classColor } from "@/lib/constants";
 import { ART, classIcon } from "@/lib/game-art";
+import { LOADING_NOTES } from "@/lib/loading-notes";
 import type { Pull } from "@/lib/pull-label";
 import { useUrlTabState } from "@/lib/use-url-tab-state";
 import AuditStage, { AuditFinding } from "./AuditStage";
@@ -20,7 +21,8 @@ import CLAConsumables from "./CLAConsumables";
 import { CLAGearIssuesView, CLAGearListing } from "./CLAGearIssues";
 import GameSlot from "./GameSlot";
 import Hint from "./Hint";
-import LoadingStatus from "./LoadingStatus";
+import ForgeLoading from "./ForgeLoading";
+import { type KnownRaider, PanelSkeleton, RaidFramesSkeleton } from "./Skeletons";
 import StagePull from "./StagePull";
 
 const SECTIONS = ["buffs", "gear-issues", "gear-listing", "class-buffs", "buff-comparison"] as const;
@@ -44,6 +46,8 @@ function killsText(killCount: number, totalKills: number): string {
 export default function CLAView({
   data,
   fight,
+  raiders,
+  raidSize,
   showingKills,
   killCount,
   totalKills,
@@ -53,6 +57,10 @@ export default function CLAView({
   /** Null while it loads. */
   data: CLAResult | null;
   fight: Pull | null;
+  /** Who was in the pull, which is known before the audit is. */
+  raiders?: readonly KnownRaider[];
+  /** How many places to keep for them until then. */
+  raidSize?: number;
   /** The numbers are averages over every kill. */
   showingKills: boolean;
   killCount: number;
@@ -113,11 +121,16 @@ export default function CLAView({
       }
     >
       {!data || !summary ? (
-        // About as tall as a result, so little jumps when one arrives.
-        <div className="flex min-h-80 items-start">
-          <LoadingStatus icon={ART.flask}>
+        // Laid out as `AuditFinding` is, with every raider already in their place.
+        <div className="grid min-h-80 items-center gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <ForgeLoading
+            key={showingKills ? "kills" : fight?.id}
+            notes={LOADING_NOTES.audit}
+            className="lg:flex-col lg:items-start"
+          >
             {showingKills ? `Checking buffs and gear on ${killCount} boss kills.` : "Checking buffs and gear."}
-          </LoadingStatus>
+          </ForgeLoading>
+          <RaidFramesSkeleton raiders={raiders} size={raidSize} />
         </div>
       ) : summary.raiders.length === 0 ? (
         <div className="space-y-1">
@@ -140,7 +153,15 @@ export default function CLAView({
       )}
     </AuditStage>
   );
-  if (!data || !summary || summary.raiders.length === 0) return stage;
+  if (!data) {
+    return (
+      <div className="space-y-5">
+        {stage}
+        <PanelSkeleton rows={5} />
+      </div>
+    );
+  }
+  if (!summary || summary.raiders.length === 0) return stage;
 
   const unspent = data.players.filter((p) => p.talentIssue);
 
