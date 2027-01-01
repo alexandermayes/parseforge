@@ -34,7 +34,9 @@ The name of the raider, the boss or the audit is there before the result is, and
 | A result is loading | `ForgeLoading` with a line from `lib/loading-notes.ts` | The hammer on a blank coin, where the result will be. Names what is loading, then says what is being worked out, then says it's slow. Every line is something that really is happening. Give it a `key` that changes with what is loading. |
 | Something small is loading | `LoadingStatus` | A button on cooldown. Names what is loading, and says so if it is slow. |
 | The shape of what is coming | `Skeletons.tsx`, in a `SkeletonGroup` | What is already known is drawn, not greyed out: the raider's name, class and spec. One light crosses the whole group. |
-| A report the server is still fetching | `ReportLoading` | The report's own layout, so it lands without a jump. A crawler waits for the report instead, so a missing one is still a 404. No ads on it. |
+| A line of text that isn't known yet | `SkeletonText` inside the element the words will be in | It takes that element's line height, so the line is as tall before the words as after. `chars` is about how long they will be. |
+| A screen while its result loads | `RaidLoading`, `PickerLoading`, `PlayerStageLoading`, `AuditStageLoading`, `RaidNightStageSkeleton` around the `ForgeLoading` | One layout per screen, and it is the result's: the same boxes at the same sizes, with more of them filled in at each step. The server's loading screen and the page's own draw it from the same component. Measure it against the result when either changes. |
+| A report the server is still fetching | `ReportLoading` | The layout of the tab the link opens, so the report fills it in without a jump. A crawler waits for the report instead, so a missing one is still a 404. No ads on it. |
 | A link to a page that can be slow | `LinkPending` inside the `Link` | Metal runs along the foot of the header until the page is there. A quick page never shows it. |
 | A wide table | `ScrollTable`, `STICKY_HEAD`, `STICKY_COLUMN` | Scrolls inside itself, with its headers and first column in view. The page never scrolls sideways. |
 | A sortable column | `SortableTableHead` | Every sortable header shows it can sort, and `aria-sort` says which way. |
@@ -172,6 +174,7 @@ what just arrived; it never holds it back, starts it hidden, or waits for a scro
 | Strike | Bars grow to their value, six at most. The figures beside them stay put. | `strike` on `ComparisonBar` |
 | Tick | The hero number rolls from the old one to the new when the raider or the pull changes. Never on the first. | `RollingStat` |
 | Switch | The section somebody opens settles into place, readable throughout | `.animate-switch` |
+| Arrive | A result settles into the place its loading screen kept for it. A stage's heading was there already and stays put. | `.arrive` on the result's outer box, `.settle` on one box |
 | Wait | The hammer strikes a hot blank every 1.5 seconds: it lights up, throws sparks and cools. No letter on it, because the grade comes with the result. | `ForgeLoading` |
 | Small wait | A button comes off cooldown, over and over | `LoadingStatus`, `GameSlot cooldown` |
 | Press | Colour on hover, a little give when pressed | `.press` |
@@ -182,6 +185,10 @@ what just arrived; it never holds it back, starts it hidden, or waits for a scro
 - Anything that changes by itself needs a button to stop it, and stays still for someone who asks for less motion.
   Loading is the exception. It ends by itself, so it has no button. For less motion the hammer stays up and nothing
   flies, but the metal still glows and dims slowly, or a page that is loading looks like one that hung.
+- A result that arrives still fades in for less motion, in 180ms and without moving. A hard cut from grey boxes to the
+  answer is the harsher of the two.
+- One loader often hands over to the next. They all keep the first one's time, so the hammer never jumps back up
+  mid-swing. `ForgeLoader` does this itself. Beside a `Suspense` whose fallback has a loader, add `ForgeBeat`.
 - The lines beside the loader play once and stop on "Still working". They never go round again.
 - 400ms at most, except the hammer's 600ms swing, which holds nothing back: the old words stay until it lands. Only
   scale, colour, opacity and a few pixels of travel, and a few degrees for the hammer and what it hits. The end of an

@@ -15,8 +15,8 @@ export default function RaidStage({
   children,
 }: {
   fight: Omit<Pull, "id">;
-  /** What else to say about the pull, after how it went. */
-  facts?: string;
+  /** What else to say about the pull, after how it went. A placeholder while that loads. */
+  facts?: ReactNode;
   children?: ReactNode;
 }) {
   const nameId = useId();

@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import posthog from "@/lib/analytics";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AUDIT_SECTION, AUDIT_SECTIONS, type AuditSection } from "@/lib/audit-sections";
 import { auditSummary } from "@/lib/audit-summary";
 import type { CLAResult } from "@/lib/cla-types";
 import { classColor } from "@/lib/constants";
@@ -22,20 +23,13 @@ import { CLAGearIssuesView, CLAGearListing } from "./CLAGearIssues";
 import GameSlot from "./GameSlot";
 import Hint from "./Hint";
 import ForgeLoading from "./ForgeLoading";
-import { type KnownRaider, PanelSkeleton, RaidFramesSkeleton } from "./Skeletons";
+import { AuditSectionsSkeleton, AuditStageLoading } from "./ReportLoading";
+import type { KnownRaider } from "./Skeletons";
 import StagePull from "./StagePull";
 
-const SECTIONS = ["buffs", "gear-issues", "gear-listing", "class-buffs", "buff-comparison"] as const;
-type Section = (typeof SECTIONS)[number];
-
-const SECTION: Record<Section, { icon: string; label: string }> = {
-  // "buffs" is in links people have shared, so the key stays.
-  buffs: { icon: ART.flask, label: "Consumables" },
-  "gear-issues": { icon: ART.enchants, label: "Gear issues" },
-  "gear-listing": { icon: ART.gear, label: "All gear" },
-  "class-buffs": { icon: ART.buffs, label: "Class buffs" },
-  "buff-comparison": { icon: ART.kills, label: "Kill by kill" },
-};
+const SECTIONS = AUDIT_SECTIONS;
+type Section = AuditSection;
+const SECTION = AUDIT_SECTION;
 
 /** How many kills an average covers, and that it isn't all of them when it isn't. */
 function killsText(killCount: number, totalKills: number): string {
@@ -121,8 +115,7 @@ export default function CLAView({
       }
     >
       {!data || !summary ? (
-        // Laid out as `AuditFinding` is, with every raider already in their place.
-        <div className="grid min-h-80 items-center gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <AuditStageLoading raiders={raiders} size={raidSize}>
           <ForgeLoading
             key={showingKills ? "kills" : fight?.id}
             notes={LOADING_NOTES.audit}
@@ -130,8 +123,7 @@ export default function CLAView({
           >
             {showingKills ? `Checking buffs and gear on ${killCount} boss kills.` : "Checking buffs and gear."}
           </ForgeLoading>
-          <RaidFramesSkeleton raiders={raiders} size={raidSize} />
-        </div>
+        </AuditStageLoading>
       ) : summary.raiders.length === 0 ? (
         <div className="space-y-1">
           <p className="text-heading-lg">
@@ -157,7 +149,7 @@ export default function CLAView({
     return (
       <div className="space-y-5">
         {stage}
-        <PanelSkeleton rows={5} />
+        <AuditSectionsSkeleton />
       </div>
     );
   }
@@ -166,7 +158,7 @@ export default function CLAView({
   const unspent = data.players.filter((p) => p.talentIssue);
 
   return (
-    <div className="space-y-5">
+    <div className="arrive space-y-5">
       {stage}
 
       <Tabs
