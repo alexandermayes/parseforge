@@ -9,14 +9,16 @@ import GameSlot from "@/app/components/GameSlot";
 import GuildSearchForm from "@/app/components/GuildSearchForm";
 import LoadError from "@/app/components/LoadError";
 import ForgeLoading from "@/app/components/ForgeLoading";
-import { PanelSkeleton, StageSkeleton } from "@/app/components/Skeletons";
+import { RaidNightListSkeleton, RaidNightStageSkeleton } from "@/app/components/Skeletons";
 import { RaidNightList, RaidNightStage } from "@/app/components/RaidNights";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, describeGuildError, fetchJson } from "@/lib/api-error";
 import { realmLabel, type GuildRef, type LogsSite } from "@/lib/guild-links";
 import type { GuildPage } from "@/lib/guild";
 import { useEarlyRequest } from "@/lib/use-early-request";
 import { ART } from "@/lib/game-art";
 import { LOADING_NOTES } from "@/lib/loading-notes";
+import { cn } from "@/lib/utils";
 
 // A failed load waits for the visitor to try again, as a report does.
 const OPTIONS = { shouldRetryOnError: false, revalidateOnFocus: false };
@@ -56,7 +58,9 @@ export default function GuildRaidNights({ guildRef, site }: { guildRef: GuildRef
   const notFound = failed && error instanceof ApiError && error.kind === "not_found";
 
   return (
-    <div className="space-y-10">
+    // As tall as the window while it loads and once the nights are in, so the
+    // foot of the page isn't in view and then pushed out of it.
+    <div className={cn("space-y-10", (isLoading || latest) && "min-h-svh")}>
       <header className="flex flex-wrap items-center gap-x-5 gap-y-3">
         <GameSlot icon={ART.guild} size="lg" />
         <div className="min-w-0 flex-1 space-y-1">
@@ -65,6 +69,12 @@ export default function GuildRaidNights({ guildRef, site }: { guildRef: GuildRef
             {realm} &middot; {guildRef.region.toUpperCase()}
           </p>
         </div>
+        {/* The link's room, so its row on a phone is there before it is. */}
+        {isLoading && (
+          <span aria-hidden className="max-sm:basis-full">
+            <Skeleton className="h-5 w-36" />
+          </span>
+        )}
         {data && (
           <a
             href={data.logsUrl}
@@ -81,12 +91,17 @@ export default function GuildRaidNights({ guildRef, site }: { guildRef: GuildRef
 
       {isLoading && (
         <>
-          <StageSkeleton>
-            <ForgeLoading notes={LOADING_NOTES.guild} slow="Still working. This one is taking a while.">
+          <RaidNightStageSkeleton>
+            <ForgeLoading
+              notes={LOADING_NOTES.guild}
+              slow="Still working. This one is taking a while."
+              // A smaller hammer on a wide screen, where a night's bosses take two short rows.
+              className="lg:[&_.forge-loader]:[--forge:6.5rem]"
+            >
               {`Finding ${name}'s logs on Warcraft Logs.`}
             </ForgeLoading>
-          </StageSkeleton>
-          <PanelSkeleton rows={5} />
+          </RaidNightStageSkeleton>
+          <RaidNightListSkeleton />
         </>
       )}
 
@@ -104,13 +119,13 @@ export default function GuildRaidNights({ guildRef, site }: { guildRef: GuildRef
       )}
 
       {data && latest && (
-        <>
+        <div className="arrive space-y-10">
           <RaidNightStage night={latest} />
           <RaidNightList nights={earlier} />
           <p className="text-sm text-muted-foreground">
             {name}&rsquo;s last public logs on Warcraft Logs, newest first.
           </p>
-        </>
+        </div>
       )}
 
       {data && !latest && (

@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Children, isValidElement, type ReactElement, type ReactNode, Suspense } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // What a report page tells search engines, by how the log loaded.
@@ -30,7 +30,7 @@ const params = (reportCode: string) => Promise.resolve({ reportCode });
 const metadata = (code = CODE) => generateMetadata({ params: params(code), searchParams: Promise.resolve({}) });
 const openAs = (ua: string) => {
   userAgent.current = ua;
-  return AnalyzePage({ params: params(CODE) });
+  return AnalyzePage({ params: params(CODE), searchParams: Promise.resolve({}) });
 };
 const loaded = (fights: object[]) => ({
   status: "ok",
@@ -83,17 +83,23 @@ describe("a report Warcraft Logs is slow to send", () => {
   const slowly = (result: object) =>
     getReportMeta.mockImplementation(() => new Promise((done) => setTimeout(done, SLOW_MS, result)));
 
+  /** The loading screen and the report behind it, which the page wraps with what keeps the loader's time. */
+  const loadingScreen = async () =>
+    Children.toArray((await openAs(CHROME)).props.children)
+      .filter(isValidElement<{ children: ReactElement<object, (props: object) => Promise<ReactNode>> }>)
+      .find(({ type }) => type === Suspense);
+
   it("shows a person the loading screen instead of keeping them on the last page", async () => {
     slowly(loaded([{ id: 1 }]));
     const startedAt = performance.now();
-    expect((await openAs(CHROME)).type).toBe(Suspense);
+    expect(await loadingScreen()).toBeTruthy();
     expect(performance.now() - startedAt).toBeLessThan(SLOW_MS);
   });
 
   it("counts every lookup against the visitor's share of the quota, the one behind the loading screen too", async () => {
     slowly(loaded([{ id: 1 }]));
     inLane.mockClear();
-    const { type: Report, props } = (await openAs(CHROME)).props.children;
+    const { type: Report, props } = (await loadingScreen())!.props.children;
     await Report(props);
     expect(getReportMeta).toHaveBeenCalledTimes(2);
     expect(inLane.mock.calls.map(([lane]) => lane)).toEqual(["visitor", "visitor"]);
@@ -113,7 +119,7 @@ describe("a report Warcraft Logs is slow to send", () => {
 
   it("skips the loading screen when the report is quick", async () => {
     getReportMeta.mockResolvedValue(loaded([{ id: 1 }]));
-    expect((await openAs(CHROME)).type).not.toBe(Suspense);
+    expect(await loadingScreen()).toBeUndefined();
   });
 
   it("makes a crawler wait, so it still gets the real status code", async () => {

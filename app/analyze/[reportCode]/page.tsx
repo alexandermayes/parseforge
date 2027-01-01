@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { ForgeBeat } from "@/app/components/ForgeLoader";
 import ReportLoading from "@/app/components/ReportLoading";
 import AnalyzeClient from "./AnalyzeClient";
 import ReportSummary from "./ReportSummary";
@@ -9,6 +10,7 @@ import { getReportMeta, announceAnalyzeRender, isAnonymousReport } from "@/lib/r
 import { classifyUserAgent, isSearchEngine } from "@/lib/crawler-ua";
 import { reportHeadline, reportPageTitle, reportSubject } from "@/lib/report-title";
 import { inLane, laneFor } from "@/lib/quota";
+import { readSelection } from "@/lib/report-url";
 
 type Params = Promise<{ reportCode: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -118,7 +120,7 @@ const QUICK_MS = 200;
  * more, nor one that didn't load a server error. That matters only to a crawler,
  * so crawlers wait for the report instead.
  */
-export default async function AnalyzePage({ params }: { params: Params }) {
+export default async function AnalyzePage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   const reportCode = await readReportCode(params);
   if (classifyUserAgent((await headers()).get("user-agent")).uaClass === "bot") return Report({ reportCode });
 
@@ -127,10 +129,19 @@ export default async function AnalyzePage({ params }: { params: Params }) {
   const isQuick = await Promise.race([lookup, new Promise<false>((done) => setTimeout(done, QUICK_MS, false))]);
   if (isQuick) return Report({ reportCode });
 
+  // The loading screen is the one the link opens on, so the report fills it in
+  // instead of replacing it.
+  const sp = await searchParams;
+  const { tab, source } = readSelection({ get: (key) => first(sp[key]) ?? null });
+
   return (
-    <Suspense fallback={<ReportLoading />}>
-      <Report reportCode={reportCode} />
-    </Suspense>
+    <>
+      {/* So the report's first loader picks up the swing of this screen's. */}
+      <ForgeBeat />
+      <Suspense fallback={<ReportLoading tab={tab} source={source} />}>
+        <Report reportCode={reportCode} />
+      </Suspense>
+    </>
   );
 }
 

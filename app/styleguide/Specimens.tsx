@@ -199,6 +199,12 @@ export function MotionSpecimens() {
               <RollingStat {...TICK[run % 2]} from={run === 0 ? null : TICK[(run + 1) % 2].value} />
             </Stage>
           </Moment>
+          <Moment name="Arrive" rule="A result settles into the place its loading screen kept. For less motion it fades in and stays put.">
+            <div key={run} className="settle panel space-y-1 p-5">
+              <p className="text-heading">{SECTIONS[1].label}</p>
+              <p className="text-sm text-muted-foreground">{SECTIONS[1].says}</p>
+            </div>
+          </Moment>
           <Moment name="Press" rule="Color on hover, and a little give when pressed.">
             <Button className="press">Press and hold</Button>
           </Moment>
