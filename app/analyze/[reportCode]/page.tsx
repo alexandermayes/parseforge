@@ -25,7 +25,7 @@ async function readReportCode(params: Params): Promise<string> {
 }
 
 async function loadReportMeta(reportCode: string) {
-  const lane = laneFor(await headers());
+  const lane = laneFor(await headers(), "page");
   return inLane(lane, () => getReportMeta(reportCode));
 }
 

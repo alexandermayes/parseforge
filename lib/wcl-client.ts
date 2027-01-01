@@ -243,7 +243,7 @@ export async function wclQuery<T>(
     // Only for a query that would spend points. A refusal is this caller's
     // alone: the next one to ask may be in a lane that can still go ahead.
     const wait = laneWait();
-    if (wait !== null) throw new WCLError("rate_limited", "this lane's share of the hour is spent", wait);
+    if (wait !== null) throw new WCLError("rate_limited", "this lane may not spend points now", wait);
 
     request = sendQuery<T>(query, variables, apiUrl, cacheKey).finally(() => inFlight.delete(cacheKey));
     inFlight.set(cacheKey, request);

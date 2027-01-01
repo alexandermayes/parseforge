@@ -21,6 +21,8 @@ export class ApiError extends Error {
   readonly retryAfter: number | null;
   /** Whether a supporter's request would have gone through. */
   readonly supportersPass: boolean;
+  /** Whether it was turned away as a crawler, which waiting does not change. */
+  readonly crawler: boolean;
 
   constructor(
     message: string,
@@ -29,7 +31,14 @@ export class ApiError extends Error {
       kind,
       retryAfter = null,
       supportersPass = false,
-    }: { status: number; kind: LoadErrorKind; retryAfter?: number | null; supportersPass?: boolean },
+      crawler = false,
+    }: {
+      status: number;
+      kind: LoadErrorKind;
+      retryAfter?: number | null;
+      supportersPass?: boolean;
+      crawler?: boolean;
+    },
   ) {
     super(message);
     this.name = "ApiError";
@@ -37,6 +46,7 @@ export class ApiError extends Error {
     this.kind = kind;
     this.retryAfter = retryAfter;
     this.supportersPass = supportersPass;
+    this.crawler = crawler;
   }
 }
 
@@ -54,6 +64,7 @@ export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> 
     error?: string;
     kind?: string;
     supportersPass?: boolean;
+    crawler?: boolean;
   } | null;
   if (res.ok && body !== null) return body as T;
 
@@ -70,6 +81,7 @@ export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> 
     kind,
     retryAfter: Number.isInteger(retryAfter) && retryAfter > 0 ? retryAfter : null,
     supportersPass: body?.supportersPass === true,
+    crawler: body?.crawler === true,
   });
 }
 

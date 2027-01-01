@@ -27,47 +27,72 @@ afterEach(() => {
 });
 
 describe("laneWait", () => {
-  it("lets everyone through until Warcraft Logs has said what is spent", async () => {
-    const { inLane, laneWait } = await load();
-    expect(inLane("crawler", laneWait)).toBeNull();
-    expect(inLane("visitor", laneWait)).toBeNull();
-  });
-
-  it("stops crawlers at their share of the hour, and nobody else", async () => {
+  it("never lets a crawler spend, whatever is known about the hour", async () => {
     const { inLane, laneWait, noteQuota } = await load();
-    noteQuota(at(0.69), "query A { a }");
-    expect(inLane("crawler", laneWait)).toBeNull();
+    // A server that has just started knows nothing, and that is no way in.
+    expect(inLane("crawler", laneWait)).toBe(3600);
 
-    noteQuota(at(0.7), "query A { a }");
+    noteQuota(at(0.01), "query A { a }");
     expect(inLane("crawler", laneWait)).toBe(1800);
     expect(inLane("visitor", laneWait)).toBeNull();
     expect(laneWait()).toBeNull();
   });
 
+  it("lets everyone else through until Warcraft Logs has said what is spent", async () => {
+    const { inLane, laneWait } = await load();
+    expect(inLane("search", laneWait)).toBeNull();
+    expect(inLane("visitor", laneWait)).toBeNull();
+  });
+
+  it("lets a search engine spend only what the hour is not on course to use", async () => {
+    const { inLane, laneWait, noteQuota } = await load();
+    // Half the hour gone, so half of their 30% is out: 15%.
+    noteQuota(at(0.14), "query A { a }");
+    expect(inLane("search", laneWait)).toBeNull();
+
+    // 18% is where their line gets to at 36 minutes, six minutes from now.
+    noteQuota(at(0.18), "query A { a }");
+    expect(inLane("search", laneWait)).toBe(360);
+    expect(inLane("visitor", laneWait)).toBeNull();
+
+    vi.advanceTimersByTime(361_000);
+    expect(inLane("search", laneWait)).toBeNull();
+  });
+
+  it("gives a search engine nothing in an hour visitors are using", async () => {
+    const { inLane, laneWait, noteQuota } = await load();
+    // More than their line ever reaches, so the wait is the rest of the hour.
+    noteQuota(at(0.5), "query A { a }");
+    expect(inLane("search", laneWait)).toBe(1800);
+    expect(inLane("visitor", laneWait)).toBeNull();
+  });
+
   it("starts over when the hour does", async () => {
     const { inLane, laneWait, noteQuota } = await load();
     noteQuota(at(0.95, 60), "query A { a }");
-    expect(inLane("crawler", laneWait)).toBe(60);
+    expect(inLane("search", laneWait)).toBe(60);
 
     vi.advanceTimersByTime(61_000);
-    expect(inLane("crawler", laneWait)).toBeNull();
+    expect(inLane("search", laneWait)).toBeNull();
+    expect(inLane("crawler", laneWait)).toBe(3600);
 
-    noteQuota(at(0.01, 3600), "query A { a }");
-    expect(inLane("crawler", laneWait)).toBeNull();
+    // A minute into the next hour.
+    noteQuota(at(0.001, 3540), "query A { a }");
+    expect(inLane("search", laneWait)).toBeNull();
   });
 
   it("isn't talked down by an answer that arrives late", async () => {
     const { inLane, laneWait, noteQuota } = await load();
     noteQuota(at(0.8), "query A { a }");
-    noteQuota(at(0.6), "query B { b }");
-    expect(inLane("crawler", laneWait)).toBe(1800);
+    noteQuota(at(0.1), "query B { b }");
+    expect(inLane("search", laneWait)).toBe(1800);
   });
 
   it("is shared by pages and API routes, which each load their own copy of the module", async () => {
     const page = await load();
     const route = await load();
     page.noteQuota(at(0.8), "query A { a }");
-    expect(route.inLane("crawler", route.laneWait)).toBe(1800);
+    expect(route.inLane("search", route.laneWait)).toBe(1800);
   });
 
   it("ignores an answer without usable figures", async () => {
@@ -75,7 +100,7 @@ describe("laneWait", () => {
     noteQuota(at(0.8), "query A { a }");
     noteQuota(undefined, "query B { b }");
     noteQuota({ limitPerHour: 0, pointsSpentThisHour: 1, pointsResetIn: 1 }, "query B { b }");
-    expect(inLane("crawler", laneWait)).toBe(1800);
+    expect(inLane("search", laneWait)).toBe(1800);
   });
 });
 
@@ -161,12 +186,29 @@ describe("quotaWait", () => {
 
 describe("laneFor", () => {
   const headers = (init: Record<string, string>) => new Headers(init);
+  const DISCORDBOT = "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)";
+  const GPTBOT = "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.2; +https://openai.com/gptbot";
 
   it("tells people and crawlers apart by user agent", async () => {
     const { laneFor } = await load();
     expect(laneFor(headers({ "user-agent": CHROME }))).toBe("visitor");
     expect(laneFor(headers({ "user-agent": GOOGLEBOT }))).toBe("crawler");
     expect(laneFor(headers({}))).toBe("crawler");
+  });
+
+  it("lets a search engine look a report up for the page, and for nothing else", async () => {
+    const { laneFor } = await load();
+    expect(laneFor(headers({ "user-agent": GOOGLEBOT }), "page")).toBe("search");
+    // What its renderer asks the API for once the page is open.
+    expect(laneFor(headers({ "user-agent": GOOGLEBOT }), "data")).toBe("crawler");
+  });
+
+  it("gives no other crawler a lookup, page or not", async () => {
+    const { laneFor } = await load();
+    for (const userAgent of [DISCORDBOT, GPTBOT, "curl/8.5.0", ""]) {
+      expect(laneFor(headers({ "user-agent": userAgent }), "page")).toBe("crawler");
+    }
+    expect(laneFor(headers({ "user-agent": CHROME }), "page")).toBe("visitor");
   });
 
   it("counts our own Discord bot as the member it asks for", async () => {

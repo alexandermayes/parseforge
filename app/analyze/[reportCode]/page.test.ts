@@ -105,6 +105,18 @@ describe("a report Warcraft Logs is slow to send", () => {
     expect(inLane.mock.calls.map(([lane]) => lane)).toEqual(["visitor", "visitor"]);
   });
 
+  it("looks the report up for a search engine from its own small share, and for no other crawler", async () => {
+    getReportMeta.mockResolvedValue(loaded([{ id: 1 }]));
+    const laneOf = async (ua: string) => {
+      inLane.mockClear();
+      await openAs(ua);
+      return [...new Set(inLane.mock.calls.map(([lane]) => lane))];
+    };
+    expect(await laneOf(GOOGLE)).toEqual(["search"]);
+    expect(await laneOf(DISCORD)).toEqual(["crawler"]);
+    expect(await laneOf(CHROME)).toEqual(["visitor"]);
+  });
+
   it("skips the loading screen when the report is quick", async () => {
     getReportMeta.mockResolvedValue(loaded([{ id: 1 }]));
     expect(await loadingScreen()).toBeUndefined();
