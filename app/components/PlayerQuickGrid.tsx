@@ -33,7 +33,7 @@ export default function PlayerQuickGrid({
 
   return (
     <BentoPanel title="Pick a raider">
-      <ul className="-mx-3 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="settle -mx-3 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
         {sorted.map((p) => {
           const gaps = prepGaps(p, gameVersion);
           return (

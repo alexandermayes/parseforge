@@ -9,6 +9,7 @@ import { ART } from "@/lib/game-art";
 import { PLAYER_SECTIONS, type PlayerSection } from "@/lib/next-action";
 import type { Pull } from "@/lib/pull-label";
 import { useUrlTabState } from "@/lib/use-url-tab-state";
+import { cn } from "@/lib/utils";
 import type { AnalysisResult } from "@/lib/wcl-types";
 import AbilityBreakdown from "./AbilityBreakdown";
 import BuffUptimeComparison from "./BuffUptimeComparison";
@@ -21,7 +22,7 @@ import GearComparison from "./GearComparison";
 import Hint from "./Hint";
 import PlayerPanels from "./PlayerPanels";
 import PlayerStage, { type StageRaider } from "./PlayerStage";
-import { PanelSkeleton } from "./Skeletons";
+import { PlayerPanelsSkeleton } from "./ReportLoading";
 import TalentComparison from "./TalentComparison";
 
 /** Who the buff, cast and ability sections are averaged over. */
@@ -91,7 +92,7 @@ export default function AnalysisView({
   const healer = data?.playerRole === "healer";
 
   return (
-    <div className="space-y-5">
+    <div className={cn("space-y-5", data && "arrive")}>
       <PlayerStage raider={raider} fight={fight} itemLevel={data?.gear.playerAvgIlvl} headingRef={headingRef}>
         {data ? (
           <ComparisonSummary
@@ -111,12 +112,7 @@ export default function AnalysisView({
         )}
       </PlayerStage>
 
-      {loading && !data && (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <PanelSkeleton rows={4} />
-          <PanelSkeleton icons={[ART.casts, ART.flask, ART.enchants, ART.talents]} />
-        </div>
-      )}
+      {loading && !data && <PlayerPanelsSkeleton />}
 
       {data && (
         <>

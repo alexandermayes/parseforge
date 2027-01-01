@@ -22,7 +22,7 @@ import GradeStamp from "./GradeStamp";
 import PlayerStage from "./PlayerStage";
 import PosterHeading from "./PosterHeading";
 import RaidStage from "./RaidStage";
-import ReportLoading from "./ReportLoading";
+import ReportLoading, { loadingScreen } from "./ReportLoading";
 import RollingStat from "./RollingStat";
 import { RaiderGridSkeleton, RaidFramesSkeleton, RosterSkeleton } from "./Skeletons";
 import Stage from "./Stage";
@@ -225,6 +225,33 @@ describe("a report on its way", () => {
     const html = renderToStaticMarkup(createElement(ReportLoading));
     for (const tab of ["Raid", "Player", "Buff &amp; gear audit"]) expect(html).toContain(`>${tab}</span>`);
     expect(html).not.toContain("adsbygoogle");
+  });
+
+  it("opens on the screen the link asks for, with its tab marked", () => {
+    expect(loadingScreen({ tab: "raid", source: 12 })).toBe("raid");
+    expect(loadingScreen({ tab: "player", source: null })).toBe("picker");
+    expect(loadingScreen({ tab: "player", source: 12 })).toBe("player");
+    expect(loadingScreen({ tab: "cla", source: null })).toBe("cla");
+
+    const screen = (props: ComponentProps<typeof ReportLoading>) =>
+      renderToStaticMarkup(createElement(ReportLoading, props));
+    expect(screen({})).toContain("Roster");
+    expect(screen({ tab: "player" })).toContain("Pick a raider");
+    expect(screen({ tab: "player", source: 12 })).not.toContain("Pick a raider");
+    expect(screen({ tab: "cla" })).toMatch(/data-state="active"[^>]*>Buff &amp; gear audit<\/span>/);
+    for (const props of [{}, { tab: "player" }, { tab: "player", source: 12 }, { tab: "cla" }] as const) {
+      // One loader a screen, and one line for a screen reader.
+      expect(screen(props).split('role="status"').length - 1).toBe(1);
+    }
+  });
+
+  it("fades a result in for someone who asks for less motion, and moves nothing", () => {
+    const css = readFileSync("app/globals.css", "utf8");
+    const reduced = css.split("@media (prefers-reduced-motion: reduce)")[1];
+    expect(reduced).toMatch(/\.arrive > [^{]+\{\s*animation: switch-still/);
+    const still = css.match(/@keyframes switch-still \{[^@]+/)?.[0] ?? "";
+    expect(still).toContain("opacity");
+    expect(still).not.toMatch(/translate|scale|transform/);
   });
 
   it("names the picked pull in the server's HTML, not only once the page's scripts have run", () => {

@@ -11,7 +11,6 @@ import FightSelector from "@/app/components/FightSelector";
 import PlayerSelector from "@/app/components/PlayerSelector";
 import AnalysisView from "@/app/components/AnalysisView";
 import RaidOverview, { DEFAULT_ROSTER_SORT } from "@/app/components/RaidOverview";
-import RaidStage from "@/app/components/RaidStage";
 import BentoPanel from "@/app/components/BentoPanel";
 import CLAView from "@/app/components/CLAView";
 import PlayerQuickGrid from "@/app/components/PlayerQuickGrid";
@@ -21,10 +20,11 @@ import DiscordCta from "@/app/components/DiscordCta";
 import LoadError from "@/app/components/LoadError";
 import ForgeLoading from "@/app/components/ForgeLoading";
 import LinkPending from "@/app/components/LinkPending";
-import { ReportBodyLoading } from "@/app/components/ReportLoading";
-import { PanelSkeleton, RaiderGridSkeleton, RosterSkeleton } from "@/app/components/Skeletons";
+import { PickerLoading, RaidLoading, ScreenLoading } from "@/app/components/ReportLoading";
+import { PlayerStageLoading } from "@/app/components/Skeletons";
 import AdSlot from "@/app/components/AdSlot";
 import posthog from "posthog-js";
+import { useHeldHeight } from "./hooks/useHeldHeight";
 import { useReportMeta, useFightPlayers } from "./hooks/useReportMeta";
 import { pushParams, replaceParams, useReportSelection } from "./hooks/useReportUrl";
 import { useRaidOverview } from "./hooks/useRaidOverview";
@@ -129,6 +129,9 @@ export default function AnalyzeClient({
   const reportAdsNext = nextReportAdsShown(reportAds, tabShowing);
   if (reportAdsNext !== reportAds) setReportAds(reportAdsNext);
 
+  // The tabs keep their height from one result to the next.
+  const tabsRef = useHeldHeight<HTMLDivElement>(tabShowing === "loading");
+
   // Kept here so the roster stays sorted the same way from pull to pull.
   const [rosterSort, setRosterSort] = useState(DEFAULT_ROSTER_SORT);
 
@@ -231,7 +234,8 @@ export default function AnalyzeClient({
   return (
     <main className="space-y-3 py-4 sm:space-y-4 sm:py-5">
       <header className="space-y-1">
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        {/* As tall as its buttons before they are there. */}
+        <div className="flex min-h-9 flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <h1 className="min-w-0 flex-1 basis-36 text-xl leading-tight font-semibold tracking-tight break-words sm:text-2xl">
             {report ? report.title : reportLoading ? <Skeleton className="h-7 w-64 max-w-full" /> : "Report not loaded"}
           </h1>
@@ -348,7 +352,11 @@ export default function AnalyzeClient({
           // Arrow keys move between tabs and Enter opens one, so passing over
           // a tab doesn't load it.
           activationMode="manual"
-          className="gap-4 sm:gap-5"
+          ref={tabsRef}
+          // As tall as the window while it loads and once it has a result, so the
+          // links under it are never in view and then pushed out of it, or the
+          // other way round. An error or an empty pull is as short as it is.
+          className={tabShowing === "nothing" ? "gap-4 sm:gap-5" : "min-h-svh gap-4 sm:gap-5"}
         >
           {/* The report's own bar. It stays put while the page scrolls: the tabs
               and the pickers on a wide screen, and only the pickers on a phone. */}
@@ -456,20 +464,13 @@ export default function AnalyzeClient({
               // Until the report is here there is no pull to load.
               (raid.loading || reportLoading) &&
               (fight ? (
-                <div className="space-y-5">
-                  <RaidStage fight={fight}>
-                    <div className="flex min-h-80 items-center max-sm:items-start">
-                      <ForgeLoading key={fight.id} notes={LOADING_NOTES.raid}>
-                        Loading the raid.
-                      </ForgeLoading>
-                    </div>
-                  </RaidStage>
-                  <PanelSkeleton />
-                  {/* Who was there is known before how they did. */}
-                  <RosterSkeleton raiders={fightPlayers} size={raidSize} />
-                </div>
+                <RaidLoading fight={fight} raiders={fightPlayers} size={raidSize}>
+                  <ForgeLoading key={fight.id} notes={LOADING_NOTES.raid}>
+                    Loading the raid.
+                  </ForgeLoading>
+                </RaidLoading>
               ) : (
-                <ReportBodyLoading />
+                <ScreenLoading screen="raid" />
               ))
             )}
           </TabsContent>
@@ -487,14 +488,11 @@ export default function AnalyzeClient({
                   onPlayerClick={openPlayer}
                 />
               ) : (
-                <BentoPanel title="Pick a raider">
-                  <div className="space-y-8 pt-3">
-                    <ForgeLoading key={fightId} notes={LOADING_NOTES.roster}>
-                      Loading the roster.
-                    </ForgeLoading>
-                    <RaiderGridSkeleton raiders={fightPlayers} size={raidSize} />
-                  </div>
-                </BentoPanel>
+                <PickerLoading raiders={fightPlayers} size={raidSize}>
+                  <ForgeLoading key={fightId} notes={LOADING_NOTES.roster}>
+                    Loading the roster.
+                  </ForgeLoading>
+                </PickerLoading>
               )
             ) : player.error && !player.loading && !raiderAbsent ? (
               <LoadError error={player.error} onRetry={player.run}>
@@ -518,12 +516,12 @@ export default function AnalyzeClient({
                     <p className="text-stage-muted">Pick another pull or another raider above.</p>
                   </div>
                 ) : (
-                  // As tall as a result, so nothing jumps when one arrives.
-                  <div className="flex min-h-96 items-center max-sm:items-start">
+                  // Laid out as a result, so nothing jumps when one arrives.
+                  <PlayerStageLoading>
                     <ForgeLoading key={`${fightId}:${source}`} notes={LOADING_NOTES.player}>
                       {`Comparing ${raider?.name ?? "this raider"} with the top-ranked players.`}
                     </ForgeLoading>
-                  </div>
+                  </PlayerStageLoading>
                 )}
               </AnalysisView>
             )}
