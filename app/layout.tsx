@@ -102,7 +102,7 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable}`}
     >
       <head>
-        {/* Read by Wowhead's tooltips, which only a report page loads. */}
+        {/* Read by Wowhead's tooltips, which report pages and the styleguide load. */}
         <Script id="wowhead-config" strategy="beforeInteractive">
           {`const whTooltips = {colorLinks: true, iconizeLinks: true, renameLinks: true, iconSize: 'small'};`}
         </Script>
