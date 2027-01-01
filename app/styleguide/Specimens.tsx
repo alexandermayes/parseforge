@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { Link2, RotateCcw } from "lucide-react";
+import CLAConsumables from "@/app/components/CLAConsumables";
 import ComparisonBar from "@/app/components/ComparisonBar";
 import CopyButton from "@/app/components/CopyButton";
 import GameSlot from "@/app/components/GameSlot";
@@ -16,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ApiError } from "@/lib/api-error";
+import type { CLAConsumableNeed, CLAPlayerResult, CLAUsedConsumable, ConsumableNeedKey } from "@/lib/cla-types";
 import { ART } from "@/lib/game-art";
 
 const STRIKES = [43, 57, 84, 33, 6];
@@ -46,6 +48,98 @@ export function SectionBar() {
         </TabsContent>
       ))}
     </Tabs>
+  );
+}
+
+const need = (key: ConsumableNeedKey, label: string, expected = false): CLAConsumableNeed => ({
+  key,
+  label,
+  expected,
+  example: null,
+});
+const used = (item: Omit<CLAUsedConsumable, "fightIds" | "outdoneBy">, outdoneBy: string | null = null) => ({
+  ...item,
+  fightIds: [1],
+  outdoneBy,
+});
+const raider = (
+  sourceId: number,
+  className: string,
+  spec: string,
+  needs: CLAConsumableNeed[],
+  items: CLAUsedConsumable[],
+): CLAPlayerResult => ({
+  sourceId,
+  name: `Example ${className}`,
+  className,
+  spec,
+  role: "Physical",
+  fightData: [{ fightId: 1 }] as CLAPlayerResult["fightData"],
+  gearIssues: [],
+  gearSnapshot: [],
+  classBuffs: [],
+  talentIssue: null,
+  consumableCheck: { needs, used: items },
+});
+
+const MONGOOSE = used({
+  name: "Elixir of the Mongoose",
+  spellId: 17538,
+  icon: "inv_potion_32",
+  category: "elixir",
+  gives: "25 agility, 2% crit",
+  covers: ["agility", "crit"],
+});
+
+/** One raider with an elixir that adds nothing, and one who came with nothing. */
+export function ConsumablesSpecimen() {
+  return (
+    <CLAConsumables
+      gameVersion="forever"
+      selectedFightId="all"
+      players={[
+        raider(
+          1,
+          "Hunter",
+          "BeastMastery",
+          [
+            need("flask", "Flask", true),
+            need("agility", "Agility"),
+            need("crit", "Crit"),
+            need("food", "Food", true),
+            need("weapon", "Weapon buff", true),
+          ],
+          [
+            MONGOOSE,
+            used(
+              {
+                name: "Elixir of Greater Agility",
+                spellId: 11334,
+                icon: "inv_potion_94",
+                category: "elixir",
+                gives: "25 agility",
+                covers: ["agility"],
+              },
+              MONGOOSE.name,
+            ),
+            used({ name: "Well Fed", spellId: 0, icon: ART.food, category: "food", gives: "", covers: ["food"] }),
+          ],
+        ),
+        raider(
+          2,
+          "Mage",
+          "Frost",
+          [
+            need("flask", "Flask", true),
+            need("spellPower", "Spell power"),
+            need("crit", "Crit"),
+            need("food", "Food", true),
+            need("weapon", "Weapon buff", true),
+          ],
+          [],
+        ),
+      ]}
+    />
   );
 }
 

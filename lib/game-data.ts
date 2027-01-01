@@ -41,6 +41,8 @@ const CONSUMABLE_CATEGORIES: ConsumableCategory[] = [
   "food",
   "weapon_enhancement",
   "scroll",
+  "potion",
+  "other",
 ];
 
 function idsByCategory(
