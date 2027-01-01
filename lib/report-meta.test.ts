@@ -54,12 +54,12 @@ const { serverMock, kvCacheMock, discordMock, wclClientMock, headersMock, observ
 
 // Stands in for Next's cache: keeps what a loader returned, under its key, and
 // hands out an old copy while it loads a new one. A loader that throws saves
-// nothing.
+// nothing. The loader's own source is part of the key, as it is in Next.
 const saved = vi.hoisted(() => new Map<string, { value: unknown; at: number }>());
 vi.mock("next/cache", () => ({
   unstable_cache:
     (load: () => Promise<unknown>, keyParts: string[], { revalidate }: { revalidate: number }) => async () => {
-      const key = JSON.stringify(keyParts);
+      const key = `${load}-${keyParts}`;
       const reload = async () => {
         const value = await load();
         saved.set(key, { value, at: Date.now() });
@@ -279,6 +279,18 @@ describe("getReportMeta between requests", () => {
     warcraftLogsHas(logEnded(48 * HOUR));
     expect(await visitTwice()).toEqual(["ok", "ok"]);
     expect(wclClientMock.wclQuery).toHaveBeenCalledTimes(1);
+  });
+
+  it("shares its saved copies between the page and the API routes, which compile this file differently", async () => {
+    warcraftLogsHas(logEnded(0));
+    await getReportMeta(CODE);
+    vi.setSystemTime(NOW + HOUR);
+    warcraftLogsHas(logEnded(-HOUR));
+    await loadReport(CODE);
+
+    // Any of the loader's source in here would give each bundle its own copy.
+    const key = `report-meta-report-meta,${REPORT_META_QUERY},${CODE}`;
+    expect([...saved.keys()]).toEqual([key, `${key},recording`]);
   });
 
   it("asks again for a log that may still be recording, so new pulls show up", async () => {

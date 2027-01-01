@@ -1,5 +1,4 @@
 import { cache } from "react";
-import { unstable_cache } from "next/cache";
 import { after, connection } from "next/server";
 import { headers } from "next/headers";
 import { wclQuery, WCLError } from "@/lib/wcl-client";
@@ -7,6 +6,7 @@ import { REPORT_META_QUERY, reportMetaVariables } from "@/lib/wcl-queries";
 import { isValidReportCode } from "@/lib/api-utils";
 import { forgetRecentReport, recordRecentReport } from "@/lib/kv-cache";
 import { maybeAnnounceReport } from "@/lib/discord-announce";
+import { sharedCache } from "@/lib/shared-cache";
 import { classifyUserAgent } from "@/lib/crawler-ua";
 import { logEvent } from "@/lib/observability";
 import { getGameVersion, reportGameVersion } from "@/lib/game-versions";
@@ -129,7 +129,9 @@ function isFinished(report: WCLReportData, askedAt: number): boolean {
  *
  * The sitemap lists thousands of reports and page renders are not rate limited,
  * so without this one crawl spends the Warcraft Logs quota every visitor shares.
- * Next's cache, not Redis: it has to hold when Redis is over its own quota.
+ * Next's cache, not Redis: it has to hold when Redis is over its own quota. The
+ * page and the API routes share one copy (lib/shared-cache.ts), so opening a
+ * log asks for it once.
  *
  * Only a finished log is trusted for the day. One that may still be recording is
  * asked for again every minute, however many people are watching it, and its last
@@ -140,14 +142,14 @@ function isFinished(report: WCLReportData, askedAt: number): boolean {
 async function findReport(code: string): Promise<SavedAnswer> {
   const startedAt = Date.now();
   const ask = async (): Promise<SavedAnswer> => ({ answer: await askForReport(code), askedAt: Date.now() });
-  let saved = await unstable_cache(ask, ["report-meta", REPORT_META_QUERY, code], { revalidate: DAY_SEC })();
+  let saved = await sharedCache(ask, ["report-meta", REPORT_META_QUERY, code], { revalidate: DAY_SEC })();
 
   if (saved.askedAt >= startedAt) return saved;
   if (saved.answer.status !== "ok") return ask();
   if (isFinished(saved.answer.report, saved.askedAt)) return saved;
 
   try {
-    saved = await unstable_cache(ask, ["report-meta", REPORT_META_QUERY, code, "recording"], {
+    saved = await sharedCache(ask, ["report-meta", REPORT_META_QUERY, code, "recording"], {
       revalidate: MINUTE_SEC,
     })();
     // Next hands out a copy of any age while it asks for a new one. With nobody
