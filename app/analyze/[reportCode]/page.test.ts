@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // What a report page tells search engines, by how the log loaded.
@@ -10,9 +11,13 @@ vi.mock("@/lib/report-meta", () => ({
 }));
 vi.mock("./AnalyzeClient", () => ({ default: () => null }));
 vi.mock("./ReportSummary", () => ({ default: () => null }));
+vi.mock("@/app/components/ReportLoading", () => ({ default: () => null }));
 
 const userAgent = vi.hoisted(() => ({ current: "" }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "user-agent": userAgent.current }) }));
+
+const inLane = vi.hoisted(() => vi.fn((_lane: string, work: () => unknown) => work()));
+vi.mock("@/lib/quota", async (original) => ({ ...(await original<typeof import("@/lib/quota")>()), inLane }));
 
 import AnalyzePage, { generateMetadata } from "./page";
 
@@ -70,5 +75,39 @@ describe("a report page in search", () => {
     expect((await metadata()).robots).toEqual({ index: true, follow: true });
     getReportMeta.mockResolvedValue(loaded([]));
     expect((await metadata()).robots).toEqual({ index: false, follow: true });
+  });
+});
+
+describe("a report Warcraft Logs is slow to send", () => {
+  const SLOW_MS = 400;
+  const slowly = (result: object) =>
+    getReportMeta.mockImplementation(() => new Promise((done) => setTimeout(done, SLOW_MS, result)));
+
+  it("shows a person the loading screen instead of keeping them on the last page", async () => {
+    slowly(loaded([{ id: 1 }]));
+    const startedAt = performance.now();
+    expect((await openAs(CHROME)).type).toBe(Suspense);
+    expect(performance.now() - startedAt).toBeLessThan(SLOW_MS);
+  });
+
+  it("counts every lookup against the visitor's share of the quota, the one behind the loading screen too", async () => {
+    slowly(loaded([{ id: 1 }]));
+    inLane.mockClear();
+    const { type: Report, props } = (await openAs(CHROME)).props.children;
+    await Report(props);
+    expect(getReportMeta).toHaveBeenCalledTimes(2);
+    expect(inLane.mock.calls.map(([lane]) => lane)).toEqual(["visitor", "visitor"]);
+  });
+
+  it("skips the loading screen when the report is quick", async () => {
+    getReportMeta.mockResolvedValue(loaded([{ id: 1 }]));
+    expect((await openAs(CHROME)).type).not.toBe(Suspense);
+  });
+
+  it("makes a crawler wait, so it still gets the real status code", async () => {
+    slowly({ status: "not_found" });
+    await expect(openAs(DISCORD)).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+    slowly({ status: "error" });
+    await expect(openAs(GOOGLE)).rejects.toThrow("unavailable for now");
   });
 });

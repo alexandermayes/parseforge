@@ -1,4 +1,5 @@
 import Link from "next/link";
+import LinkPending from "@/app/components/LinkPending";
 import { classColor } from "@/lib/constants";
 import { buildLogsUrl } from "@/lib/game-versions";
 import { describePull } from "@/lib/pull-label";
@@ -71,6 +72,7 @@ export default function ReportSummary({
                   <span className={f.kill ? "text-status-good" : "text-muted-foreground"}>
                     {describePull(pulls, f)}
                   </span>
+                  <LinkPending />
                 </Link>
               </li>
             ))}

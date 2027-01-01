@@ -5,6 +5,7 @@ import { DEMO_REPORT } from "@/lib/demo-report";
 import { hourly } from "@/lib/hourly";
 import { reportPageTitle } from "@/lib/report-title";
 import BentoPanel from "./BentoPanel";
+import LinkPending from "./LinkPending";
 
 // Server-rendered list of public report pages, so crawlers reach `/analyze/*`
 // from the homepage (the client `RecentReports` in the hero is localStorage-only
@@ -60,6 +61,7 @@ export default async function FeaturedReports() {
               <span className="block truncate text-sm text-muted-foreground">
                 {zone} &middot; {raiders} raiders
               </span>
+              <LinkPending />
             </Link>
           </li>
         ))}

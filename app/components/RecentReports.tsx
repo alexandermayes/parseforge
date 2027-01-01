@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getRecentReports, type RecentReport } from "@/lib/recent-reports";
 import GameSlot from "./GameSlot";
+import LinkPending from "./LinkPending";
 
 function relativeTime(ts: number): string {
   const diff = Date.now() - ts;
@@ -44,6 +45,7 @@ export default function RecentReports() {
                   {r.zone} &middot; {relativeTime(r.viewedAt)}
                 </span>
               </span>
+              <LinkPending />
             </Link>
           </li>
         ))}

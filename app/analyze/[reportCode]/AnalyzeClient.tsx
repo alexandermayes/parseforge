@@ -19,7 +19,10 @@ import ReportUrlForm from "@/app/components/ReportUrlForm";
 import CopyButton from "@/app/components/CopyButton";
 import DiscordCta from "@/app/components/DiscordCta";
 import LoadError from "@/app/components/LoadError";
-import LoadingStatus from "@/app/components/LoadingStatus";
+import ForgeLoading from "@/app/components/ForgeLoading";
+import LinkPending from "@/app/components/LinkPending";
+import { ReportBodyLoading } from "@/app/components/ReportLoading";
+import { PanelSkeleton, RaiderGridSkeleton, RosterSkeleton } from "@/app/components/Skeletons";
 import AdSlot from "@/app/components/AdSlot";
 import posthog from "posthog-js";
 import { useReportMeta, useFightPlayers } from "./hooks/useReportMeta";
@@ -29,7 +32,7 @@ import { useRaidPrep } from "./hooks/useRaidPrep";
 import { usePlayerAnalysis } from "./hooks/usePlayerAnalysis";
 import { useCLA } from "./hooks/useCLA";
 import { errorMessage, isArchived, isRaiderAbsent } from "@/lib/api-error";
-import { classIcon } from "@/lib/game-art";
+import { LOADING_NOTES } from "@/lib/loading-notes";
 import { describePull } from "@/lib/pull-label";
 import { defaultFightId, lastFightId, type ReportTab } from "@/lib/report-url";
 import type { ReportMeta } from "@/lib/wcl-types";
@@ -96,6 +99,8 @@ export default function AnalyzeClient({
 
   const fightPlayers = useFightPlayers(reportCode, fightId);
   const players = fightPlayers ?? report?.players ?? [];
+  // Places to keep for the raid while it loads. A report can hold more names than one pull did.
+  const raidSize = Math.min(report?.players?.length || 10, 25);
   const raider = (fightPlayers ?? []).concat(report?.players ?? []).find((p) => p.id === source) ?? null;
   const notInRoster = source !== null && !!fightPlayers && !fightPlayers.some((p) => p.id === source);
 
@@ -287,6 +292,7 @@ export default function AnalyzeClient({
                   className="max-w-[40%] min-w-0 truncate underline underline-offset-2 hover:text-foreground"
                 >
                   {report.guild.name}
+                  <LinkPending />
                 </Link>
               </>
             )}
@@ -447,15 +453,23 @@ export default function AnalyzeClient({
                 openAwards={searchParams.get("view") === "awards"}
               />
             ) : (
-              raid.loading &&
+              // Until the report is here there is no pull to load.
+              (raid.loading || reportLoading) &&
               (fight ? (
-                <RaidStage fight={fight}>
-                  <div className="flex min-h-80 items-start">
-                    <LoadingStatus>Loading the raid.</LoadingStatus>
-                  </div>
-                </RaidStage>
+                <div className="space-y-5">
+                  <RaidStage fight={fight}>
+                    <div className="flex min-h-80 items-center max-sm:items-start">
+                      <ForgeLoading key={fight.id} notes={LOADING_NOTES.raid}>
+                        Loading the raid.
+                      </ForgeLoading>
+                    </div>
+                  </RaidStage>
+                  <PanelSkeleton />
+                  {/* Who was there is known before how they did. */}
+                  <RosterSkeleton raiders={fightPlayers} size={raidSize} />
+                </div>
               ) : (
-                <LoadingStatus>Loading the raid.</LoadingStatus>
+                <ReportBodyLoading />
               ))
             )}
           </TabsContent>
@@ -473,7 +487,14 @@ export default function AnalyzeClient({
                   onPlayerClick={openPlayer}
                 />
               ) : (
-                <LoadingStatus>Loading the roster.</LoadingStatus>
+                <BentoPanel title="Pick a raider">
+                  <div className="space-y-8 pt-3">
+                    <ForgeLoading key={fightId} notes={LOADING_NOTES.roster}>
+                      Loading the roster.
+                    </ForgeLoading>
+                    <RaiderGridSkeleton raiders={fightPlayers} size={raidSize} />
+                  </div>
+                </BentoPanel>
               )
             ) : player.error && !player.loading && !raiderAbsent ? (
               <LoadError error={player.error} onRetry={player.run}>
@@ -489,6 +510,7 @@ export default function AnalyzeClient({
                 reportCode={reportCode}
                 fightId={fightId}
                 sourceId={source}
+                loading={!raiderAbsent}
               >
                 {raiderAbsent ? (
                   <div className="space-y-1 pb-4">
@@ -497,10 +519,10 @@ export default function AnalyzeClient({
                   </div>
                 ) : (
                   // As tall as a result, so nothing jumps when one arrives.
-                  <div className="flex min-h-96 items-start">
-                    <LoadingStatus icon={raider ? classIcon(raider.type) : undefined}>
+                  <div className="flex min-h-96 items-center max-sm:items-start">
+                    <ForgeLoading key={`${fightId}:${source}`} notes={LOADING_NOTES.player}>
                       {`Comparing ${raider?.name ?? "this raider"} with the top-ranked players.`}
-                    </LoadingStatus>
+                    </ForgeLoading>
                   </div>
                 )}
               </AnalysisView>
@@ -516,6 +538,8 @@ export default function AnalyzeClient({
               <CLAView
                 data={cla.data ?? null}
                 fight={fight}
+                raiders={fightPlayers}
+                raidSize={raidSize}
                 showingKills={cla.showingKills}
                 killCount={cla.killCount}
                 totalKills={cla.totalKills}

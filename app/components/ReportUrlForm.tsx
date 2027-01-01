@@ -81,7 +81,12 @@ export default function ReportUrlForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="w-full space-y-4">
+    <form
+      onSubmit={handleSubmit}
+      noValidate
+      data-route-pending={opening || undefined}
+      className="w-full space-y-4"
+    >
       <div className="space-y-2">
         <label htmlFor={inputId} className="block text-sm font-medium">
           Warcraft Logs report link
