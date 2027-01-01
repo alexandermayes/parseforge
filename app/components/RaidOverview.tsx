@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import { Link2 } from "lucide-react";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 import { computeAwards, MIN_AWARDS_FOR_CARD } from "@/lib/awards-engine";
 import { activityColor, classColor, ROLE_SORT_ORDER } from "@/lib/constants";
 import { formatCompact } from "@/lib/format-compact";

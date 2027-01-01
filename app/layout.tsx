@@ -18,6 +18,8 @@ const geistSans = Geist({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  // Only a few small numbers and codes use it, none of them on a page as it opens.
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -100,13 +102,10 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable}`}
     >
       <head>
+        {/* Read by Wowhead's tooltips, which report pages and the styleguide load. */}
         <Script id="wowhead-config" strategy="beforeInteractive">
           {`const whTooltips = {colorLinks: true, iconizeLinks: true, renameLinks: true, iconSize: 'small'};`}
         </Script>
-        <Script
-          src="https://wow.zamimg.com/js/tooltips.js"
-          strategy="afterInteractive"
-        />
         {GOOGLE_CMP_PUB_ID && (
           <Script
             id="google-cmp"

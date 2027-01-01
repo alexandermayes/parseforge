@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import Script from "next/script";
 import { Check, X } from "lucide-react";
 import BentoPanel from "@/app/components/BentoPanel";
 import BossIcon from "@/app/components/BossIcon";
@@ -653,6 +654,9 @@ export default function StyleguidePage() {
       >
         <ControlSpecimens />
       </Section>
+
+      {/* The consumables table links to Wowhead, like a report does. */}
+      <Script src="https://wow.zamimg.com/js/tooltips.js" strategy="lazyOnload" />
     </main>
   );
 }

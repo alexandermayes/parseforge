@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
+import Script from "next/script";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ExternalLink, Link2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,7 +25,7 @@ import LinkPending from "@/app/components/LinkPending";
 import { ReportBodyLoading } from "@/app/components/ReportLoading";
 import { PanelSkeleton, RaiderGridSkeleton, RosterSkeleton } from "@/app/components/Skeletons";
 import AdSlot from "@/app/components/AdSlot";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 import { useReportMeta, useFightPlayers } from "./hooks/useReportMeta";
 import { pushParams, replaceParams, useReportSelection } from "./hooks/useReportUrl";
 import { useRaidOverview } from "./hooks/useRaidOverview";
@@ -69,6 +70,7 @@ export default function AnalyzeClient({
 }) {
   const searchParams = useSearchParams();
   const { tab, fight: linkedFight, source } = useReportSelection();
+  const [landingTab] = useState(tab);
   // The pull the link asked for, before anything below corrects it.
   const [landingFight] = useState(linkedFight);
 
@@ -230,6 +232,12 @@ export default function AnalyzeClient({
 
   return (
     <main className="space-y-3 py-4 sm:space-y-4 sm:py-5">
+      {/* Names, colours and explains the items and spells a raider and the audit list. The
+          raid lists none, so there it waits until the page is done. */}
+      <Script
+        src="https://wow.zamimg.com/js/tooltips.js"
+        strategy={landingTab === "raid" ? "lazyOnload" : "afterInteractive"}
+      />
       <header className="space-y-1">
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <h1 className="min-w-0 flex-1 basis-36 text-xl leading-tight font-semibold tracking-tight break-words sm:text-2xl">

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ComponentProps } from "react";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 import { MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { normalizeRoute } from "@/lib/ads";

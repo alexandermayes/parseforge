@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode, type Ref } from "react";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTimeline } from "@/app/analyze/[reportCode]/hooks/useTimeline";
 import type { AnalysisSnapshot } from "@/lib/analysis-history";

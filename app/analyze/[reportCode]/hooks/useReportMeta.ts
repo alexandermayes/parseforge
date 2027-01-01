@@ -3,6 +3,7 @@ import useSWR from "swr";
 import type { ReportMeta } from "@/lib/wcl-types";
 import { fetchJson } from "@/lib/api-error";
 import { saveRecentReport } from "@/lib/recent-reports";
+import { useEarlyRequest } from "@/lib/use-early-request";
 
 // A failed load waits for the visitor to try again. Retrying on a timer would
 // spend more of a rate limit that has already run out.
@@ -55,8 +56,10 @@ export interface FightPlayer {
 
 /** Who was in one pull. Undefined until that is known. */
 export function useFightPlayers(reportCode: string, fightId: number | null) {
+  const url = fightId !== null ? `/api/report/${reportCode}/players?fightId=${fightId}` : null;
+  useEarlyRequest(url ? { url } : null);
   const { data } = useSWR<{ players: FightPlayer[] }>(
-    fightId !== null ? `/api/report/${reportCode}/players?fightId=${fightId}` : null,
+    url,
     fetcher,
     // Who was in a pull doesn't change while someone is in another tab.
     { ...OPTIONS, revalidateOnFocus: false },

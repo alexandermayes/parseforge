@@ -3,7 +3,7 @@
 import { useId, useRef, useState, useTransition, type FormEvent, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import { CircleAlert } from "lucide-react";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
