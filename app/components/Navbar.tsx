@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useSelectedLayoutSegments } from "next/navigation";
 import { Menu, MessageCircle } from "lucide-react";
 import {
   DropdownMenu,
@@ -30,10 +30,14 @@ const ITEM =
  */
 export default function Navbar() {
   const pathname = usePathname() ?? "/";
+  // Home is the page with nothing under the layout, whatever the address says.
+  // When the home page is rebuilt each hour the server is told its address is
+  // "/index", and a header built from that differs from the browser's.
+  const atHome = useSelectedLayoutSegments().length === 0;
   const inSection = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   const item = (current: boolean) => cn(ITEM, current ? "text-foreground" : "text-muted-foreground");
 
-  const newReport = pathname !== "/" && { href: "/", label: "New report" };
+  const newReport = !atHome && { href: "/", label: "New report" };
   const guides = { href: "/guides", label: "Guides" };
   const guilds = { href: "/guild", label: "Guilds" };
 
