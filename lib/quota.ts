@@ -1,9 +1,11 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { callerHasToWait, callerOf, callerTag, noteCallerQuery } from "./caller";
+import { CALLER_QUERIES_PER_HOUR, SUPPORTER_RATE_MULTIPLIER } from "./constants";
 import { classifyUserAgent, isSearchEngine } from "./crawler-ua";
 import { logEvent } from "./observability";
 import { parseRateLimitData } from "./rankings/budget";
 import { isAuthenticatedBotRequest } from "./rate-limit";
-import { countQuery, countRefusal } from "./spend-log";
+import { countCapped, countQuery, countRefusal } from "./spend-log";
 import { isSupporterRequest } from "./supporter";
 import { supporterTierOn } from "./supporter-config";
 
@@ -22,18 +24,34 @@ import { supporterTierOn } from "./supporter-config";
 // What has been spent comes from Warcraft Logs' own answers and stays in this
 // server's memory. Points only go up until the hour resets, so an old figure
 // is never too high, and nothing here depends on Redis.
+//
+// Inside a lane, no one caller gets the whole hour either: lib/caller.ts.
 
 export type Lane = "crawler" | "search" | "visitor" | "supporter";
 
-const lanes = new AsyncLocalStorage<Lane>();
+interface Asker {
+  lane: Lane;
+  /** Who is asking, when the request says (lib/caller.ts). */
+  caller?: string;
+}
 
-/** Runs `work` with its Warcraft Logs requests counted against `lane`. */
-export function inLane<T>(lane: Lane, work: () => T): T {
-  return lanes.run(lane, work);
+const askers = new AsyncLocalStorage<Asker>();
+
+/**
+ * Runs `work` with its Warcraft Logs requests counted against `lane`, and
+ * against `caller`'s share of the hour when there is one.
+ */
+export function inLane<T>(lane: Lane, work: () => T, caller?: string): T {
+  return askers.run({ lane, caller }, work);
+}
+
+/** Runs `work` for whoever sent `headers`: in their lane, on their share of the hour. */
+export function forRequest<T>(headers: Headers, work: () => T, asking: "page" | "data" = "data"): T {
+  return inLane(laneFor(headers, asking), work, callerOf(headers));
 }
 
 function currentLane(): Lane {
-  return lanes.getStore() ?? "visitor";
+  return askers.getStore()?.lane ?? "visitor";
 }
 
 /** Whether this request is a crawler's, which no amount of waiting gets an answer. */
@@ -99,7 +117,9 @@ export const QUOTA_FIELDS = "rateLimitData { limitPerHour pointsSpentThisHour po
 export function noteQuota(raw: unknown, query: string): void {
   const name = /query (\w+)/.exec(query)?.[1];
   const data = parseRateLimitData(raw);
-  countQuery(currentLane(), name, data);
+  const caller = askers.getStore()?.caller;
+  if (caller) noteCallerQuery(caller);
+  countQuery(currentLane(), name, data, caller && callerTag(caller));
   if (!data) return;
 
   const spent = data.pointsSpentThisHour / data.limitPerHour;
@@ -148,6 +168,21 @@ export function laneWait(): number | null {
   if (wait === null) return null;
   countRefusal(lane);
   logEvent("wcl_lane_paused", { lane, spent: hour && Math.round(hour.spent * 100) / 100, wait });
+  return wait;
+}
+
+/**
+ * How long this request's caller has to wait, in seconds, having had its share
+ * of the hour's queries. Null when it can go ahead.
+ */
+export function callerWait(): number | null {
+  const asker = askers.getStore();
+  if (!asker?.caller) return null;
+  const allowance = CALLER_QUERIES_PER_HOUR * (asker.lane === "supporter" ? SUPPORTER_RATE_MULTIPLIER : 1);
+  const wait = callerHasToWait(asker.caller, allowance);
+  if (wait === null) return null;
+  countCapped(callerTag(asker.caller));
+  logEvent("wcl_caller_paused", { lane: asker.lane, wait });
   return wait;
 }
 

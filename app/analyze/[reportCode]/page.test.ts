@@ -17,7 +17,12 @@ const userAgent = vi.hoisted(() => ({ current: "" }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "user-agent": userAgent.current }) }));
 
 const inLane = vi.hoisted(() => vi.fn((_lane: string, work: () => unknown) => work()));
-vi.mock("@/lib/quota", async (original) => ({ ...(await original<typeof import("@/lib/quota")>()), inLane }));
+vi.mock("@/lib/quota", async (original) => {
+  const quota = await original<typeof import("@/lib/quota")>();
+  const forRequest = (headers: Headers, work: () => unknown, asking?: "page" | "data") =>
+    inLane(quota.laneFor(headers, asking), work);
+  return { ...quota, inLane, forRequest };
+});
 
 import AnalyzePage, { generateMetadata } from "./page";
 

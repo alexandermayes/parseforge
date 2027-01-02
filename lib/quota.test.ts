@@ -16,6 +16,7 @@ async function load() {
 
 beforeEach(() => {
   Reflect.deleteProperty(globalThis, "parseforgeQuotaHour");
+  Reflect.deleteProperty(globalThis, "parseforgeCallerLedger");
   vi.useFakeTimers();
   vi.spyOn(console, "log").mockImplementation(() => {});
 });
@@ -217,5 +218,46 @@ describe("laneFor", () => {
     vi.stubEnv("BOT_INTERNAL_API_KEY", key);
     expect(laneFor(headers({ "user-agent": "undici/6.0", "x-parseforge-bot-key": key }))).toBe("visitor");
     expect(laneFor(headers({ "user-agent": "undici/6.0", "x-parseforge-bot-key": "wrong" }))).toBe("crawler");
+  });
+});
+
+describe("callerWait", () => {
+  const ADDRESS = "203.0.113.7";
+  const MEMBER = "discord:123456789012345678";
+
+  async function spend(caller: string, queries: number, lane: "visitor" | "supporter" = "visitor") {
+    const quota = await load();
+    vi.setSystemTime(new Date("2027-01-01T15:20:00Z"));
+    for (let i = 0; i < queries; i++) quota.inLane(lane, () => quota.noteQuota(at(0.1), "query A { a }"), caller);
+    return quota;
+  }
+
+  it("makes a caller wait out the hour once it has had 300 queries answered", async () => {
+    const { callerWait, inLane } = await spend(ADDRESS, 299);
+    expect(inLane("visitor", callerWait, ADDRESS)).toBeNull();
+
+    const { callerWait: wait, inLane: lane } = await spend(ADDRESS, 1);
+    expect(lane("visitor", wait, ADDRESS)).toBe(2400);
+    // The hour has plenty left, so this is nobody else's problem.
+    expect(lane("visitor", wait, "203.0.113.8")).toBeNull();
+    expect(lane("visitor", wait)).toBeNull();
+    expect(wait()).toBeNull();
+  });
+
+  it("gives a supporter three times as much", async () => {
+    const { callerWait, inLane } = await spend(MEMBER, 899, "supporter");
+    expect(inLane("supporter", callerWait, MEMBER)).toBeNull();
+    // The same member without the role has long since had theirs.
+    expect(inLane("visitor", callerWait, MEMBER)).toBe(2400);
+
+    const { callerWait: wait, inLane: lane } = await spend(MEMBER, 1, "supporter");
+    expect(lane("supporter", wait, MEMBER)).toBe(2400);
+  });
+
+  it("takes who is asking from the request", async () => {
+    const { callerWait, forRequest } = await spend(ADDRESS, 300);
+    const from = (address: string) => new Headers({ "user-agent": CHROME, "x-forwarded-for": address });
+    expect(forRequest(from(ADDRESS), callerWait)).toBe(2400);
+    expect(forRequest(from("203.0.113.8"), callerWait)).toBeNull();
   });
 });

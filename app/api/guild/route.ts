@@ -3,7 +3,7 @@ import { errorResponse } from "@/lib/api-utils";
 import { checkCallerRateLimit } from "@/lib/rate-limit";
 import { findGuildById, findReportGuild, getGuildPage } from "@/lib/guild";
 import { guildPath, isLogsSite, makeGuildRef } from "@/lib/guild-links";
-import { inLane, laneFor } from "@/lib/quota";
+import { forRequest } from "@/lib/quota";
 
 function notFound(error: string) {
   return NextResponse.json({ error, kind: "not_found" }, { status: 404 });
@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
   const limited = await checkCallerRateLimit(request, "guild");
   if (limited) return limited;
 
-  return inLane(laneFor(request.headers), () =>
+  return forRequest(request.headers, () =>
     answer(request.nextUrl.searchParams).catch((error: unknown) => errorResponse(error, "guild")),
   );
 }

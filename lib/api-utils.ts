@@ -3,7 +3,7 @@ import { getCached, setCache, WCLError } from "./wcl-client";
 import { cacheLock, cacheUnlock } from "./kv-cache";
 import { ANALYSIS_CACHE_TTL } from "./constants";
 import { logEvent, routeFromCacheKey } from "./observability";
-import { inCrawlerLane, inLane, laneFor, supportersPass } from "./quota";
+import { forRequest, inCrawlerLane, supportersPass } from "./quota";
 
 // Single-flight wait tuning: a request that lost the lock polls the cache this
 // long before giving up and computing itself, checking this often.
@@ -77,15 +77,15 @@ const RESULT_VERSION = 3;
  * Returns cached result if available, otherwise runs the handler,
  * caches the result, and returns it. Catches errors and returns 500.
  *
- * What it asks Warcraft Logs counts against the lane `request` belongs in
- * (lib/quota.ts).
+ * What it asks Warcraft Logs counts against the lane `request` belongs in,
+ * and against its caller's share of the hour (lib/quota.ts).
  */
 export function cachedApiHandler<T>(
   request: Request,
   resultKey: string,
   handler: () => Promise<T | NextResponse>,
 ): Promise<NextResponse> {
-  return inLane(laneFor(request.headers), () => answerFromCache(resultKey, handler));
+  return forRequest(request.headers, () => answerFromCache(resultKey, handler));
 }
 
 async function answerFromCache<T>(
