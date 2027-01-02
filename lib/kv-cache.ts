@@ -106,6 +106,29 @@ export async function cacheDelete(key: string): Promise<void> {
   mem.delete(key);
 }
 
+// ─── Shared counters ─────────────────────────────────────────────────
+
+// One command, so a counter can't be left without an expiry.
+const ADD_SCRIPT =
+  'local total = redis.call("INCRBY", KEYS[1], ARGV[1]) redis.call("EXPIRE", KEYS[1], ARGV[2]) return total';
+
+/**
+ * Adds `by` to a counter every server shares and returns its new total. The
+ * counter is gone `ttlMs` after it was last added to. Null without Redis, or
+ * when Redis can't answer: then there is no shared count to go by.
+ */
+export async function cacheAdd(key: string, by: number, ttlMs: number): Promise<number | null> {
+  if (!usingSharedCache) return null;
+  try {
+    const ttlSec = Math.max(1, Math.round(ttlMs / 1000));
+    const { result } = await redisCmd(["EVAL", ADD_SCRIPT, 1, key, by, ttlSec]);
+    return typeof result === "number" ? result : null;
+  } catch (err) {
+    console.error(`[kv-cache] cacheAdd failed: ${(err as Error).message}`);
+    return null;
+  }
+}
+
 // ─── Single-flight locks (cache-stampede protection) ────────────────
 // A short-lived Redis lock so that when many requests miss the cache for the
 // same key at once, only the lock holder fans out to WCL; the rest wait for the

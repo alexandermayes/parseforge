@@ -1,7 +1,7 @@
 import { WCL_API_URL, WCL_TOKEN_URL, TOKEN_EXPIRY_BUFFER } from "./constants";
 import { logEvent } from "./observability";
 import { cacheGet, cacheSet, cacheDelete } from "./kv-cache";
-import { laneWait, noteQuota, quotaWait, QUOTA_FIELDS } from "./quota";
+import { callerWait, laneWait, noteQuota, quotaWait, QUOTA_FIELDS } from "./quota";
 
 // ─── Typed errors ────────────────────────────────────────────────────
 // wclQuery throws WCLError so routes can map failures to clean, actionable
@@ -44,19 +44,25 @@ const WCL_ERROR_INFO: Record<WCLErrorKind, { status: number; message: string }> 
   },
 };
 
+/**
+ * For a caller that has had its share of the hour (lib/caller.ts). Worded
+ * apart from Warcraft Logs' own limit, so the two can be counted apart.
+ */
+const OVER_SHARE_MESSAGE = "You've opened a lot of logs this hour. Try again once the hour is up.";
+
 export class WCLError extends Error {
   readonly kind: WCLErrorKind;
   readonly status: number;
   readonly userMessage: string;
   /** Seconds until asking again can work, when Warcraft Logs says. */
   readonly retryAfter: number | null;
-  constructor(kind: WCLErrorKind, detail?: string, retryAfter: number | null = null) {
+  constructor(kind: WCLErrorKind, detail?: string, retryAfter: number | null = null, userMessage?: string) {
     const info = WCL_ERROR_INFO[kind];
     super(detail ?? info.message);
     this.name = "WCLError";
     this.kind = kind;
     this.status = info.status;
-    this.userMessage = info.message;
+    this.userMessage = userMessage ?? info.message;
     this.retryAfter = retryAfter;
   }
 }
@@ -244,6 +250,10 @@ export async function wclQuery<T>(
     // alone: the next one to ask may be in a lane that can still go ahead.
     const wait = laneWait();
     if (wait !== null) throw new WCLError("rate_limited", "this lane may not spend points now", wait);
+    const share = callerWait();
+    if (share !== null) {
+      throw new WCLError("rate_limited", "this caller has had its share of the hour", share, OVER_SHARE_MESSAGE);
+    }
 
     request = sendQuery<T>(query, variables, apiUrl, cacheKey).finally(() => inFlight.delete(cacheKey));
     inFlight.set(cacheKey, request);

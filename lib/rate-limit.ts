@@ -51,11 +51,14 @@ function limiterFor(bucket: string, supporter = false): Ratelimit {
   return limiter;
 }
 
-/** Client identity for rate limiting: first x-forwarded-for entry, else "anon". */
+/** The address a request came from: the first x-forwarded-for entry. */
+export function clientAddress(headers: Headers): string | null {
+  return headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
+}
+
+/** Client identity for rate limiting: the address, else "anon". */
 function clientKey(request: Request): string {
-  const xff = request.headers.get("x-forwarded-for");
-  const ip = xff?.split(",")[0]?.trim();
-  return ip || "anon";
+  return clientAddress(request.headers) ?? "anon";
 }
 
 /**

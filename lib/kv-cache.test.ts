@@ -161,3 +161,27 @@ describe("cachedApiHandler", () => {
     expect(ok.status).toBe(200);
   });
 });
+
+describe("cacheAdd", () => {
+  it("adds to a counter every server shares, and says when there is no such count", async () => {
+    const { cacheAdd } = await load({ redis: true });
+
+    fetchMock.mockResolvedValueOnce(Response.json({ result: 42 }));
+    expect(await cacheAdd("wcl:caller:1:a", 10, 3_600_000)).toBe(42);
+    const [, init] = fetchMock.mock.calls[0];
+    expect(JSON.parse(String(init?.body))).toEqual([
+      "EVAL",
+      expect.stringMatching(/INCRBY.*EXPIRE/),
+      1,
+      "wcl:caller:1:a",
+      10,
+      3600,
+    ]);
+
+    fetchMock.mockResolvedValueOnce(new Response(QUOTA_ERROR, { status: 400 }));
+    expect(await cacheAdd("wcl:caller:1:a", 10, 3_600_000)).toBeNull();
+
+    const { cacheAdd: withoutRedis } = await load({ redis: false });
+    expect(await withoutRedis("wcl:caller:1:a", 10, 3_600_000)).toBeNull();
+  });
+});

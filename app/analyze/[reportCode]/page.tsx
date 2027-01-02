@@ -9,7 +9,7 @@ import ReportSummary from "./ReportSummary";
 import { getReportMeta, announceAnalyzeRender, isAnonymousReport } from "@/lib/report-meta";
 import { classifyUserAgent, isSearchEngine } from "@/lib/crawler-ua";
 import { reportHeadline, reportPageTitle, reportSubject } from "@/lib/report-title";
-import { inLane, laneFor } from "@/lib/quota";
+import { forRequest } from "@/lib/quota";
 import { readSelection } from "@/lib/report-url";
 
 type Params = Promise<{ reportCode: string }>;
@@ -25,8 +25,7 @@ async function readReportCode(params: Params): Promise<string> {
 }
 
 async function loadReportMeta(reportCode: string) {
-  const lane = laneFor(await headers(), "page");
-  return inLane(lane, () => getReportMeta(reportCode));
+  return forRequest(await headers(), () => getReportMeta(reportCode), "page");
 }
 
 // generateMetadata fetches report meta via the request-cached getReportMeta, so

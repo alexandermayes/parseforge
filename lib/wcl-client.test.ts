@@ -20,6 +20,7 @@ vi.mock("./kv-cache", () => ({
   cacheGet: vi.fn().mockResolvedValue(undefined),
   cacheSet: vi.fn().mockResolvedValue(undefined),
   cacheDelete: vi.fn().mockResolvedValue(undefined),
+  cacheAdd: vi.fn().mockResolvedValue(null),
 }));
 
 const ORIGINAL_ENV = { ...process.env };
@@ -58,6 +59,7 @@ function graphqlErrors(messages: string[]): MockFetchResponse {
 beforeEach(() => {
   vi.resetModules();
   Reflect.deleteProperty(globalThis, "parseforgeQuotaHour");
+  Reflect.deleteProperty(globalThis, "parseforgeCallerLedger");
   process.env.WCL_CLIENT_ID = "test-client-id";
   process.env.WCL_CLIENT_SECRET = "test-client-secret";
   vi.stubGlobal("fetch", vi.fn());
@@ -322,5 +324,29 @@ describe("wclQuery", () => {
     // Already on its way, so it costs no more points.
     expect(second).toMatchObject({ status: "fulfilled", value: { b: 2 } });
     expect(mockFetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("Test 14: a caller that has had its share of the hour is told so, and nothing is sent for it", async () => {
+    const mockFetch = fetch as unknown as ReturnType<typeof vi.fn>;
+    const { wclQuery } = await import("./wcl-client");
+    const { inLane, noteQuota } = await import("./quota");
+    const { CALLER_QUERIES_PER_HOUR } = await import("./constants");
+    for (let i = 0; i < CALLER_QUERIES_PER_HOUR; i++) {
+      inLane("visitor", () => noteQuota(null, "query Test14a { a }"), "203.0.113.7");
+    }
+
+    const ask = (caller: string) => inLane("visitor", () => wclQuery("query Test14b { b }"), caller);
+    const err = (await ask("203.0.113.7").catch((e: unknown) => e)) as { retryAfter: number };
+    expect(err).toMatchObject({
+      kind: "rate_limited",
+      status: 429,
+      userMessage: "You've opened a lot of logs this hour. Try again once the hour is up.",
+    });
+    expect(err.retryAfter).toBeGreaterThan(0);
+    expect(err.retryAfter).toBeLessThanOrEqual(3600);
+    expect(mockFetch).not.toHaveBeenCalled();
+
+    mockFetch.mockResolvedValueOnce(tokenResponse()).mockResolvedValueOnce(graphqlSuccess({ b: 2 }));
+    await expect(ask("203.0.113.8")).resolves.toEqual({ b: 2 });
   });
 });

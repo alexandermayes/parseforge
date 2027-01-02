@@ -87,7 +87,7 @@ describe("the spending sent to PostHog", () => {
     });
   });
 
-  it("is not about anyone: no person, no place", async () => {
+  it("names no person and no place", async () => {
     const { countQuery } = await load();
     countQuery("visitor", "RaidOverview", hour(0.4));
     const [{ properties }] = await events();
@@ -96,6 +96,8 @@ describe("the spending sent to PostHog", () => {
       [
         "$geoip_disable",
         "$process_person_profile",
+        "callers",
+        "capped",
         "limit",
         "refused",
         "refused_crawler",
@@ -110,9 +112,39 @@ describe("the spending sent to PostHog", () => {
         "sent_supporter",
         "sent_visitor",
         "spent",
+        "top",
+        "top_sent",
+        "top_share",
         "spent_points",
       ].sort(),
     );
+  });
+
+  it("says how much the busiest callers took, and how much they were refused", async () => {
+    const { countCapped, countQuery } = await load();
+    for (let i = 0; i < 6; i++) countQuery("visitor", "RaidOverview", hour(0.4), "aaaa1111");
+    countQuery("visitor", "RaidOverview", hour(0.4), "bbbb2222");
+    countQuery("visitor", "PlayerFullData", hour(0.4), "cccc3333");
+    countQuery("visitor", "PlayerFullData", hour(0.4), "cccc3333");
+    countQuery("visitor", "ReportMeta", hour(0.4), "dddd4444");
+    // The home page, rebuilt each hour: nobody's.
+    countQuery("visitor", "RecentReports", hour(0.4));
+    countCapped("aaaa1111");
+    countCapped("aaaa1111");
+    countCapped("eeee5555");
+
+    const [{ properties }] = await events();
+    expect(properties).toMatchObject({
+      capped: 3,
+      callers: 5,
+      top: [
+        { caller: "aaaa1111", sent: 6, capped: 2 },
+        { caller: "cccc3333", sent: 2, capped: 0 },
+        { caller: "bbbb2222", sent: 1, capped: 0 },
+      ],
+      top_sent: 6,
+      top_share: 0.55,
+    });
   });
 
   it("goes at most once in five minutes, and then holds what built up since", async () => {
@@ -191,6 +223,31 @@ describe("what the lanes report", () => {
       refused: { crawler: 1, search: 1 },
       sent_crawler: 0,
       spent: 0.5,
+    });
+  });
+});
+
+describe("what a caller's share reports", () => {
+  it("names the caller by a tag, never by its address, and counts what it was refused", async () => {
+    vi.resetModules();
+    Reflect.deleteProperty(globalThis, "parseforgeCallerLedger");
+    vi.stubEnv("WCL_CLIENT_SECRET", "test-client-secret");
+    const { callerWait, inLane, noteQuota } = await import("./quota");
+    const { CALLER_QUERIES_PER_HOUR } = await import("./constants");
+    const asCaller = <T>(work: () => T) => inLane("visitor", work, "203.0.113.7");
+    for (let i = 0; i < CALLER_QUERIES_PER_HOUR; i++) {
+      asCaller(() => noteQuota(hour(0.5), "query RaidOverview($code: String!) { a }"));
+    }
+    expect(asCaller(callerWait)).toBe(3600);
+    expect(inLane("visitor", callerWait, "203.0.113.8")).toBeNull();
+
+    const [event] = await events();
+    expect(JSON.stringify(event)).not.toContain("203.0.113.7");
+    expect(event.properties).toMatchObject({
+      capped: 1,
+      callers: 1,
+      top: [{ caller: expect.stringMatching(/^[0-9a-f]{8}$/), sent: CALLER_QUERIES_PER_HOUR, capped: 1 }],
+      top_share: 1,
     });
   });
 });

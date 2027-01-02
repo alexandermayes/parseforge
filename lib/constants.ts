@@ -114,6 +114,12 @@ export const RATE_LIMITS: Record<string, number> = {
   // of which member is calling — bounds total spend even if member ids are spoofed.
   "bot-aggregate": 120,
 };
+// The most Warcraft Logs queries one caller may have answered in an hour
+// (lib/caller.ts). The hour's 9,000 points are about 3,400 queries, and a pull
+// nobody has opened yet takes four, so this is 75 new pulls and about a
+// eleventh of the hour. A raid night with every wipe is 30 to 40 pulls.
+export const CALLER_QUERIES_PER_HOUR = 300;
+
 /** How many times the limits above a supporter gets. */
 export const SUPPORTER_RATE_MULTIPLIER = 3;
 

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { errorResponse, isValidReportCode } from "@/lib/api-utils";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { inLane, laneFor } from "@/lib/quota";
+import { forRequest } from "@/lib/quota";
 import { loadReport } from "@/lib/report-meta";
 import { savedWclQuery } from "@/lib/saved-query";
 import type { WCLPlayerDetails } from "@/lib/wcl-types";
@@ -45,7 +45,7 @@ export async function GET(
   const limited = await checkRateLimit(request, "report-players");
   if (limited) return limited;
 
-  return inLane(laneFor(request.headers), async () => {
+  return forRequest(request.headers, async () => {
     try {
       const { settled } = await loadReport(code);
       const data = await savedWclQuery<PlayerDetailsResponse>(
