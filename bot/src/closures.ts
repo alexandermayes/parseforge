@@ -5,6 +5,10 @@
 // non-pinging nudge in #ops (D-12) — granting the role and posting
 // #changelog stay Zev's manual calls. Ported from LootList+'s
 // discord-bot/closures.js — see 05.1-PATTERNS.md.
+//
+// The store remembers what was announced. When it isn't answering, a close
+// still reaches a thread: the issue names the thread, and the thread's own
+// messages show whether this close was posted (`announceWithoutStore`).
 
 import { discordRefFromBody, isFeedbackConfigured, kindFromLabels } from "./feedback.js";
 import { PARSEFORGE_GUILD_ID } from "./util/constants.js";
@@ -23,6 +27,9 @@ const SWEEP_INTERVAL_MS = 10 * 60 * 1000;
 const INITIAL_DELAY_MS = 30_000;
 const THREAD_NAME_MAX_CHARS = 100;
 const RESOLUTION_MAX_CHARS = 600;
+const THREAD_HISTORY_LIMIT = 100;
+// GitHub stamps the close and Discord stamps the post, on two clocks.
+const CLOCK_SLACK_MS = 60_000;
 
 // Only quote a comment from someone with standing on the repo — the repo is
 // public, so anyone can comment, and we never want to quote a stranger's
@@ -91,15 +98,21 @@ export async function fetchResolutionNote(
   return null;
 }
 
+/** In every close announcement, and how the bot knows one of its own in a thread. */
+export function closeMarker(issueNumber: number): string {
+  return `Zev closed #${issueNumber} `;
+}
+
 /** The one-line closure announcement posted in the thread, with an optional quoted resolution note. */
 export function buildCloseMessage(issue: RecentIssue, note: string | null = null): string {
+  const closed = closeMarker(issue.number);
   let base: string;
   if (issue.state_reason === "not_planned") {
-    base = `Zev closed #${issue.number} without a change (not planned): ${issue.html_url}`;
+    base = `${closed}without a change (not planned): ${issue.html_url}`;
   } else if (isFeatureRequest(issue)) {
-    base = `✅ Shipped — Zev closed #${issue.number} as shipped: ${issue.html_url}`;
+    base = `✅ Shipped — ${closed}as shipped: ${issue.html_url}`;
   } else {
-    base = `✅ Fixed — Zev closed #${issue.number} as fixed: ${issue.html_url}`;
+    base = `✅ Fixed — ${closed}as fixed: ${issue.html_url}`;
   }
   if (!note) return base;
   const quoted = note
@@ -129,9 +142,19 @@ export function buildFixNudge(input: {
 // ─── Discord client subset ──────────────────────────────────────────────
 // Structural, not `import type { Client }` — lets tests pass a plain fake.
 
+export interface ClosureMessage {
+  content?: string;
+  createdTimestamp: number;
+  author?: { bot?: boolean } | null;
+}
+
 export interface ClosureChannel {
   isThread?(): boolean;
   name?: string;
+  /** The channel's latest messages, newest first. Not every test fake has them. */
+  messages?: {
+    fetch(options: { limit: number }): Promise<{ values(): Iterable<ClosureMessage> }>;
+  };
   send(input: {
     content: string;
     allowedMentions?: { parse: string[] };
@@ -145,6 +168,8 @@ export interface ClosureClient {
 
 export interface ClosureDeps {
   store?: BotStore | null;
+  /** Closes announced without the store: issue number to its `closed_at`. Lost on a restart. */
+  announced?: Map<number, string>;
   listRecentIssues?: typeof ghListRecentIssues;
   listIssueComments?: typeof ghListIssueComments;
 }
@@ -208,16 +233,119 @@ async function resolveMessageId(store: BotStore, issue: RecentIssue): Promise<st
   return ref.messageId;
 }
 
+/**
+ * Whether this close is already posted in the thread. Null means the channel
+ * can't say: it isn't a thread, or its messages can't be read. A close message
+ * from before `closed_at` belongs to an earlier close of the same issue.
+ */
+async function closePostedInThread(
+  channel: ClosureChannel,
+  issue: RecentIssue,
+): Promise<boolean | null> {
+  if (!channel.isThread?.() || !channel.messages) return null;
+
+  let messages: { values(): Iterable<ClosureMessage> };
+  try {
+    messages = await channel.messages.fetch({ limit: THREAD_HISTORY_LIMIT });
+  } catch {
+    return null;
+  }
+
+  const closedAt = issue.closed_at ? Date.parse(issue.closed_at) : Number.NaN;
+  const marker = closeMarker(issue.number);
+  for (const message of messages.values()) {
+    if (!message.author?.bot || !message.content?.includes(marker)) continue;
+    if (Number.isNaN(closedAt) || message.createdTimestamp >= closedAt - CLOCK_SLACK_MS) return true;
+  }
+  return false;
+}
+
+/** Puts the outcome in front of a thread's title. A plain channel has no title to change. */
+async function retitleForClose(channel: ClosureChannel, issue: RecentIssue): Promise<void> {
+  if (!channel.isThread?.()) return;
+  const currentName = channel.name ?? "";
+  const newName = applyTitlePrefix(currentName, resolveTitlePrefix(issue));
+  if (newName === currentName) return;
+  try {
+    await channel.setName(newName);
+  } catch {
+    // Discord's undocumented thread-rename rate limit, or a permission
+    // gap — non-fatal, the closure message already posted.
+    logEvent("thread_rename_failed", { issue: issue.number });
+  }
+}
+
+const announcedInMemory = new Map<number, string>();
+
+/**
+ * Announces a close with no store to read or write. Only a thread can take
+ * this: the issue's Discord link names it, and its messages are the record of
+ * what was posted. A report filed from a plain channel waits for the store, and
+ * so does the #ops nudge, which needs the reporter the store holds.
+ */
+async function announceWithoutStore(
+  client: ClosureClient,
+  issue: RecentIssue,
+  deps: ClosureDeps,
+): Promise<void> {
+  const announced = deps.announced ?? announcedInMemory;
+  const closeKey = issue.closed_at ?? "";
+  if (announced.get(issue.number) === closeKey) return;
+
+  const ref = discordRefFromBody(issue.body ?? "");
+  if (!ref || ref.guildId !== PARSEFORGE_GUILD_ID) return; // not filed by this bot
+
+  const channel = await client.channels.fetch(ref.channelId).catch(() => null);
+  if (!channel) {
+    logEvent("closure_sweep_error", { stage: "channel_fetch", issue: issue.number });
+    return;
+  }
+
+  const posted = await closePostedInThread(channel, issue);
+  if (posted === null) {
+    // Posting blind could repeat the announcement every sweep.
+    logEvent("closure_deferred", {
+      issue: issue.number,
+      reason: channel.isThread?.() ? "history_unreadable" : "not_a_thread",
+    });
+    return;
+  }
+
+  if (!posted) {
+    const note = await fetchResolutionNote(issue.number, deps);
+    try {
+      await channel.send({ content: buildCloseMessage(issue, note), allowedMentions: { parse: [] } });
+    } catch {
+      logEvent("closure_sweep_error", { stage: "send", issue: issue.number });
+      return;
+    }
+    logEvent("closure_announced", {
+      kind: kindFromLabels(issue.labels),
+      reason: issue.state_reason ?? "completed",
+      store: "down",
+    });
+  }
+
+  announced.set(issue.number, closeKey);
+  await retitleForClose(channel, issue);
+}
+
 async function processClosedIssue(
   client: ClosureClient,
   store: BotStore,
   issue: RecentIssue,
   deps: ClosureDeps,
 ): Promise<void> {
-  const messageId = await resolveMessageId(store, issue);
-  if (!messageId) return; // not filed by this bot
-
-  const record = await store.getFeedback(messageId);
+  let record: FeedbackRecord | null;
+  let messageId: string | null;
+  try {
+    messageId = await resolveMessageId(store, issue);
+    if (!messageId) return; // not filed by this bot
+    record = await store.getFeedback(messageId);
+  } catch {
+    await announceWithoutStore(client, issue, deps);
+    return;
+  }
   if (!record) return;
 
   const alreadyAnnounced = Boolean(record.closure_announced_at);
@@ -228,7 +356,11 @@ async function processClosedIssue(
     return;
   }
 
-  if (!alreadyAnnounced) {
+  // A close announced while the store was down is in the thread and not in
+  // the record. It isn't posted twice; the record and the nudge catch up below.
+  const postedWithoutStore = !alreadyAnnounced && (await closePostedInThread(channel, issue)) === true;
+
+  if (!alreadyAnnounced && !postedWithoutStore) {
     const note = await fetchResolutionNote(issue.number, deps);
     try {
       await channel.send({ content: buildCloseMessage(issue, note), allowedMentions: { parse: [] } });
@@ -238,27 +370,16 @@ async function processClosedIssue(
     }
   }
 
-  if (channel.isThread?.()) {
-    const prefix = resolveTitlePrefix(issue);
-    const currentName = channel.name ?? "";
-    const newName = applyTitlePrefix(currentName, prefix);
-    if (newName !== currentName) {
-      try {
-        await channel.setName(newName);
-      } catch {
-        // Discord's undocumented thread-rename rate limit, or a permission
-        // gap — non-fatal, the closure message already posted.
-        logEvent("thread_rename_failed", { issue: issue.number });
-      }
-    }
-  }
+  await retitleForClose(channel, issue);
 
   if (!alreadyAnnounced) {
     await store.markClosureAnnounced(messageId, new Date().toISOString());
-    logEvent("closure_announced", {
-      kind: record.kind,
-      reason: issue.state_reason ?? "completed",
-    });
+    if (!postedWithoutStore) {
+      logEvent("closure_announced", {
+        kind: record.kind,
+        reason: issue.state_reason ?? "completed",
+      });
+    }
 
     if (record.kind === "bug" && isFixedBug(issue)) {
       await sendFixNudge(client, store, issue, messageId, record);

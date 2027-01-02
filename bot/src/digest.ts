@@ -15,7 +15,10 @@ import { countOpenIssues as ghCountOpenIssues } from "./util/github.js";
 import { logEvent } from "./util/log.js";
 import { getStore, tryStore, type BotStore } from "./util/store.js";
 
-const BACKFILL_HOURS = 48;
+// Upstash's quota is monthly, so storage can stay down for most of a month
+// (15 to 30 December 2026). The window has to outlast that, or posts from the
+// start of an outage are never filed: two from 28 December weren't.
+const BACKFILL_DAYS = 35;
 const DIGEST_LOOKBACK_MS = 24 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const BOOT_BACKFILL_DELAY_MS = 60_000;
@@ -65,7 +68,7 @@ export interface BackfillResult {
 
 /**
  * Walks `#feedback`'s active threads plus the latest 100 archived ones
- * created in the last 48 hours, fetches each starter, skips bot authors,
+ * created in the last 35 days, fetches each starter, skips bot authors,
  * and calls `fileFeedback` — the only filing call — with source `backfill`
  * and the tag-derived labels. Dedupe (claim-once) already lives in
  * `fileFeedback`, so a repeated backfill sweep can never double-file.
@@ -82,7 +85,7 @@ export async function runBackfill(
     return { scanned: 0, filed: 0, failed: 0 };
   }
 
-  const cutoff = Date.now() - BACKFILL_HOURS * 60 * 60 * 1000;
+  const cutoff = Date.now() - BACKFILL_DAYS * DAY_MS;
   const fileFeedback = deps.fileFeedback ?? filingFn;
 
   let scanned = 0;
@@ -143,7 +146,7 @@ export function buildDigestMessage(input: DigestMessageInput): string {
   ];
   if (input.backfillResult.failed > 0) {
     lines.push(
-      `⚠️ Couldn't file ${input.backfillResult.failed} #feedback post(s). The bot retries for 48 hours after a post goes up.`,
+      `⚠️ Couldn't file ${input.backfillResult.failed} #feedback post(s). The bot tries again each day for 35 days after a post goes up.`,
     );
   }
   return lines.join("\n");

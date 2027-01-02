@@ -233,6 +233,39 @@ React to any member's message in the ParseForge server and the bot files it as a
 - If filing fails, the bot replies to say so. Remove the reaction and add it again to retry.
 - The issue is public and never names the member. Messages from bots are never filed.
 
+### Closing the loop
+
+The bot tells a member's thread what happened when its GitHub issue closes, and only then. It never
+reads pull requests. An issue left open after its fix merged means the thread was never told, which
+is what happened to #40 and #41 in December 2026.
+
+- **A pull request that answers a `discord-source` issue says `Fixes #N` in its body**, one line for
+  each issue. GitHub closes the issue when the pull request merges. Within ten minutes the bot posts
+  in the thread and retitles it `(FIXED) …` for a bug or `(SHIPPED) …` for a feature.
+- **Use `Refs #N` when the merge doesn't finish it**: the pull request is one part of several, or
+  what it adds stays off until something else is set up. Close the issue by hand on the day it goes
+  live.
+- **Closing by hand:** comment first, then close. The bot quotes the newest comment from the owner,
+  up to 600 characters, under its own line, so say where the change is and which pull request it
+  was. Closing as "not planned" retitles the thread `(CLOSED) …` or `(NOT PLANNED) …`.
+- **Reopening** an issue posts that in the thread and takes the prefix off again.
+- **A feature request filed as a bug** reads "Fixed" in the thread. Swap the `bug` label for
+  `enhancement` before closing it.
+
+The sweep reads issues changed in the last 24 hours, and Redis is where it remembers what it has
+announced. **When Redis is down, a close still reaches a thread.** The bot reads the thread from the
+Discord link in the issue and looks through the thread's last 100 messages for its own "Zev closed
+#N" line from after the close. If it isn't there, it posts and retitles. Three things wait for
+Redis:
+
+- A report Zev flagged in a plain channel such as `#log-review`. A busy channel can't be searched
+  for an old announcement, so the bot logs `closure_deferred` and posts nothing.
+- The `#ops` fix nudge. The reporter is only in Redis, so the nudge is sent when Redis is back.
+- A reopen. Nothing is posted and the prefix stays on the title.
+
+If Redis stays down for more than 24 hours after a close, whatever waited is not sent. Comment on
+the closed issue once Redis is back and the next sweep picks it up.
+
 ### Permissions
 
 The bot's role keeps the existing scoped list in `## Setup automation` above, plus two added for
@@ -274,6 +307,12 @@ Discord link in the `discord-source` issues on GitHub to see whether it was file
 closure sweep rebuilds the missing record from that link later. If GitHub doesn't answer either, it
 files nothing. Two things are lost: who reported it, so the fix nudge can't name them, and that day's
 counts. The `#ops` digest says when Redis is down and when a `#feedback` post couldn't be filed.
+Closes still reach forum threads; `### Closing the loop` above says what waits.
+
+**Posts the bot missed** are picked up later. Once a day, and each time it starts, the bot goes back
+over the last 35 days of `#feedback` posts and files any that have no issue. The window was 48 hours
+until January 2027, which is how two posts from 28 December 2026 ended up with no issue: filing came
+back on the 30th, a few hours too late for them.
 
 The bot never reads or writes `pf:recent_reports` or any key the sitemap pipeline or
 `usingSharedCache` gate depends on.
@@ -308,7 +347,7 @@ measures crawled pages, which a bot has none of. Instead: one flat, low-cardinal
 per event on Railway's own log stream, filtered by `"metric":` (the same convention as
 `lib/observability.ts`). Metric names shipped through plan 05.1-07: `feedback_filed`,
 `feedback_skipped`, `feedback_error`, `feedback_relabeled`, `feedback_store_error`,
-`feedback_recovered`, `closure_announced`,
+`feedback_recovered`, `closure_announced`, `closure_deferred`,
 `closure_reopened`, `closure_sweep_error`, `thread_rename_failed`, `fix_nudge_sent`, `digest_run`,
 `backfill_run`, `config_missing`, `bot_ready`, `commands_registered`, `command_run`, `limit_hit`,
 `limit_store_fallback`, `link_reply`, `role_toggle`, `claude_call`, `help_answered`, `help_deferred`,

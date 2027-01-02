@@ -316,6 +316,8 @@ export interface RecentIssue {
   html_url: string;
   state: string;
   state_reason: string | null;
+  /** When it was last closed. Tells this close from an earlier one of the same issue. */
+  closed_at?: string | null;
   labels: string[];
   body?: string;
 }
@@ -325,6 +327,7 @@ interface RawIssue {
   html_url: string;
   state: string;
   state_reason: string | null;
+  closed_at?: string | null;
   labels: Array<{ name: string } | string>;
   body?: string | null;
   pull_request?: unknown;
@@ -361,6 +364,7 @@ export async function listRecentIssues(
       html_url: issue.html_url,
       state: issue.state,
       state_reason: issue.state_reason,
+      closed_at: issue.closed_at ?? null,
       labels: labelNames(issue),
       body: issue.body ?? "",
     }));

@@ -213,12 +213,13 @@ describe("runBackfill (D-09: single filing entry point, never double-files)", ()
     };
   }
 
-  it("files only the unfiled, recent, non-bot starters — skips the 72h-old thread and the bot-authored starter, and never calls GitHub issue creation itself", async () => {
+  it("files only the unfiled, non-bot starters from the last 35 days — a post missed two weeks ago still files, a 40-day-old one and a bot-authored one are skipped, and GitHub issue creation is never called from here", async () => {
     const now = Date.now();
     const unfiledStarter = createFakeStarter("unfiled-msg", false);
     const alreadyFiledStarter = createFakeStarter("already-filed-msg", false);
     const oldStarter = createFakeStarter("old-msg", false);
     const botStarter = createFakeStarter("bot-msg", true);
+    const missedStarter = createFakeStarter("missed-in-outage-msg", false);
 
     const activeThread = createFakeThread("active-1", now - 2 * 60 * 60 * 1000, unfiledStarter);
     const archivedThread = createFakeThread(
@@ -226,10 +227,16 @@ describe("runBackfill (D-09: single filing entry point, never double-files)", ()
       now - 10 * 60 * 60 * 1000,
       alreadyFiledStarter,
     );
-    const oldThread = createFakeThread("old-1", now - 72 * 60 * 60 * 1000, oldStarter);
+    const DAY = 24 * 60 * 60 * 1000;
+    const oldThread = createFakeThread("old-1", now - 40 * DAY, oldStarter);
+    // Posted while storage was down, and long past the old 48-hour window.
+    const missedThread = createFakeThread("missed-1", now - 14 * DAY, missedStarter);
     const botThread = createFakeThread("bot-1", now - 1 * 60 * 60 * 1000, botStarter);
 
-    const channel = createFakeForumChannel([activeThread, botThread], [archivedThread, oldThread]);
+    const channel = createFakeForumChannel(
+      [activeThread, botThread, missedThread],
+      [archivedThread, oldThread],
+    );
     const client = createFakeClient(channel);
 
     const fileCalls: Array<{ source: string; messageId: string }> = [];
@@ -247,12 +254,12 @@ describe("runBackfill (D-09: single filing entry point, never double-files)", ()
 
     const result = await runBackfill(client, { fileFeedback: fakeFileFeedback });
 
-    expect(fileCalls).toHaveLength(2);
+    expect(fileCalls).toHaveLength(3);
     expect(fileCalls.every((c) => c.source === "backfill")).toBe(true);
     expect(fileCalls.map((c) => c.messageId).sort()).toEqual(
-      ["already-filed-msg", "unfiled-msg"].sort(),
+      ["already-filed-msg", "missed-in-outage-msg", "unfiled-msg"].sort(),
     );
-    expect(result).toEqual({ scanned: 2, filed: 1, failed: 0 });
+    expect(result).toEqual({ scanned: 3, filed: 2, failed: 0 });
   });
 
   it("returns {scanned:0, filed:0} when FEEDBACK_CHANNEL_ID is unset or the channel can't be fetched", async () => {
