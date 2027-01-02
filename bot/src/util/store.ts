@@ -73,9 +73,10 @@ export interface FeedbackRecord {
 }
 
 const NINETY_DAYS_SECONDS = 90 * 24 * 60 * 60;
-// Longer than plan 05.1-04's 48-hour backfill window, so a crash between
-// creating a GitHub issue and recording it can never be re-filed by a
-// backfill sweep.
+// How long a claim left behind by a crash blocks filing. The backfill looks
+// back further than this (35 days), so a post whose issue was never created
+// is filed once the claim runs out. One whose issue was created is found by
+// its Discord link on GitHub first (`findFiledIssue`), and isn't filed again.
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface BotStore {

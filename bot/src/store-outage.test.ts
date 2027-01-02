@@ -320,3 +320,178 @@ describe("telling whether a message was already filed", () => {
     expect(discordRefFromBody(forged.replace("## Details", "Details"))).toBeNull();
   });
 });
+
+// The closure sweep used to need the store for everything, so a close made
+// while it was down never reached Discord: #40 on 1 January 2027, after the
+// Upstash key was rotated and the bot still held the old one.
+describe("closing the loop while the store is down", () => {
+  const THREAD_ID = "1587886176390479934";
+  const CLOSED_AT = "2027-01-01T23:44:54Z";
+
+  /** A forum thread that keeps what is posted in it, as Discord does. */
+  function createThread(name = "Overall Info") {
+    const history: Array<{ content: string; createdTimestamp: number; author: { bot: boolean } }> = [];
+    const state = { unreadable: false, isThread: true, clock: Date.parse(CLOSED_AT) + 5 * 60_000 };
+    const thread = {
+      name,
+      isThread: () => state.isThread,
+      send: async (input: { content: string }) => {
+        history.unshift({ content: input.content, createdTimestamp: state.clock, author: { bot: true } });
+        return {};
+      },
+      setName: async (next: string) => {
+        thread.name = next;
+        return {};
+      },
+      messages: {
+        fetch: async () => {
+          if (state.unreadable) throw new Error("Missing Access");
+          return history;
+        },
+      },
+    };
+    const botPosts = () => history.filter((m) => m.author.bot).map((m) => m.content);
+    return { thread, history, state, botPosts };
+  }
+
+  function closedIssue(overrides: Partial<RecentIssue> = {}): RecentIssue {
+    return {
+      number: 40,
+      html_url: "https://github.com/x/y/issues/40",
+      state: "closed",
+      state_reason: "completed",
+      closed_at: CLOSED_AT,
+      labels: FEATURE_LABELS,
+      body: buildIssueBody({
+        content: "an overall raid buff section",
+        source: "backfill",
+        messageLink: `https://discord.com/channels/${PARSEFORGE_GUILD_ID}/${THREAD_ID}/${THREAD_ID}`,
+        postedAtIso: "2026-12-30T17:32:45.950Z",
+        attachmentCount: 0,
+      }),
+      ...overrides,
+    };
+  }
+
+  function setup(issue = closedIssue()) {
+    const { store, state: storeState } = createSwitchableStore();
+    const forum = createThread();
+    const ops: string[] = [];
+    const client: ClosureClient = {
+      channels: {
+        fetch: async (id) =>
+          id === THREAD_ID
+            ? forum.thread
+            : { send: async (input) => ops.push(input.content), setName: async () => ({}) },
+      },
+    };
+    const current = { issue };
+    /** `announced` is the bot's own memory: a new one is a restart. */
+    const sweep = (announced = new Map<number, string>()) =>
+      runClosureSweep(client, {
+        store,
+        announced,
+        listRecentIssues: async (wanted) => (wanted === "closed" ? [current.issue] : []),
+        listIssueComments: async () => [],
+      });
+    return { store, storeState, forum, ops, sweep, current };
+  }
+
+  it("posts the close in the forum thread and retitles it", async () => {
+    const { storeState, forum, sweep } = setup();
+    storeState.down = true;
+
+    await sweep();
+
+    expect(forum.botPosts()).toEqual(["✅ Shipped — Zev closed #40 as shipped: https://github.com/x/y/issues/40"]);
+    expect(forum.thread.name).toBe("(SHIPPED) Overall Info");
+  });
+
+  it("posts it once, sweep after sweep", async () => {
+    const { storeState, forum, sweep } = setup();
+    storeState.down = true;
+    const memory = new Map<number, string>();
+
+    await sweep(memory);
+    await sweep(memory);
+    await sweep(memory);
+
+    expect(forum.botPosts()).toHaveLength(1);
+  });
+
+  it("posts it once across a restart, going by what the thread already says", async () => {
+    const { storeState, forum, sweep } = setup();
+    storeState.down = true;
+
+    await sweep(new Map());
+    await sweep(new Map());
+
+    expect(forum.botPosts()).toHaveLength(1);
+  });
+
+  it("doesn't take a member's message for its own", async () => {
+    const { storeState, forum, sweep } = setup();
+    storeState.down = true;
+    forum.history.unshift({
+      content: "Zev closed #40 as shipped, right?",
+      createdTimestamp: forum.state.clock,
+      author: { bot: false },
+    });
+
+    await sweep();
+
+    expect(forum.botPosts()).toHaveLength(1);
+  });
+
+  it("posts again when the issue is reopened and closed a second time", async () => {
+    const { storeState, forum, sweep, current } = setup();
+    storeState.down = true;
+    await sweep(new Map());
+
+    const later = Date.parse(CLOSED_AT) + 3 * 60 * 60_000;
+    current.issue = closedIssue({ closed_at: new Date(later).toISOString() });
+    forum.state.clock = later + 5 * 60_000;
+    await sweep(new Map());
+
+    expect(forum.botPosts()).toHaveLength(2);
+  });
+
+  it("waits when it can't read the thread, so it can't post twice", async () => {
+    const { storeState, forum, sweep } = setup();
+    storeState.down = true;
+    forum.state.unreadable = true;
+
+    await sweep();
+
+    expect(forum.botPosts()).toHaveLength(0);
+  });
+
+  it("waits for the store when the report isn't in a thread", async () => {
+    const { storeState, forum, sweep } = setup();
+    storeState.down = true;
+    forum.state.isThread = false;
+
+    await sweep();
+    expect(forum.botPosts()).toHaveLength(0);
+
+    storeState.down = false;
+    await sweep();
+    await sweep();
+    expect(forum.botPosts()).toHaveLength(1);
+  });
+
+  it("doesn't post again once the store is back, and catches up on what it owed", async () => {
+    const { store, storeState, forum, ops, sweep } = setup(closedIssue({ labels: BUG_LABELS }));
+    storeState.down = true;
+    await sweep(new Map());
+    storeState.down = false;
+
+    await sweep(new Map());
+    await sweep(new Map());
+
+    expect(forum.botPosts()).toHaveLength(1);
+    expect(forum.thread.name).toBe("(FIXED) Overall Info");
+    expect(ops).toHaveLength(1); // the fix nudge, sent once
+    expect((await store.getFeedback(THREAD_ID))?.closure_announced_at).toBeTruthy();
+  });
+});
